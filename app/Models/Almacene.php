@@ -1,0 +1,65 @@
+<?php
+
+/**
+ * Created by Reliese Model.
+ */
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Class Almacene
+ * 
+ * @property int $alm_id
+ * @property string|null $alm_nombre
+ * @property string|null $alm_direccion
+ * @property string|null $alm_encargado
+ * @property string|null $alm_telefono
+ * @property int|null $alm_principal
+ * @property string|null $alm_color
+ * @property int|null $alm_estado
+ *
+ * @package App\Models
+ */
+class Almacene extends Model
+{
+	protected $table = 'almacenes';
+	protected $primaryKey = 'alm_id';
+	public $timestamps = false;
+
+	protected $casts = [
+		'alm_principal' => 'int',
+		'alm_estado' => 'int'
+	];
+
+	protected $fillable = [
+		'alm_nombre',
+		'alm_direccion',
+		'alm_encargado',
+		'alm_telefono',
+		'alm_principal',
+		'alm_color',
+		'alm_estado'
+	];
+	public function comprobantes()
+	{
+		return $this->hasMany(Comprobante::class, 'alm_id', 'alm_id');
+	}
+    /**
+     * Relación con el usuario
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'id_user', 'id');
+    }
+
+    /**
+     * Relación con el almacén
+     */
+    public function almacen(): BelongsTo
+    {
+        return $this->belongsTo(Almacene::class, 'alm_id', 'alm_id');
+    }
+}

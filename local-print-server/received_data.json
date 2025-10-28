@@ -1,0 +1,44 @@
+{
+    "datos": {
+        "empresa": {
+            "empresa": "MI EMPRESA S.A.C.",
+            "ruc": "20123456789",
+            "domicilio_fiscal": "Jr. Los Comerciantes 123, Lima, Lima, Lima"
+        },
+        "local": {
+            "direccion": "Tienda Centro",
+            "telefono": "01-2345678"
+        },
+        "comprobante": {
+            "tipo": 1,
+            "serie": "F001",
+            "numero": "00000123",
+            "fecha_de_emision": 1757004070,
+            "empleado_insert": "Vendedor Principal",
+            "total_gravada": 84.75,
+            "total_igv": 15.25,
+            "total_a_pagar": 100,
+            "hash": "abc123def456"
+        },
+        "cliente": {
+            "razon_social": "EMPRESA CLIENTE S.A.C.",
+            "ruc": "20987654321",
+            "tipo": 6,
+            "domicilio1": "Av. Principal 456, San Isidro"
+        },
+        "detalle": [
+            {
+                "prod_ds": "PRODUCTO PRINCIPAL",
+                "prod_ct": 2,
+                "prod_im": 25,
+                "prod_to": 50
+            },
+            {
+                "prod_ds": "SERVICIO ADICIONAL",
+                "prod_ct": 1,
+                "prod_im": 34.75,
+                "prod_to": 34.75
+            }
+        ]
+    }
+}

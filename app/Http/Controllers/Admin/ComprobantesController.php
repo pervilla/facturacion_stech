@@ -1,0 +1,713 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Almacene;
+use App\Models\Empresa;
+use App\Models\ProductoAlmacen;
+use Illuminate\Http\Request;
+use App\Models\Comprobante;
+use App\Models\ProductoUnidad;
+use App\Models\Item;
+use Yajra\DataTables\Datatables;
+use Illuminate\Support\Str;
+use App\Models\SerNum;
+use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
+use App\Services\SunatIntegration;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+
+class ComprobantesController extends Controller
+{
+    public function index()
+    {
+        $data['almacenes'] = Almacene::join('almacen_user', 'almacen_user.alm_id', '=', 'almacenes.alm_id')
+            ->where('almacen_user.id_user', '=', auth()->user()->id)
+            ->where('almacenes.alm_estado', 1)
+            ->get();
+        return view('admin.comprobante.index', $data);
+    }
+    public function list(Request $request)
+    {
+        $query = Comprobante::with(['entidadComercial', 'tipoDocumento', 'almacen'])
+            ->whereBetween('fecha_de_emision', [
+                Carbon::createFromFormat('d/m/Y', explode(" - ", $request->drCustomRanges)[0])->startOfDay(),
+                Carbon::createFromFormat('d/m/Y', explode(" - ", $request->drCustomRanges)[1])->endOfDay()
+            ])
+            ->whereIn('tipo_documento_id', [1, 3, 100]);
+
+        // Filtro por número de comprobante
+        if ($request->filled('busqueda')) {
+            $query->where('numero', $request->busqueda);
+        }
+
+        // Filtro por tipo de venta (facturas/boletas)
+        if ($request->filled('ventas') && $request->ventas != 0) {
+            $query->whereIn('tipo_documento_id', [1, 3]);
+        }
+
+        // Filtro por almacén
+        if ($request->filled('almacen') && $request->almacen != 0) {
+            $query->where('alm_id', $request->almacen);
+        }
+
+        // Ordenar por ID descendente
+        $query->orderBy('id', 'desc');
+        //dd($query->toRawSql());
+        return DataTables::of($query)
+            ->addColumn('razon_social', function ($comp) {
+                return $comp->entidadComercial->razon_social;
+            })
+            ->addColumn('ruc', function ($comp) {
+                return $comp->entidadComercial->ruc;
+            })
+            ->addColumn('tipo_documento', function ($comp) {
+                return $comp->tipoDocumento->tipo_documento;
+            })
+            ->addColumn('alm_nombre', function ($comp) {
+                return $comp->almacen->alm_nombre ?? '';
+            })
+            ->toJson();
+    }
+    public function store(Request $request)
+    {
+        DB::beginTransaction();
+        try {
+            // Validación básica de entrada
+            $request->validate([
+                'comprobante_id' => 'required|integer',
+                'tipo_documento_id' => 'required|integer|in:1,3,100', // 1=Factura, 3=Boleta, 100=Ticket
+                'fecha_emision' => 'required|date',
+                'id_cliente' => 'required|integer',
+                'serie' => 'required|string',
+            ]);
+
+            // Cargar el comprobante con todas las relaciones necesarias
+            $comprobante = Comprobante::with([
+                'entidadComercial.tipoCliente',
+                'items.productoUnidad.medida',
+                'tipoDocumento',
+                'almacen'
+            ])->findOrFail($request->comprobante_id);
+
+            // Verificar que tenga items
+            if ($comprobante->items->isEmpty()) {
+                throw new \RuntimeException('No hay items en el comprobante');
+            }
+
+            // Calcular totales
+            $total = $comprobante->items->sum('total');
+            $igvRate = Session::get('igv', 0.18); // Valor por defecto 18% si no está en sesión
+            $igv = $igvRate > 0 ? round($total * ($igvRate / (1 + $igvRate)), 2) : 0;
+            $subtotal = $total - $igv;
+            $total_exonerada = $igvRate > 0 ? 0.00 : $total;
+            $total_inafecta = $total_exonerada;
+            $incluye_igv = $igvRate > 0 ? 1 : 0;
+
+            // Obtener número de comprobante
+            $nroDoc = $request->filled('reenvio')
+                ? $request->numero
+                : (1 + Comprobante::where('tipo_documento_id', $request->tipo_documento_id)
+                    ->where('alm_id', Session::get('almacen'))
+                    ->max('numero'));
+
+            // Actualizar comprobante
+            $comprobante->update([
+                'serie' => $request->serie,
+                'numero' => intval($nroDoc),
+                'cliente_id' => intval($request->id_cliente),
+                'tipo_documento_id' => intval($request->tipo_documento_id),
+                'fecha_de_emision' => Carbon::parse($request->fecha_emision)->timestamp,
+                'fecha_de_vencimiento' => Carbon::parse($request->fecha_emision)->timestamp,
+                'total_exonerada' => $total_exonerada,
+                'total_inafecta' => $total_inafecta,
+                'total_gravada' => $subtotal,
+                'total_igv' => $igv,
+                'total_gratuita' => 0.00,
+                'total_otros_cargos' => 0.00,
+                'total_descuentos' => 0.00,
+                'porcentaje_de_detraccion' => 0,
+                'total_detraccion' => 0.00,
+                'descuento_global' => 0.00,
+                'total_a_pagar' => $total,
+                'empresa_id' => 1,
+                'incluye_igv' => $incluye_igv,
+                'observaciones' => Str::upper($request->observaciones ?? ""),
+                'condicion_venta' => 'CONTADO',
+                'tipo_pago_id' => 1,
+                'numero_tarjeta' => null,
+                'tipo_nota_id' => 0,
+                'com_adjunto_id' => 0,
+                'ace_sunat' => 0,
+                'cod_sunat' => 0,
+                'enviado_sunat' => 0,
+                'estado_sunat' => 0,
+                'enviado_cliente' => 0,
+                'enviado_equipo' => 0,
+                'anulado' => 0,
+                'eliminado' => 0,
+                'empleado_insert' => auth()->user()->id,
+                'fecha_insert' => date('Y-m-d H:i:s'),
+                'comprobante_anticipo' => 0,
+                'comprobante_anticipo_usado' => 0,
+            ]);
+            $comprobante = $comprobante->fresh(['entidadComercial.tipoCliente', 'items.productoUnidad.medida', 'tipoDocumento']);
+            // Enviar a SUNAT solo para facturas y boletas
+            $result = ['success' => true, 'message' => 'Ticket generado'];
+            $empresa = Empresa::firstOrFail();
+            if (in_array($request->tipo_documento_id, [1, 3])) {
+
+                $sunatIntegration = new SunatIntegration($empresa);
+
+                // Verificar entidad comercial antes de enviar
+                if (!$comprobante->entidadComercial) {
+                    throw new \RuntimeException('El comprobante no tiene una entidad comercial asociada');
+                }
+
+                $result = $sunatIntegration->sendInvoice($comprobante, $comprobante->items);
+
+                if (!$result['success']) {
+                    // En lugar de lanzar excepción inmediatamente, intentamos encolar para reenvío
+                    $errorMessage = $result['message'] ?? 'Error desconocido';
+
+                    // Verificar si es un error de conectividad/servicio no disponible
+                    if ($this->isTemporaryError($errorMessage)) {
+                        // Encolar para reenvío automático
+                        \App\Jobs\ReenviarComprobanteSunat::dispatch($comprobante->id, $empresa->id)
+                            ->delay(now()->addMinutes(2)); // Reintento en 2 minutos
+
+                        Log::warning('Error temporal de SUNAT, comprobante encolado para reenvío', [
+                            'comprobante_id' => $comprobante->id,
+                            'serie' => $comprobante->serie,
+                            'numero' => $comprobante->numero,
+                            'error' => $errorMessage
+                        ]);
+
+                        // Continuar con el proceso pero marcar como pendiente de envío
+                        $result = [
+                            'success' => true,
+                            'message' => 'Comprobante creado. Envío a SUNAT programado para reintento automático.',
+                            'pending_sunat' => true
+                        ];
+                    } else {
+                        // Error permanente, lanzar excepción
+                        throw new \RuntimeException('Error al enviar a SUNAT: ' . $errorMessage);
+                    }
+                }
+            }
+
+            // Actualizar stock
+            $this->actualizarStock($comprobante->items, Session::get('almacen'), 'venta');
+
+            // Preparar datos para respuesta
+            $datos = $this->prepararDatosRespuesta($comprobante, $comprobante->items, $empresa ?? null, $result['hash'] ?? '');
+
+            DB::commit();
+            Session::forget('comprobante_id');
+            return response()->json(['result' => $result, 'datos' => $datos]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al procesar la venta: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    // Métodos auxiliares para store
+    private function actualizarStock($items, $almacenId, $tipoOperacion)
+    {
+        foreach ($items as $item) {
+            $unidadVendida = ProductoUnidad::where('prod_id', $item->producto_id)
+                ->where('medida_id', $item->unidad_id)
+                ->first();
+
+            $factorConversion = $unidadVendida ? $unidadVendida->factor_conversion : 1;
+            $cantidadBase = $item->cantidad * $factorConversion;
+
+            // Obtener saldo actual
+            $saldoActual = DB::table('producto_almacen')
+                ->where('prod_id', $item->producto_id)
+                ->where('alm_id', $almacenId)
+                ->value('saldo') ?? 0;
+
+            // Calcular nuevo saldo
+            $nuevoSaldo = $tipoOperacion === 'venta'
+                ? $saldoActual - $cantidadBase
+                : $saldoActual + $cantidadBase;
+
+            // Actualizar usando el método seguro
+            ProductoAlmacen::actualizarSaldo($item->producto_id, $almacenId, $nuevoSaldo);
+        }
+    }
+
+    private function prepararDatosRespuesta($comprobante, $items, $empresa, $hash)
+    {
+        $local = Almacene::find($comprobante->alm_id);
+
+        return [
+            'local' => [
+                'direccion' => $local->alm_direccion ?? '',
+                'telefono' => $local->alm_telefono ?? '',
+            ],
+            'empresa' => $empresa ? [
+                'empresa' => $empresa->empresa,
+                'ruc' => $empresa->ruc,
+                'domicilio_fiscal' => $empresa->domicilio_fiscal,
+                'telefono_movil' => $empresa->telefono_movil,
+                'departamento' => $empresa->departamento,
+                'provincia' => $empresa->provincia,
+                'distrito' => $empresa->distrito,
+            ] : [],
+            'comprobante' => [
+                'tipo' => $comprobante->tipo_documento_id,
+                'serie' => $comprobante->serie,
+                'numero' => $comprobante->numero,
+                'fecha_de_emision' => Carbon::parse($comprobante->fecha_de_emision)->timestamp,
+                'total_gravada' => $comprobante->total_gravada,
+                'total_igv' => $comprobante->total_igv,
+                'total_a_pagar' => $comprobante->total_a_pagar,
+                'empleado_insert' => auth()->user()->name,
+                'observaciones' => $comprobante->observaciones,
+                'condicion_venta' => $comprobante->condicion_venta,
+                'hash' => $hash
+            ],
+            'cliente' => $comprobante->cliente ? [
+                'ruc' => $comprobante->cliente->ruc,
+                'razon_social' => $comprobante->cliente->razon_social,
+                'domicilio1' => $comprobante->cliente->domicilio1,
+                'tipo' => optional($comprobante->cliente->tipoCliente)->codigo ?? '6',
+            ] : [],
+            'detalle' => $items->map(function ($item) {
+                $unidadVendida = ProductoUnidad::where('prod_id', $item->producto_id)
+                    ->where('medida_id', $item->unidad_id)
+                    ->first();
+
+                $factorConversion = $unidadVendida ? $unidadVendida->factor_conversion : 1;
+
+                return [
+                    'prod_id' => $item->producto_id,
+                    'prod_ds' => $item->descripcion,
+                    'prod_ct' => $item->cantidad,
+                    'prod_im' => $item->importe,
+                    'prod_to' => $item->total,
+                    'factor_conversion' => $factorConversion,
+                    'cantidad_base' => $item->cantidad * $factorConversion
+                ];
+            })->toArray()
+        ];
+    }
+
+    public function store_io(Request $request)
+    {
+        DB::beginTransaction();
+        try {
+            // Validación de entrada
+            $request->validate([
+                'comprobante_id' => 'required|integer',
+                'tipo_documento_id' => 'required|integer|in:101,102,103,104', // 101=Salida, 102=Entrada
+                'fecha_emision' => 'required|date',
+                'id_cliente' => 'required|integer',
+                'elemento_adicional_id' => 'required|integer|exists:almacenes,alm_id' // Almacén destino/origen
+            ]);
+            
+            // Generar serie automáticamente para guías
+            $serie = $request->tipo_documento_id == 104 ? 'GI01' : 'GS01';
+
+            // Calcular totales
+            $items = Item::where('comprobante_id', $request->comprobante_id)->get();
+            if ($items->isEmpty()) {
+                throw new \Exception('No hay items en la guía');
+            }
+
+            $total = $items->sum('total');
+            $igvRate = Session::get('igv', 0.18);
+            $igv = $igvRate > 0 ? round(($total - ($total / (1 + $igvRate))), 2) : 0;
+            $subtotal = $total - $igv;
+            $total_exonerada = $igvRate > 0 ? 0.00 : $total;
+            $total_inafecta = $total_exonerada;
+            $incluye_igv = $igvRate > 0 ? 1 : 0;
+
+            // Obtener número de documento
+            $nroDoc = 1 + Comprobante::where('tipo_documento_id', $request->tipo_documento_id)
+                ->where('alm_id', session('almacen'))
+                ->max('numero');
+
+            // Crear/Actualizar comprobante
+            $comprobanteData = [
+                'id' => $request->comprobante_id,
+                'serie' => $serie,
+                'numero' => intval($nroDoc),
+                'cliente_id' => intval($request->id_cliente),
+                'tipo_documento_id' => intval($request->tipo_documento_id),
+                'fecha_de_emision' => Carbon::parse($request->fecha_emision)->timestamp,
+                'fecha_de_vencimiento' => Carbon::parse($request->fecha_emision)->timestamp,
+                'elemento_adicional_id' => intval($request->elemento_adicional_id),
+                'total_exonerada' => $total_exonerada,
+                'total_inafecta' => $total_inafecta,
+                'total_gravada' => $subtotal,
+                'total_igv' => $igv,
+                'total_a_pagar' => $total,
+                'empresa_id' => 1,
+                'incluye_igv' => $incluye_igv,
+                'observaciones' => Str::upper($request->observaciones ?? ""),
+                'condicion_venta' => 'CONTADO',
+                'tipo_pago_id' => 1,
+                'numero_tarjeta' => null,
+                'tipo_nota_id' => 0,
+                'com_adjunto_id' => 0,
+                'ace_sunat' => 0,
+                'cod_sunat' => 0,
+                'enviado_sunat' => 0,
+                'estado_sunat' => 0,
+                'enviado_cliente' => 0,
+                'enviado_equipo' => 0,
+                'anulado' => 0,
+                'eliminado' => 0,
+                'empleado_insert' => auth()->user()->id,
+                'fecha_insert' => date('Y-m-d H:i:s'),
+                'comprobante_anticipo' => 0,
+                'comprobante_anticipo_usado' => 0,
+            ];
+
+            $comprobante = Comprobante::updateOrCreate(
+                ['id' => $request->comprobante_id],
+                $comprobanteData
+            );
+
+            // Actualizar stock en almacén origen/destino
+            $almacenOrigen = session('almacen');
+            $almacenDestino = $request->elemento_adicional_id;
+
+            // Si es salida (101), restar del almacén origen
+            if ($request->tipo_documento_id == 101) {
+                $this->actualizarStock($items, $almacenOrigen, 'venta');
+
+                // Si el destino es diferente al origen, crear comprobante en destino
+                if ($almacenDestino != $almacenOrigen) {
+                    $this->crearComprobanteDestino($comprobante, $items, $almacenDestino);
+                    $this->actualizarStock($items, $almacenDestino, 'entrada');
+                }
+            }
+            // Si es entrada (102), sumar al almacén origen
+            else {
+                $this->actualizarStock($items, $almacenOrigen, 'entrada');
+            }
+
+            // Preparar datos para respuesta
+            $datos = $this->prepararDatosRespuestaGuia($comprobante, $items);
+
+            DB::commit();
+            Session::forget('comprobante_id');
+            $result = ['success' => true, 'message' => 'Guía procesada correctamente'];
+            return response()->json(['result' => $result, 'datos' => $datos]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al procesar la guía: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    // Métodos auxiliares para store_io
+    private function crearComprobanteDestino($comprobanteOriginal, $items, $almacenDestinoId)
+    {
+        $serie = SerNum::where('almacen_id', $almacenDestinoId)
+            ->where('tipo_documento_id', 101)
+            ->value('serie');
+
+        $numero = Comprobante::where('tipo_documento_id', 101)
+            ->where('alm_id', $almacenDestinoId)
+            ->max('numero') + 1;
+
+        $nuevoComprobante = $comprobanteOriginal->replicate();
+        $nuevoComprobante->alm_id = $almacenDestinoId;
+        $nuevoComprobante->serie = $serie;
+        $nuevoComprobante->numero = $numero;
+        $nuevoComprobante->save();
+
+        // Copiar items al nuevo comprobante
+        foreach ($items as $item) {
+            $nuevoItem = $item->replicate();
+            $nuevoItem->comprobante_id = $nuevoComprobante->id;
+            $nuevoItem->save();
+        }
+
+        return $nuevoComprobante;
+    }
+
+    private function prepararDatosRespuestaGuia($comprobante, $items)
+    {
+        $local = Almacene::find(session('almacen'));
+        $almacenDestino = Almacene::find($comprobante->elemento_adicional_id);
+
+        $datos = [
+            'comprobante' => [
+                'tipo' => $comprobante->tipo_documento_id,
+                'serie' => $comprobante->serie,
+                'numero' => $comprobante->numero,
+                'fecha_de_emision' => $comprobante->fecha_de_emision,
+                'total_gravada' => $comprobante->total_gravada,
+                'total_igv' => $comprobante->total_igv,
+                'total_a_pagar' => $comprobante->total_a_pagar,
+                'empleado_insert' => auth()->user()->name,
+                'observaciones' => $comprobante->observaciones,
+                'condicion_venta' => $comprobante->condicion_venta,
+                'almacen_destino' => $almacenDestino ? $almacenDestino->alm_nombre : '',
+                'hash' => ''
+            ],
+            'local' => [
+                'direccion' => $local->alm_direccion ?? '',
+                'telefono' => $local->alm_telefono ?? '',
+            ],
+            'detalle' => $items->map(function ($item) {
+                $unidadVendida = ProductoUnidad::where('prod_id', $item->producto_id)
+                    ->where('medida_id', $item->unidad_id)
+                    ->first();
+
+                $factorConversion = $unidadVendida ? $unidadVendida->factor_conversion : 1;
+
+                return [
+                    'prod_id' => $item->producto_id,
+                    'prod_ds' => $item->descripcion,
+                    'prod_ct' => $item->cantidad,
+                    'prod_im' => $item->importe,
+                    'prod_to' => $item->total,
+                    'factor_conversion' => $factorConversion,
+                    'cantidad_base' => $item->cantidad * $factorConversion
+                ];
+            })->toArray()
+        ];
+
+        return $datos;
+    }
+
+    public function ventas_chartjs(Request $request)
+    {
+        // 1. Validación de entrada con valor por defecto
+        $validated = $request->validate([
+            'fecha' => 'nullable|date_format:m-Y' // Acepta null o formato m-Y
+        ]);
+
+        // 2. Determinar año y mes (usar fecha actual si no se proporciona)
+        $date = empty($validated['fecha']) ? now() : Carbon::createFromFormat('m-Y', $validated['fecha']);
+
+        // 3. Obtener datos (resto del método igual)
+        $year = $date->year;
+        $month = $date->month;
+        $daysInMonth = $date->daysInMonth;
+
+        $comprobantes = Comprobante::query()
+            ->with('tipoDocumento')
+            ->whereIn('tipo_documento_id', [1, 3, 100])
+            ->whereYear('fecha_de_emision', $year)
+            ->whereMonth('fecha_de_emision', $month)
+            ->selectRaw('
+            tipo_documentos.abr,
+            DAY(fecha_de_emision) as day,
+            SUM(total_a_pagar) as quantity
+        ')
+            ->join('tipo_documentos', 'comprobantes.tipo_documento_id', '=', 'tipo_documentos.id')
+            ->groupBy('abr', 'day')
+            ->orderBy('abr')
+            ->orderBy('day')
+            ->get();
+
+        $data = [
+            'labels' => range(1, $daysInMonth),
+            'data' => [
+                'B' => array_fill(0, $daysInMonth, 0),
+                'F' => array_fill(0, $daysInMonth, 0),
+                'T' => array_fill(0, $daysInMonth, 0),
+            ],
+            'total' => [
+                'B' => 0,
+                'F' => 0,
+                'T' => 0,
+            ]
+        ];
+
+        $comprobantes->each(function ($comprobante) use (&$data) {
+            $dayIndex = $comprobante->day - 1;
+            $data['data'][$comprobante->abr][$dayIndex] += $comprobante->quantity;
+            $data['total'][$comprobante->abr] += $comprobante->quantity;
+        });
+
+        return response()->json($data);
+    }
+    public function resendXml(Request $request)
+    {
+        $empresa = Empresa::first();
+        $comprobante = Comprobante::find($request->comprobante_id);
+        $sunatIntegration = new SunatIntegration($empresa);
+        $resendResult = $sunatIntegration->resendXml($comprobante);
+        return $resendResult;
+    }
+    public function checkStatus(Request $request)
+    {
+        $comprobante = Comprobante::findOrFail($request->comprobante_id);
+        $empresa = Empresa::first();
+        $sunatIntegration = new SunatIntegration($empresa);
+        return response()->json($sunatIntegration->checkStatus($comprobante));
+    }
+    public function anularComprobante(Request $request)
+    {
+        $comprobante = Comprobante::findOrFail($request->comprobante_id);
+        $empresa = Empresa::first(); // Obtener los datos de la empresa
+        $sunatIntegration = new SunatIntegration($empresa);
+
+        $cliente = $comprobante->cliente;  // Relación con el cliente.
+        $tipoCliente = $cliente->tipoCliente;  // Relación con el tipo de cliente.
+        $nroDocRes     = 1 + Comprobante::where('tipo_documento_id', $comprobante->tipo_documento_id)
+            ->max('com_adjunto_id');
+        // Ahora simplemente usas el método de anulación
+        $comprobanteData = [
+            'serie' => $comprobante->serie,
+            'numero' => str_pad($comprobante->numero, 8, "0", STR_PAD_LEFT),
+            'cliente_tipo' => $tipoCliente->codigo, // Tipo de documento del cliente (DNI)
+            'cliente_nro' => TRIM($cliente->ruc),
+            'total' => $comprobante->total_a_pagar,
+            'gravadas' => $comprobante->total_gravada,
+            'inafectas' => $comprobante->total_gravada,
+            'exoneradas' => $comprobante->total_gravada,
+            'igv' => $comprobante->total_igv,
+            'fecha_emision' => $comprobante->fecha_de_emision,
+            'motivo' => 'Error en cálculos', // Solo para facturas
+            'nroDocRes' => $nroDocRes, // Max numero
+        ];
+
+        $tipoComprobante = $comprobante->tipo_documento_id == 1 ? 'factura' : 'boleta';
+        $resultado = $sunatIntegration->procesarAnulacion($tipoComprobante, $comprobanteData, $comprobante);
+
+        return response()->json($resultado);
+    }
+
+    /**
+     * Determinar si un error es temporal y puede ser reintentado
+     */
+    private function isTemporaryError(string $errorMessage): bool
+    {
+        $temporaryErrors = [
+            'timeout',
+            'connection',
+            'network',
+            'unavailable',
+            'service temporarily unavailable',
+            'server error',
+            'internal server error',
+            'bad gateway',
+            'service unavailable',
+            'gateway timeout',
+            'temporarily unavailable',
+            'connection refused',
+            'connection timed out',
+            'no route to host',
+            'network unreachable',
+            'could not connect',
+            'failed to connect',
+            'connection reset',
+            'read timeout',
+            'write timeout'
+        ];
+
+        $errorLower = strtolower($errorMessage);
+
+        foreach ($temporaryErrors as $temporaryError) {
+            if (strpos($errorLower, $temporaryError) !== false) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Procesar comprobantes pendientes de envío a SUNAT vía AJAX
+     */
+    public function procesarPendientes(Request $request)
+    {
+        try {
+            $limite = 20; // Límite de comprobantes a procesar por vez
+
+            // Buscar comprobantes pendientes
+            $comprobantes = Comprobante::whereIn('tipo_documento_id', [1, 3])
+                ->where('eliminado', 0)
+                ->where('anulado', 0)
+                ->where('fecha_de_emision', '>=', now()->subDays(7))
+                ->where(function ($query) {
+                    $query->where('enviado_sunat', '!=', 1)
+                          ->orWhere('estado_sunat', '!=', 1)
+                          ->orWhereNull('enviado_sunat')
+                          ->orWhereNull('estado_sunat');
+                })
+                ->with(['entidadComercial', 'items'])
+                ->limit($limite)
+                ->get();
+
+            if ($comprobantes->isEmpty()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'No hay comprobantes pendientes de envío'
+                ]);
+            }
+
+            $procesados = 0;
+            $errores = 0;
+
+            foreach ($comprobantes as $comprobante) {
+                try {
+                    // Validaciones básicas
+                    if (!$comprobante->entidadComercial || $comprobante->items->isEmpty() || !$comprobante->empresa_id) {
+                        $errores++;
+                        continue;
+                    }
+
+                    // Encolar el job para reenvío
+                    \App\Jobs\ReenviarComprobanteSunat::dispatch($comprobante->id, $comprobante->empresa_id)
+                        ->delay(now()->addSeconds(rand(1, 30)));
+
+                    $procesados++;
+
+                    Log::info("Comprobante encolado manualmente para reenvío", [
+                        'comprobante_id' => $comprobante->id,
+                        'serie' => $comprobante->serie,
+                        'numero' => $comprobante->numero
+                    ]);
+
+                } catch (\Exception $e) {
+                    $errores++;
+                    Log::error("Error al encolar comprobante manualmente", [
+                        'comprobante_id' => $comprobante->id,
+                        'error' => $e->getMessage()
+                    ]);
+                }
+            }
+
+            $mensaje = "Se encolaron {$procesados} comprobantes para reenvío.";
+            if ($errores > 0) {
+                $mensaje .= " {$errores} comprobantes tuvieron errores.";
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => $mensaje,
+                'procesados' => $procesados,
+                'errores' => $errores
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error("Error al procesar comprobantes pendientes manualmente", [
+                'error' => $e->getMessage()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error interno al procesar comprobantes pendientes'
+            ], 500);
+        }
+    }
+}

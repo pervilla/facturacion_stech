@@ -1,0 +1,298 @@
+<?php
+// Configurar manejo de errores para APIs
+ini_set('display_errors', 0);
+ini_set('log_errors', 1);
+
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: POST, GET, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    exit(0);
+}
+
+// Manejo de errores fatales para APIs
+register_shutdown_function(function() {
+    $error = error_get_last();
+    if ($error && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR])) {
+        $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+        if (substr($uri, 0, 5) === '/api/' || $uri === '/status') {
+            header('Content-Type: application/json');
+            http_response_code(500);
+            echo json_encode(['error' => 'Error interno del servidor: ' . $error['message']]);
+        }
+    }
+});
+
+try {
+    require_once 'PrintController.php';
+} catch (Exception $e) {
+    // Si falla cargar PrintController, continuar sin él
+}
+
+$uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$method = $_SERVER['REQUEST_METHOD'];
+
+// Solo establecer JSON para APIs
+if (substr($uri, 0, 5) === '/api/' || $uri === '/status') {
+    header('Content-Type: application/json');
+}
+
+// Servir archivos estáticos
+if ($method === 'GET' && $uri !== '/status' && substr($uri, 0, 5) !== '/api/') {
+    $file = ltrim($uri, '/');
+    if (empty($file)) $file = 'index.html';
+    
+    if (file_exists($file)) {
+        $ext = pathinfo($file, PATHINFO_EXTENSION);
+        $contentTypes = [
+            'html' => 'text/html',
+            'css' => 'text/css',
+            'js' => 'application/javascript',
+            'json' => 'application/json'
+        ];
+        
+        $contentType = isset($contentTypes[$ext]) ? $contentTypes[$ext] : 'text/plain';
+        header('Content-Type: ' . $contentType);
+        readfile($file);
+        exit;
+    }
+}
+
+// Endpoint de estado
+if ($uri === '/status' && $method === 'GET') {
+    echo json_encode([
+        'status' => 'online',
+        'timestamp' => time(),
+        'version' => '1.0.0'
+    ]);
+    exit;
+}
+
+// Endpoint de configuración
+if ($uri === '/api/config' && $method === 'GET') {
+    echo json_encode([
+        'printer_connection' => 'smb://asesor:159357@ventas2/6-EPSON TM-T20III Receipt',
+        'php_version' => phpversion(),
+        'extensions' => [
+            'gd' => extension_loaded('gd'),
+            'mbstring' => extension_loaded('mbstring'),
+            'escpos' => class_exists('Mike42\\Escpos\\Printer')
+        ],
+        'server_time' => date('Y-m-d H:i:s'),
+        'test_mode_available' => file_exists('TestPrintController.php'),
+        'log_file' => file_exists('print_test.log') ? 'Disponible' : 'No creado aún'
+    ]);
+    exit;
+}
+
+// Endpoint de test sin logo
+if ($uri === '/api/test-no-logo' && $method === 'POST') {
+    $input = json_decode(file_get_contents('php://input'), true);
+    
+    if (!$input || !isset($input['datos'])) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Datos inválidos']);
+        exit;
+    }
+
+    try {
+        if (!class_exists('PrintController')) {
+            throw new Exception('PrintController no disponible');
+        }
+        
+        // Crear una versión temporal sin logo
+        $printer = new PrintController();
+        
+        // Modificar temporalmente para saltar el logo
+        $data = $input['datos'];
+        if (is_array($data)) {
+            $data = json_decode(json_encode($data));
+        }
+        
+        $connector = new Mike42\Escpos\PrintConnectors\WindowsPrintConnector("smb://asesor:159357@ventas2/6-EPSON TM-T20III Receipt");
+        $printerObj = new Mike42\Escpos\Printer($connector);
+        $printerObj->setFont(Mike42\Escpos\Printer::FONT_B);
+        
+        // Solo texto, sin logo
+        $printerObj->setJustification(Mike42\Escpos\Printer::JUSTIFY_CENTER);
+        $printerObj->text("=== PRUEBA SIN LOGO ===\n");
+        $printerObj->text($data->empresa->empresa . "\n");
+        $printerObj->text("RUC: " . $data->empresa->ruc . "\n");
+        $printerObj->text("BOLETA: " . $data->comprobante->serie . "-" . $data->comprobante->numero . "\n");
+        $printerObj->text("TOTAL: S/. " . number_format($data->comprobante->total_a_pagar, 2) . "\n");
+        $printerObj->feed(3);
+        $printerObj->cut();
+        $printerObj->close();
+        
+        echo json_encode(['success' => true, 'message' => 'Impresión sin logo exitosa']);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        echo json_encode([
+            'error' => $e->getMessage(),
+            'type' => get_class($e)
+        ]);
+    }
+    exit;
+}
+
+// Endpoint de test simple
+if ($uri === '/api/test' && $method === 'POST') {
+    try {
+        require_once 'TestPrintController.php';
+        $testPrinter = new TestPrintController();
+        
+        // Datos de prueba mínimos
+        $testData = [
+            'empresa' => ['empresa' => 'Test Company'],
+            'comprobante' => ['serie' => 'T001', 'numero' => '001', 'total_a_pagar' => 10.00],
+            'detalle' => [['prod_ds' => 'Test Product']]
+        ];
+        
+        $result = $testPrinter->print($testData);
+        echo json_encode($result);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        echo json_encode([
+            'error' => $e->getMessage(),
+            'type' => get_class($e)
+        ]);
+    }
+    exit;
+}
+
+// Endpoint de impresión
+if ($uri === '/api/print' && $method === 'POST') {
+    $input = json_decode(file_get_contents('php://input'), true);
+    
+    // Guardar datos recibidos para diagnóstico
+    $debugFile = 'received_data.json';
+    file_put_contents($debugFile, json_encode($input, JSON_PRETTY_PRINT));
+    
+    if (!$input || !isset($input['datos'])) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Datos inválidos']);
+        exit;
+    }
+
+    // Modo de prueba si se especifica
+    $testMode = isset($_GET['test']) && $_GET['test'] === 'true';
+    
+    try {
+        if ($testMode) {
+            if (!file_exists('TestPrintController.php')) {
+                throw new Exception('TestPrintController no disponible');
+            }
+            require_once 'TestPrintController.php';
+            $printer = new TestPrintController();
+            $result = $printer->print($input['datos']);
+            echo json_encode($result);
+        } else {
+            if (!class_exists('PrintController')) {
+                throw new Exception('PrintController no disponible - verificar dependencias');
+            }
+            $printer = new PrintController();
+            $printer->print($input['datos']);
+            echo json_encode(['success' => true, 'message' => 'Impresión exitosa']);
+        }
+    } catch (Throwable $e) {
+        http_response_code(500);
+        echo json_encode([
+            'error' => $e->getMessage(),
+            'type' => get_class($e),
+            'line' => $e->getLine()
+        ]);
+    }
+    exit;
+}
+
+// Endpoint de diagnóstico de imagen
+if ($uri === '/api/image-test' && $method === 'GET') {
+    $logoPath = 'images/logo.png';
+    $result = [
+        'file_exists' => file_exists($logoPath),
+        'file_size' => file_exists($logoPath) ? filesize($logoPath) : 0,
+        'file_readable' => file_exists($logoPath) ? is_readable($logoPath) : false,
+        'gd_enabled' => extension_loaded('gd'),
+        'image_info' => null
+    ];
+    
+    if (file_exists($logoPath)) {
+        try {
+            $imageInfo = getimagesize($logoPath);
+            $result['image_info'] = $imageInfo;
+            
+            // Intentar cargar con EscposImage
+            require_once 'vendor/autoload.php';
+            $logo = Mike42\Escpos\EscposImage::load($logoPath, false);
+            $result['escpos_load'] = 'success';
+        } catch (Exception $e) {
+            $result['escpos_load'] = 'error: ' . $e->getMessage();
+        }
+    }
+    
+    echo json_encode($result);
+    exit;
+}
+
+// Endpoint para ver datos recibidos
+if ($uri === '/api/received-data' && $method === 'GET') {
+    $dataFile = 'received_data.json';
+    if (file_exists($dataFile)) {
+        $data = file_get_contents($dataFile);
+        echo json_encode([
+            'success' => true,
+            'data' => json_decode($data, true),
+            'raw' => $data
+        ]);
+    } else {
+        echo json_encode([
+            'success' => false,
+            'message' => 'No hay datos capturados aún'
+        ]);
+    }
+    exit;
+}
+
+// Endpoint para ver errores del logo
+if ($uri === '/api/logo-errors' && $method === 'GET') {
+    $logFile = 'logo_errors.log';
+    if (file_exists($logFile)) {
+        $logs = file_get_contents($logFile);
+        echo json_encode([
+            'success' => true,
+            'logs' => $logs,
+            'size' => filesize($logFile)
+        ]);
+    } else {
+        echo json_encode([
+            'success' => false,
+            'message' => 'No hay errores de logo registrados'
+        ]);
+    }
+    exit;
+}
+
+// Endpoint para ver logs de prueba
+if ($uri === '/api/logs' && $method === 'GET') {
+    $logFile = 'print_test.log';
+    if (file_exists($logFile)) {
+        $logs = file_get_contents($logFile);
+        echo json_encode([
+            'success' => true,
+            'logs' => $logs,
+            'size' => filesize($logFile)
+        ]);
+    } else {
+        echo json_encode([
+            'success' => false,
+            'message' => 'No hay logs disponibles'
+        ]);
+    }
+    exit;
+}
+
+// Ruta no encontrada
+http_response_code(404);
+echo json_encode(['error' => 'Endpoint no encontrado']);
+?>

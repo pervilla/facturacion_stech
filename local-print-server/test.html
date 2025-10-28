@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test de Impresión</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .warning { background-color: #fff3cd; border-color: #ffeaa7; }
+        button { padding: 10px 15px; margin: 5px; cursor: pointer; }
+        .btn-primary { background-color: #007bff; color: white; border: none; }
+        .btn-success { background-color: #28a745; color: white; border: none; }
+        .btn-warning { background-color: #ffc107; color: black; border: none; }
+        pre { background-color: #f8f9fa; padding: 10px; border-radius: 3px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>🖨️ Test de Impresión Local</h1>
+    
+    <div class="test-section">
+        <h3>1. Estado del Servidor</h3>
+        <button class="btn-primary" onclick="testStatus()">Verificar Estado</button>
+        <div id="status-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>2. Test de Impresión Simple</h3>
+        <button class="btn-success" onclick="testSimplePrint(false)">Imprimir Real</button>
+        <button class="btn-warning" onclick="testSimplePrint(true)">Modo Prueba</button>
+        <div id="simple-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>3. Test con Datos Reales</h3>
+        <button class="btn-success" onclick="testRealData(false)">Imprimir Real</button>
+        <button class="btn-warning" onclick="testRealData(true)">Modo Prueba</button>
+        <button class="btn-primary" onclick="testWithoutLogo()">Sin Logo</button>
+        <div id="real-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>4. Configuración de Impresora</h3>
+        <p>Impresora actual: <span id="printer-config">Verificando...</span></p>
+        <button class="btn-primary" onclick="testPrinterConfig()">Verificar Configuración</button>
+        <div id="config-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>5. Diagnóstico de Imagen</h3>
+        <button class="btn-primary" onclick="testImage()">Verificar Logo</button>
+        <button class="btn-warning" onclick="viewLogoErrors()">Ver Errores Logo</button>
+        <div id="image-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>6. Datos Capturados del Sistema</h3>
+        <button class="btn-primary" onclick="viewReceivedData()">Ver Últimos Datos</button>
+        <div id="received-data-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>7. Logs de Prueba</h3>
+        <button class="btn-primary" onclick="viewLogs()">Ver Logs</button>
+        <button class="btn-warning" onclick="clearLogs()">Limpiar Logs</button>
+        <div id="logs-result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000';
+
+        async function testStatus() {
+            const resultDiv = document.getElementById('status-result');
+            try {
+                const response = await fetch(`${API_BASE}/status`);
+                const data = await response.json();
+                
+                resultDiv.innerHTML = `
+                    <div class="success">
+                        ✅ Servidor Online<br>
+                        Timestamp: ${new Date(data.timestamp * 1000).toLocaleString()}<br>
+                        Versión: ${data.version}
+                    </div>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        ❌ Error de conexión: ${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        async function testSimplePrint(testMode = false) {
+            const resultDiv = document.getElementById('simple-result');
+            const testData = {
+                datos: {
+                    empresa: {
+                        empresa: "EMPRESA DE PRUEBA",
+                        ruc: "12345678901",
+                        domicilio_fiscal: "Av. Test 123, Lima"
+                    },
+                    local: {
+                        direccion: "Tienda Principal",
+                        telefono: "01-1234567"
+                    },
+                    comprobante: {
+                        tipo: 3,
+                        serie: "B001",
+                        numero: "00000001",
+                        fecha_de_emision: Math.floor(Date.now() / 1000),
+                        empleado_insert: "Usuario Test",
+                        total_gravada: 10.00,
+                        total_igv: 1.80,
+                        total_a_pagar: 11.80
+                    },
+                    cliente: {
+                        razon_social: "CLIENTE DE PRUEBA",
+                        ruc: "12345678",
+                        tipo: 1
+                    },
+                    detalle: [{
+                        prod_ds: "PRODUCTO DE PRUEBA",
+                        prod_ct: 1,
+                        prod_im: 10.00,
+                        prod_to: 10.00
+                    }]
+                }
+            };
+
+            try {
+                resultDiv.innerHTML = '<div class="warning">🔄 Enviando a impresora...</div>';
+                
+                const url = testMode ? `${API_BASE}/api/print?test=true` : `${API_BASE}/api/print`;
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(testData)
+                });
+
+                const result = await response.json();
+                
+                if (response.ok) {
+                    let message = result.message;
+                    if (result.details) {
+                        message += `<br><small>Empresa: ${result.details.empresa}<br>Documento: ${result.details.documento}<br>Total: S/. ${result.details.total}</small>`;
+                    }
+                    resultDiv.innerHTML = `
+                        <div class="success">
+                            ✅ ${message}<br>
+                            <small>${testMode ? 'Modo prueba - Ver logs para detalles' : 'Si no se imprimió, verificar conexión de impresora'}</small>
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="error">
+                            ❌ Error: ${result.error}
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        ❌ Error de conexión: ${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        async function testRealData(testMode = false) {
+            const resultDiv = document.getElementById('real-result');
+            // Datos más completos para prueba real
+            const realTestData = {
+                datos: {
+                    empresa: {
+                        empresa: "MI EMPRESA S.A.C.",
+                        ruc: "20123456789",
+                        domicilio_fiscal: "Jr. Los Comerciantes 123, Lima, Lima, Lima"
+                    },
+                    local: {
+                        direccion: "Tienda Centro",
+                        telefono: "01-2345678"
+                    },
+                    comprobante: {
+                        tipo: 1, // Factura
+                        serie: "F001",
+                        numero: "00000123",
+                        fecha_de_emision: Math.floor(Date.now() / 1000),
+                        empleado_insert: "Vendedor Principal",
+                        total_gravada: 84.75,
+                        total_igv: 15.25,
+                        total_a_pagar: 100.00,
+                        hash: "abc123def456"
+                    },
+                    cliente: {
+                        razon_social: "EMPRESA CLIENTE S.A.C.",
+                        ruc: "20987654321",
+                        tipo: 6,
+                        domicilio1: "Av. Principal 456, San Isidro"
+                    },
+                    detalle: [
+                        {
+                            prod_ds: "PRODUCTO PRINCIPAL",
+                            prod_ct: 2,
+                            prod_im: 25.00,
+                            prod_to: 50.00
+                        },
+                        {
+                            prod_ds: "SERVICIO ADICIONAL",
+                            prod_ct: 1,
+                            prod_im: 34.75,
+                            prod_to: 34.75
+                        }
+                    ]
+                }
+            };
+
+            try {
+                resultDiv.innerHTML = '<div class="warning">🔄 Imprimiendo factura completa...</div>';
+                
+                const url = testMode ? `${API_BASE}/api/print?test=true` : `${API_BASE}/api/print`;
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(realTestData)
+                });
+
+                const result = await response.json();
+                
+                if (response.ok) {
+                    let message = 'Factura enviada correctamente';
+                    if (result.details) {
+                        message += `<br><small>Empresa: ${result.details.empresa}<br>Documento: ${result.details.documento}<br>Total: S/. ${result.details.total}</small>`;
+                    }
+                    resultDiv.innerHTML = `
+                        <div class="success">
+                            ✅ ${message}<br>
+                            <small>${testMode ? 'Modo prueba - Ver logs para detalles' : 'Debe incluir QR y formato completo'}</small>
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="error">
+                            ❌ Error: ${result.error}
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        ❌ Error: ${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        async function testPrinterConfig() {
+            const resultDiv = document.getElementById('config-result');
+            try {
+                const response = await fetch(`${API_BASE}/api/config`);
+                const data = await response.json();
+                
+                resultDiv.innerHTML = `
+                    <div class="success">
+                        <strong>Configuración:</strong><br>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    </div>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="warning">
+                        ⚠️ Endpoint de configuración no disponible<br>
+                        <small>Esto es normal, solo para diagnóstico</small>
+                    </div>
+                `;
+            }
+        }
+
+        async function viewLogs() {
+            const resultDiv = document.getElementById('logs-result');
+            try {
+                const response = await fetch(`${API_BASE}/api/logs`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <div class="success">
+                            <strong>Logs de Prueba (${data.size} bytes):</strong><br>
+                            <pre style="max-height: 300px; overflow-y: auto;">${data.logs}</pre>
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="warning">
+                            ⚠️ ${data.message}
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        ❌ Error: ${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        async function testImage() {
+            const resultDiv = document.getElementById('image-result');
+            try {
+                const response = await fetch(`${API_BASE}/api/image-test`);
+                const data = await response.json();
+                
+                let statusClass = 'success';
+                let statusIcon = '✅';
+                
+                if (!data.file_exists) {
+                    statusClass = 'error';
+                    statusIcon = '❌';
+                } else if (data.escpos_load && data.escpos_load.includes('error')) {
+                    statusClass = 'warning';
+                    statusIcon = '⚠️';
+                }
+                
+                resultDiv.innerHTML = `
+                    <div class="${statusClass}">
+                        ${statusIcon} <strong>Diagnóstico de Logo:</strong><br>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                        ${!data.file_exists ? '<br><small>Copie logo.png a la carpeta images/</small>' : ''}
+                        ${data.escpos_load && data.escpos_load.includes('error') ? '<br><small>Problema con formato de imagen</small>' : ''}
+                    </div>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        ❌ Error: ${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        async function viewReceivedData() {
+            const resultDiv = document.getElementById('received-data-result');
+            try {
+                const response = await fetch(`${API_BASE}/api/received-data`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <div class="success">
+                            <strong>✅ Últimos datos capturados:</strong><br>
+                            <pre style="max-height: 400px; overflow-y: auto; font-size: 12px;">${data.raw}</pre>
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="warning">
+                            ⚠️ ${data.message}<br>
+                            <small>Haga una impresión desde el sistema para capturar datos</small>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        ❌ Error: ${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        async function testWithoutLogo() {
+            const resultDiv = document.getElementById('real-result');
+            
+            // Usar los últimos datos capturados
+            try {
+                const dataResponse = await fetch(`${API_BASE}/api/received-data`);
+                const dataResult = await dataResponse.json();
+                
+                if (!dataResult.success) {
+                    resultDiv.innerHTML = `
+                        <div class="error">
+                            ❌ No hay datos capturados. Haga una impresión primero.
+                        </div>
+                    `;
+                    return;
+                }
+                
+                resultDiv.innerHTML = '<div class="warning">🔄 Imprimiendo sin logo...</div>';
+                
+                const response = await fetch(`${API_BASE}/api/test-no-logo`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ datos: dataResult.data.datos })
+                });
+
+                const result = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <div class="success">
+                            ✅ ${result.message}<br>
+                            <small>Si esto funciona, el problema es el logo</small>
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="error">
+                            ❌ Error: ${result.error}
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        ❌ Error: ${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        async function viewLogoErrors() {
+            const resultDiv = document.getElementById('image-result');
+            try {
+                const response = await fetch(`${API_BASE}/api/logo-errors`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <div class="warning">
+                            <strong>⚠️ Errores del Logo (${data.size} bytes):</strong><br>
+                            <pre style="max-height: 200px; overflow-y: auto; font-size: 12px;">${data.logs}</pre>
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="success">
+                            ✅ ${data.message}
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        ❌ Error: ${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        async function clearLogs() {
+            // Esto requeriría un endpoint adicional, por ahora solo informamos
+            const resultDiv = document.getElementById('logs-result');
+            resultDiv.innerHTML = `
+                <div class="warning">
+                    ⚠️ Para limpiar logs, eliminar manualmente el archivo 'print_test.log'
+                </div>
+            `;
+        }
+
+        // Auto-verificar estado al cargar
+        window.onload = function() {
+            testStatus();
+        };
+    </script>
+</body>
+</html>

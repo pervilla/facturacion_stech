@@ -1,0 +1,104 @@
+<?php
+
+/**
+ * Created by Reliese Model.
+ */
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Class Producto
+ *
+ * @property int $prod_id
+ * @property string $prod_codigo
+ * @property string $prod_nombre
+ * @property int $prod_categoria_id
+ * @property int|null $prod_stock
+ * @property int $prod_cantidad_minima
+ * @property int $prod_estado
+ * @property int $prod_es_insumo
+ * @property int $prod_venta_rapida
+ * @property-read \App\Models\Producto $unidades
+ * @package App\Models
+ */
+class Producto extends Model
+{
+	protected $table = 'productos';
+	protected $primaryKey = 'prod_id';
+	protected $dates = ['created_at', 'updated_at']; // Para Laravel < 8
+	
+	
+	protected $casts = [
+		'created_at' => 'datetime',
+		'updated_at' => 'datetime',
+		'prod_stock' => 'int',
+		'prod_cantidad_minima' => 'int',
+		'prod_estado' => 'int',
+		'prod_categoria_id' => 'int'
+	];
+
+	protected $fillable = [
+		'prod_codigo',
+		'prod_nombre',
+		'prod_stock',
+		'prod_cantidad_minima',
+		'prod_estado',
+		'prod_categoria_id',
+		'prod_es_insumo',
+		'prod_venta_rapida',
+		'created_at',
+		'updated_at'
+	];
+
+	public function importArts()
+	{
+		return $this->hasMany(ImportArt::class, 'art_key', 'prod_id');
+	}
+
+	public function importFactDets()
+	{
+		return $this->hasMany(ImportFactDet::class, 'art_key', 'prod_id');
+	}
+
+	// Relación con las unidades de medida
+	public function unidades()
+	{
+		return $this->hasMany(ProductoUnidad::class, 'prod_id', 'prod_id')
+			->with('medida')
+			->orderBy('factor_conversion');
+	}
+	// Relación con el stock en almacenes
+	public function productoAlmacen()
+	{
+		return $this->hasMany(ProductoAlmacen::class, 'prod_id');
+	}
+
+	public function categoria()
+	{
+		return $this->belongsTo(Categorium::class, 'prod_categoria_id', 'cat_id');
+	}
+
+	// Añadir estos métodos a la clase Producto
+
+	public function scopeActive($query)
+	{
+		return $query->where('prod_estado', 1);
+	}
+
+	public function scopeInsumos($query)
+	{
+		return $query->where('prod_es_insumo', 1);
+	}
+
+	public function scopeVentaRapida($query)
+	{
+		return $query->where('prod_venta_rapida', 1);
+	}
+
+	public function scopeWithLowStock($query)
+	{
+		return $query->whereColumn('prod_stock', '<=', 'prod_cantidad_minima');
+	}
+}

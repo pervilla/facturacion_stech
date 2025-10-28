@@ -1,0 +1,31 @@
+[2025-09-04 18:22:09] [error] Error cargando logo: Failed to load image. en línea 62
+[2025-09-04 18:26:17] [info] Intentando cargar logo desde: images\logo.png
+[2025-09-04 18:26:17] [info] Ruta absoluta: D:\WEB\facturacionlte\local-print-server\images\logo.png
+[2025-09-04 18:26:17] [info] Directorio actual: D:\WEB\facturacionlte\local-print-server
+[2025-09-04 18:26:17] [info] Archivo encontrado - Tamaño: 5669 bytes
+[2025-09-04 18:26:17] [info] Dimensiones: 440x82, Tipo: image/png
+[2025-09-04 18:26:17] [error] Error cargando logo: Failed to load image. en línea 62
+[2025-09-04 18:26:17] [error] Trace: #0 D:\WEB\facturacionlte\local-print-server\vendor\mike42\escpos-php\src\Mike42\Escpos\GdEscposImage.php(50): Mike42\Escpos\GdEscposImage->readImageFromGdResource(Object(GdImage))
+#1 D:\WEB\facturacionlte\local-print-server\vendor\mike42\escpos-php\src\Mike42\Escpos\EscposImage.php(155): Mike42\Escpos\GdEscposImage->loadImageData('images\\logo.png')
+#2 D:\WEB\facturacionlte\local-print-server\vendor\mike42\escpos-php\src\Mike42\Escpos\Printer.php(614): Mike42\Escpos\EscposImage->toRasterFormat()
+#3 D:\WEB\facturacionlte\local-print-server\PrintController.php(64): Mike42\Escpos\Printer->graphics(Object(Mike42\Escpos\GdEscposImage))
+#4 D:\WEB\facturacionlte\local-print-server\PrintController.php(30): PrintController->printHeader(Object(Mike42\Escpos\Printer), Object(stdClass))
+#5 D:\WEB\facturacionlte\local-print-server\index.php(195): PrintController->print(Array)
+#6 {main}
+[2025-09-04 18:28:26] [info] Intentando cargar logo desde: images\logo.png
+[2025-09-04 18:28:26] [info] Ruta absoluta: D:\WEB\facturacionlte\local-print-server\images\logo.png
+[2025-09-04 18:28:26] [info] Directorio actual: D:\WEB\facturacionlte\local-print-server
+[2025-09-04 18:28:26] [info] Archivo encontrado - Tamaño: 5669 bytes
+[2025-09-04 18:28:26] [info] Dimensiones: 440x82, Tipo: image/png
+[2025-09-04 18:28:26] [info] Imagen muy ancha (440px), redimensionando a 384px
+[2025-09-04 18:28:26] [info] Imagen redimensionada de 440x82 a 384x71
+[2025-09-04 18:28:26] [error] Error cargando logo: Failed to load image. en línea 62
+[2025-09-04 18:28:26] [error] Trace: #0 D:\WEB\facturacionlte\local-print-server\vendor\mike42\escpos-php\src\Mike42\Escpos\GdEscposImage.php(50): Mike42\Escpos\GdEscposImage->readImageFromGdResource(Object(GdImage))
+#1 D:\WEB\facturacionlte\local-print-server\vendor\mike42\escpos-php\src\Mike42\Escpos\EscposImage.php(155): Mike42\Escpos\GdEscposImage->loadImageData('images\\logo_res...')
+#2 D:\WEB\facturacionlte\local-print-server\vendor\mike42\escpos-php\src\Mike42\Escpos\Printer.php(614): Mike42\Escpos\EscposImage->toRasterFormat()
+#3 D:\WEB\facturacionlte\local-print-server\PrintController.php(74): Mike42\Escpos\Printer->graphics(Object(Mike42\Escpos\GdEscposImage))
+#4 D:\WEB\facturacionlte\local-print-server\PrintController.php(30): PrintController->printHeader(Object(Mike42\Escpos\Printer), Object(stdClass))
+#5 D:\WEB\facturacionlte\local-print-server\index.php(195): PrintController->print(Array)
+#6 {main}
+[2025-09-04 18:32:36] [error] Error con método original: Failed to load image.
+[2025-09-04 18:32:36] [error] Error sin parámetro: Failed to load image.

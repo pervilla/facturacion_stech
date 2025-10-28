@@ -1,0 +1,310 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Categorium;
+use App\Models\Medida;
+use App\Models\Producto;
+use App\Models\ProductoUnidad;
+use Yajra\DataTables\Datatables;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
+use Dompdf\Dompdf;
+use Dompdf\Options;
+
+class ProductosController extends Controller
+{
+    public function index()
+    {
+        $data['categorias'] = Categorium::all();
+        $data['medidas'] = Medida::active()->get();
+        return view('admin.almacen.productos.index', $data);
+    }
+    public function list()
+    {
+        $productos = Producto::with([
+            'categoria',
+            'unidades.medida',
+            'productoAlmacen.almacene'
+        ])
+            ->select([
+                'productos.prod_id',
+                'productos.prod_nombre',
+                'productos.prod_codigo',
+                'productos.prod_estado',
+                'productos.prod_categoria_id',
+                'productos.prod_es_insumo',
+                'productos.prod_venta_rapida'
+            ])
+            ->get()
+            ->map(function ($producto) {
+                // Procesamiento de unidades
+                $unidades = $producto->unidades->map(function ($unidad) {
+                    return [
+                        'id' => $unidad->prod_unidad_id,
+                        'medida_id' => $unidad->medida_id,
+                        'medida_nombre' => optional($unidad->medida)->medida_nombre ?? 'Sin medida',
+                        'precio' => $unidad->precio,
+                        'factor' => $unidad->factor_conversion
+                    ];
+                });
+
+                // Procesamiento de stock
+                $stock = $producto->productoAlmacen->map(function ($almacen) {
+                    return [
+                        'almacen' => optional($almacen->almacene)->alm_nombre ?? 'Sin almacén',
+                        'saldo' => $almacen->saldo
+                    ];
+                });
+
+                return [
+                    'DT_RowId' => 'row_' . $producto->prod_id, // Para DataTables
+                    'prod_id' => $producto->prod_id,
+                    'prod_nombre' => $producto->prod_nombre,
+                    'prod_codigo' => $producto->prod_codigo,
+                    'prod_estado' => $producto->prod_estado,
+                    'prod_categoria_id' => $producto->prod_categoria_id,
+                    'categoria' => optional($producto->categoria)->cat_nombre ?? 'Sin categoría',
+                    'unidades' => $unidades,
+                    'stock' => $stock,
+                    'prod_es_insumo' => $producto->prod_es_insumo,
+                    'prod_venta_rapida' => $producto->prod_venta_rapida
+                ];
+            });
+
+        return DataTables::of($productos)
+            ->addColumn('unidades_formateadas', function ($producto) {
+
+                return $producto['unidades']->map(function ($unidad) {
+                    $unidadCorto = substr($unidad['medida_nombre'], 0, 4);
+                    return "{$unidadCorto} - S/.{$unidad['precio']}";
+                })->implode('<br>');
+            })
+            ->addColumn('stock_formateado', function ($producto) {
+                return $producto['stock']->map(function ($item) {
+                    return "{$item['almacen']}: {$item['saldo']}";
+                })->implode('<br>');
+            })
+            ->addColumn('estado_formateado', function ($producto) {
+                return $producto['prod_estado'] ?
+                    '<span class="badge bg-success">Activo</span>' :
+                    '<span class="badge bg-danger">Inactivo</span>';
+            })
+            ->addColumn('action', function ($producto) {
+                return '<div class="btn-group btn-group-sm">
+                <button class="btn btn-sm btn-primary btn-edit" data-id="' . $producto['prod_id'] . '">
+                    <i class="fas fa-edit"></i>
+                </button>
+                <button class="btn btn-sm btn-danger btn-delete" data-id="' . $producto['prod_id'] . '">
+                    <i class="fas fa-trash"></i>
+                </button></div>
+            ';
+            })
+            ->rawColumns(['unidades_formateadas', 'stock_formateado', 'estado_formateado', 'action'])
+            ->toJson();
+    }
+
+    public function store(Request $request)
+    {
+        $request->validate([
+            'prod_id' => 'nullable|integer',
+            'descripcion' => 'required|string',
+            'categoria' => 'required|integer',
+            'stock' => 'required|integer',
+            'minimo' => 'required|integer',
+            'estado' => 'required|integer',
+            'unidades' => 'nullable|array',
+            'es_insumo' => 'nullable|string', // Cambiado a string para manejar "on"
+            'venta_rapida' => 'nullable|string', // Cambiado a string para manejar "on"
+        ]);
+    
+        // Generate a product code if not provided (for new products)
+        $codigo = $request->prod_codigo ?: 'PROD-' . strtoupper(Str::random(6));
+    
+        // Procesar checkboxes - "on" se convierte a 1, ausencia a 0
+        $esInsumo = $request->filled('es_insumo') ? 1 : 0;
+        $ventaRapida = $request->filled('venta_rapida') ? 1 : 0;
+    
+        // Guardar o actualizar el producto
+        $producto = Producto::updateOrCreate(
+            ['prod_id' => $request->prod_id],
+            [
+                'prod_nombre' => $request->descripcion,
+                'prod_codigo' => $codigo,
+                'prod_categoria_id' => $request->categoria,
+                'prod_stock' => $request->stock,
+                'prod_cantidad_minima' => $request->minimo,
+                'prod_estado' => $request->estado,
+                'prod_es_insumo' => $esInsumo,
+                'prod_venta_rapida' => $ventaRapida
+            ]
+        );
+
+        // Rest of the method remains the same...
+        $unidadesExistentes = ProductoUnidad::where('prod_id', $producto->prod_id)
+            ->pluck('prod_unidad_id')
+            ->toArray();
+
+        if ($request->unidades) {
+            foreach ($request->unidades as $unidad) {
+                ProductoUnidad::updateOrCreate(
+                    [
+                        'prod_unidad_id' => $unidad['prod_unidad_id'] ?? null,
+                    ],
+                    [
+                        'prod_id' => $producto->prod_id,
+                        'medida_id' => $unidad['medida_id'],
+                        'precio' => $unidad['precio'],
+                        'factor_conversion' => $unidad['factor_conversion'],
+                        'costo' => $unidad['costo'],
+                    ]
+                );
+
+                if (isset($unidad['prod_unidad_id'])) {
+                    $unidadesExistentes = array_diff($unidadesExistentes, [$unidad['prod_unidad_id']]);
+                }
+            }
+        }
+
+        ProductoUnidad::whereIn('prod_unidad_id', $unidadesExistentes)->delete();
+
+        $producto->load('unidades.medida');
+
+        return response()->json([
+            'success' => true,
+            'product' => $producto,
+            'unidades' => $producto->unidades
+        ]);
+    }
+    public function obtenerUnidades(Request $request)
+    {
+        // Validar que se reciba el ID del producto
+        $request->validate([
+            'prod_id' => 'required|integer|exists:productos,prod_id',
+        ]);
+
+        // Obtener las unidades de medida asociadas al producto
+        $unidades = ProductoUnidad::where('prod_id', $request->prod_id)
+            ->join('medida', 'producto_unidades.medida_id', '=', 'medida.medida_id')
+            ->select(
+                'producto_unidades.medida_id',
+                'medida.medida_nombre',
+                'producto_unidades.precio',
+                'producto_unidades.factor_conversion',
+                'producto_unidades.costo'
+            )
+            ->get();
+
+        return response()->json($unidades);
+    }
+    public function buscador(Request $request)
+    {
+        // Obtener el término de búsqueda
+        $searchTerm = $request->input('busqueda');
+        $searchTerm = strtoupper($searchTerm);
+        $searchTerm = str_replace(
+            ['Á', 'É', 'Í', 'Ó', 'Ú', 'Ñ'],
+            ['A', 'E', 'I', 'O', 'U', 'Ñ'],
+            $searchTerm
+        );
+
+        // Limpiar caracteres no alfanuméricos pero conservar "Ñ" y "ñ"
+        $searchTerm = preg_replace('/[^A-Za-z0-9 ñÑ]/', '', $searchTerm);
+
+        // Query para buscar productos
+        $query = Producto::with(['unidades.medida', 'productoAlmacen.almacene']); // Cargar relaciones
+
+        if ($searchTerm) {
+            // Dividir la frase de búsqueda en palabras clave
+            $keywords = explode(' ', $searchTerm);
+
+            // Aplicar búsqueda para cada palabra clave
+            $query->where(function ($query) use ($keywords) {
+                foreach ($keywords as $keyword) {
+                    $query->where('prod_nombre', 'like', "%$keyword%");
+                }
+            });
+        } else {
+            // Si no hay término de búsqueda, limitar a 10 registros
+            $query->limit(10);
+        }
+
+        return DataTables::of($query)
+            ->addColumn('unidad', function ($producto) {
+                // Mostrar las unidades de medida y costos
+                $unidades = $producto->unidades->map(function ($unidad) {
+                    return "S/.{$unidad->precio}";
+                });
+                return $unidades->implode('|');
+            })
+            ->addColumn('stock', function ($producto) {
+                // Mostrar el stock por almacén
+                $stock = $producto->productoAlmacen->map(function ($almacen) {
+                    $nombreCorto = substr($almacen->almacene->alm_nombre, 0, 3);
+                    return "{$nombreCorto}: {$almacen->saldo}";
+                });
+                return $stock->implode('<br>');
+            })
+            ->addColumn('action', function ($producto) {
+                return "<button class='btn btn-primary btn-select' data-id='{$producto->prod_id}'><i class='fas fa-check'></i> Seleccionar</button>";
+            })
+            ->rawColumns(['unidades', 'stock', 'action']) // Permitir HTML en las columnas
+            ->toJson(); //Para ver queries en dev   ->make(true);
+    }
+    /**
+     * Obtener los datos de un producto para edición
+     */
+    public function getProducto(Request $request)
+    {
+        $request->validate([
+            'prod_id' => 'required|integer|exists:productos,prod_id'
+        ]);
+
+        $producto = Producto::with(['unidades', 'categoria'])
+            ->find($request->prod_id);
+
+        return response()->json([
+            'success' => true,
+            'product' => $producto
+        ]);
+    }
+        public function listaPreciosPdf()
+    {
+        // Obtener los productos con sus relaciones
+        $productos = Producto::with([
+            'categoria',
+            'unidades.medida',
+            'productoAlmacen.almacene'
+        ])
+        ->where('prod_estado', true) // Solo productos activos
+        ->orderBy('prod_nombre')
+        ->get();
+
+        // Procesar los datos para el PDF
+        $data = [
+            'productos' => $productos,
+            'local' => 'BOTICA DRMEDINA', // Puedes cambiar esto según necesites
+            'fecha' => now()->format('d-m-Y h:i a')
+        ];
+
+        // Cargar la vista
+        $html = view('admin.reportes.listaPrecios', $data)->render();
+
+        // Configurar DomPDF
+        $options = new Options();
+        $options->set('isPhpEnabled', true);
+        $options->set('isHtml5ParserEnabled', true);
+        $options->set('isRemoteEnabled', true);
+        $options->set('defaultPaperSize', 'letter');
+        $options->set('defaultPaperOrientation', 'portrait');
+
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html);
+        $dompdf->render();
+
+        // Devolver el PDF
+        return $dompdf->stream('lista_precios_'.now()->format('d-m-Y').'.pdf');
+    }
+}

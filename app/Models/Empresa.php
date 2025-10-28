@@ -1,0 +1,69 @@
+<?php
+
+/**
+ * Created by Reliese Model.
+ */
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Class Empresa
+ * 
+ * @property int $id
+ * @property string|null $empresa
+ * @property string|null $nombre_comercial
+ * @property string $descripcion1
+ * @property string $ruc
+ * @property string|null $domicilio_fiscal
+ * @property string|null $telefono_fijo
+ * @property string|null $telefono_fijo2
+ * @property string|null $telefono_movil
+ * @property string|null $telefono_movil2
+ * @property string|null $foto
+ * @property string|null $correo
+ * @property string|null $ubigeo
+ * @property string|null $departamento
+ * @property string|null $provincia
+ * @property string|null $distrito
+ * @property string|null $urbanizacion
+ * @property string|null $codlocal
+ * @property string $certificate
+ * @property string $user_sunat
+ * @property string $pwd_sunat
+ * @property string $service
+ * @property string|null $activo
+ *
+ * @package App\Models
+ */
+class Empresa extends Model
+{
+	protected $table = 'empresas';
+	public $timestamps = false;
+
+	protected $fillable = [
+		'empresa',
+		'nombre_comercial',
+		'descripcion1',
+		'ruc',
+		'domicilio_fiscal',
+		'telefono_fijo',
+		'telefono_fijo2',
+		'telefono_movil',
+		'telefono_movil2',
+		'foto',
+		'correo',
+		'ubigeo',
+		'departamento',
+		'provincia',
+		'distrito',
+		'urbanizacion',
+		'codlocal',
+		'certificate',
+		'user_sunat',
+		'pwd_sunat',
+		'service',
+		'activo'
+	];
+}
