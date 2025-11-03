@@ -82,9 +82,6 @@ class ReenviarComprobanteSunat implements ShouldQueue
 
             // Verificar si el comprobante ya fue enviado exitosamente
             if ($comprobante->enviado_sunat == 1 && $comprobante->estado_sunat == 1) {
-                Log::info("Comprobante ya fue enviado exitosamente a SUNAT", [
-                    'comprobante_id' => $this->comprobanteId
-                ]);
                 return;
             }
 
@@ -107,11 +104,12 @@ class ReenviarComprobanteSunat implements ShouldQueue
                 return;
             }
 
-            Log::info("Intentando reenviar comprobante a SUNAT", [
-                'comprobante_id' => $this->comprobanteId,
-                'serie' => $comprobante->serie,
-                'numero' => $comprobante->numero,
-                'intento' => $this->attempts()
+
+
+            // Marcar como procesando
+            $comprobante->update([
+                'enviado_sunat' => 0,
+                'estado_sunat' => 0
             ]);
 
             // Crear instancia de SunatIntegration y enviar
@@ -119,13 +117,15 @@ class ReenviarComprobanteSunat implements ShouldQueue
             $result = $sunatIntegration->sendInvoice($comprobante, $items);
 
             if ($result['success']) {
-                Log::info("Comprobante reenviado exitosamente a SUNAT", [
-                    'comprobante_id' => $this->comprobanteId,
-                    'serie' => $comprobante->serie,
-                    'numero' => $comprobante->numero,
-                    'codigo_sunat' => $result['code'] ?? null,
-                    'mensaje_sunat' => $result['message'] ?? null
+                // Actualizar estado del comprobante
+                $comprobante->update([
+                    'enviado_sunat' => 1,
+                    'estado_sunat' => 1,
+                    'cod_sunat' => $result['code'] ?? 0,
+                    'des_sunat' => $result['message'] ?? 'Enviado correctamente'
                 ]);
+
+
             } else {
                 // Si el error es de conectividad o servicio no disponible, reintentamos
                 $errorMessage = $result['message'] ?? 'Error desconocido';
@@ -138,19 +138,26 @@ class ReenviarComprobanteSunat implements ShouldQueue
                         'max_intentos' => $this->tries
                     ]);
                     
-                    throw new Exception("Error temporal de SUNAT: " . $errorMessage);
+                    throw new \Exception("Error temporal de SUNAT: " . $errorMessage);
                 } else {
-                    // Error permanente, no reintentamos
+                    // Error permanente, marcar como rechazado
+                    $comprobante->update([
+                        'enviado_sunat' => 1,
+                        'estado_sunat' => 0,
+                        'cod_sunat' => $result['code'] ?? 0,
+                        'des_sunat' => $errorMessage
+                    ]);
+
                     Log::error("Error permanente al reenviar comprobante", [
                         'comprobante_id' => $this->comprobanteId,
                         'error' => $errorMessage
                     ]);
                     
-                    $this->fail(new Exception("Error permanente de SUNAT: " . $errorMessage));
+                    $this->fail(new \Exception("Error permanente de SUNAT: " . $errorMessage));
                 }
             }
 
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             Log::error("Excepción en ReenviarComprobanteSunat", [
                 'comprobante_id' => $this->comprobanteId,
                 'error' => $e->getMessage(),
@@ -171,17 +178,28 @@ class ReenviarComprobanteSunat implements ShouldQueue
     /**
      * Handle a job failure.
      */
-    public function failed(Exception $exception): void
+    public function failed($exception): void
     {
         Log::error("Job ReenviarComprobanteSunat falló definitivamente", [
             'comprobante_id' => $this->comprobanteId,
             'empresa_id' => $this->empresaId,
-            'error' => $exception->getMessage(),
+            'error' => method_exists($exception, 'getMessage') ? $exception->getMessage() : 'Error desconocido',
             'intentos_realizados' => $this->attempts()
         ]);
 
-        // Aquí podrías enviar una notificación al administrador
-        // o marcar el comprobante con un estado especial
+        // Marcar comprobante como fallido
+        try {
+            $comprobante = Comprobante::find($this->comprobanteId);
+            if ($comprobante) {
+                $comprobante->update([
+                    'enviado_sunat' => 1,
+                    'estado_sunat' => 0,
+                    'des_sunat' => 'Error en job: ' . (method_exists($exception, 'getMessage') ? $exception->getMessage() : 'Error desconocido')
+                ]);
+            }
+        } catch (\Exception $e) {
+            Log::error('Error al actualizar comprobante fallido', ['error' => $e->getMessage()]);
+        }
     }
 
     /**

@@ -23,6 +23,12 @@ class HomeController extends Controller
      */
     public function index()
     {
-        return view('home');
+        // Verificar si el usuario tiene rol de Administrador
+        if (auth()->user()->hasRole('Administrador')) {
+            return view('home');
+        }
+        
+        // Para usuarios sin privilegios de admin
+        return view('home-user');
     }
 }

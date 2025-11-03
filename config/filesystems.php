@@ -58,10 +58,12 @@ return [
         'certificado' => [
             'driver' => 'local',
             'root' => storage_path('certificado'),
+            'throw' => false,
         ],
         'facturas' => [
             'driver' => 'local',
             'root' => storage_path('facturas'),
+            'throw' => false,
         ],
         'productos' => [
             'driver' => 'local',

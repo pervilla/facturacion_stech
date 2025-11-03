@@ -12,6 +12,36 @@
                     <div class="card card-primary card-outline">
                         <div class="card-header">
                             <h3 class="card-title">Comprobantes</h3>
+                            <!-- Panel de estado de SUNAT -->
+                            <div class="row mb-2">
+                                <div class="col-12">
+                                    <div id="sunat-status-panel" class="alert alert-info" style="display: none;">
+                                        <div class="row text-center">
+                                            <div class="col-2">
+                                                <strong id="pendientes-count">0</strong><br>
+                                                <small>Pendientes</small>
+                                            </div>
+                                            <div class="col-2">
+                                                <strong id="procesando-count">0</strong><br>
+                                                <small>Procesando</small>
+                                            </div>
+                                            <div class="col-2">
+                                                <strong id="exitosos-count">0</strong><br>
+                                                <small>Exitosos</small>
+                                            </div>
+                                            <div class="col-2">
+                                                <strong id="fallidos-count">0</strong><br>
+                                                <small>Fallidos</small>
+                                            </div>
+                                            <div class="col-4">
+                                                <button id="procesar-pendientes" class="btn btn-sm btn-warning">
+                                                    <i class="fas fa-sync"></i> Procesar Pendientes
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                             <div class="card-tools align-items-end col-lg-9">
 
                                 <div class="input-group col-lg-8 float-right">
@@ -82,8 +112,7 @@
                                         <th>NOMBRE/RAZON SOCIAL</th>
                                         <th>MDA</th>
                                         <th>TOTAL</th>
-                                        <th>ESTADO</th>
-                                        <th>SUNAT</th>
+                                        <th>ESTADO SUNAT</th>
                                         <th>OPCIONES</th>
                                     </tr>
                                 </thead>
@@ -300,27 +329,29 @@
                         render: $.fn.dataTable.render.number(',', '.', 2, '')
                     },
                     {
-                        data: 'enviado_sunat',
-                        width: '8%',
-                        render: function(data) {
-                            const estados = {
-                                0: '<span class="badge badge-warning">NO ENVIADO</span>',
-                                1: '<span class="badge badge-success">ENVIADO SUNAT</span>'
-                            };
-                            return estados[data] || data;
-                        }
-                    },
-                    {
-                        data: 'estado_sunat',
-                        width: '8%',
-                        render: function(data) {
-                            const estados = {
-                                0: '<span class="badge badge-secondary">RECHAZADO</span>',
-                                1: '<span class="badge badge-success">ACEPTADO SUNAT</span>',
-                                2: '<span class="badge badge-danger">ANULADO SUNAT</span>',
-                                3: '<span class="badge badge-warning">ACEPTADO CON OBS.</span>'
-                            };
-                            return estados[data] || data;
+                        data: null,
+                        width: '10%',
+                        title: 'ESTADO SUNAT',
+                        render: function(data, type, row) {
+                            // Solo mostrar estado para facturas y boletas
+                            if (row.tipo_documento_id == 100) {
+                                return '<span class="badge badge-secondary">TICKET</span>';
+                            }
+                            
+                            // Determinar estado basado en enviado_sunat y estado_sunat
+                            if (row.enviado_sunat == 0) {
+                                return '<span class="badge badge-warning"><i class="fas fa-clock"></i> PENDIENTE</span>';
+                            } else if (row.enviado_sunat == 1 && row.estado_sunat == 1) {
+                                return '<span class="badge badge-success"><i class="fas fa-check"></i> ACEPTADO</span>';
+                            } else if (row.enviado_sunat == 1 && row.estado_sunat == 0) {
+                                return '<span class="badge badge-danger"><i class="fas fa-times"></i> RECHAZADO</span>';
+                            } else if (row.enviado_sunat == 1 && row.estado_sunat == 2) {
+                                return '<span class="badge badge-dark"><i class="fas fa-ban"></i> ANULADO</span>';
+                            } else if (row.enviado_sunat == 1 && row.estado_sunat == 3) {
+                                return '<span class="badge badge-warning"><i class="fas fa-exclamation-triangle"></i> CON OBS.</span>';
+                            } else {
+                                return '<span class="badge badge-info"><i class="fas fa-spinner fa-spin"></i> PROCESANDO</span>';
+                            }
                         }
                     },
                     {
@@ -548,7 +579,133 @@
             });
             $("#buscar").click(function() {
                 dtable.ajax.reload();
+            });
 
+            // Función para actualizar estadísticas de SUNAT
+            function actualizarEstadisticasSunat() {
+                $.ajax({
+                    url: "{{ url('admin/comprobantes/estadisticas-jobs') }}",
+                    type: "GET",
+                    success: function(response) {
+                        if (response.success) {
+                            const data = response.data;
+                            $('#pendientes-count').text(data.pendientes);
+                            $('#procesando-count').text(data.procesando);
+                            $('#exitosos-count').text(data.exitosos);
+                            $('#fallidos-count').text(data.fallidos);
+                            
+                            // Mostrar panel solo si hay actividad
+                            if (data.total > 0) {
+                                $('#sunat-status-panel').show();
+                                
+                                // Cambiar color del panel según el estado
+                                const panel = $('#sunat-status-panel');
+                                panel.removeClass('alert-info alert-warning alert-danger alert-success');
+                                
+                                if (data.fallidos > 0) {
+                                    panel.addClass('alert-danger');
+                                } else if (data.procesando > 0 || data.pendientes > 0) {
+                                    panel.addClass('alert-warning');
+                                } else {
+                                    panel.addClass('alert-success');
+                                }
+                            } else {
+                                $('#sunat-status-panel').hide();
+                            }
+                        }
+                    },
+                    error: function() {
+                        console.log('Error al obtener estadísticas de SUNAT');
+                    }
+                });
+            }
+
+            // Actualizar estadísticas cada 10 segundos
+            actualizarEstadisticasSunat();
+            setInterval(actualizarEstadisticasSunat, 10000);
+
+            // Auto-procesar jobs cada 30 segundos si hay pendientes
+            function autoProcesarJobs() {
+                $.ajax({
+                    url: "{{ url('admin/queue/status') }}",
+                    type: "GET",
+                    success: function(response) {
+                        if (response.pending > 0) {
+                            // Hay jobs pendientes, procesarlos
+                            $.ajax({
+                                url: "{{ url('admin/queue/process') }}",
+                                type: "GET",
+                                data: { token: '{{ config('app.queue_token', 'default-token') }}' },
+                                success: function(result) {
+                                    console.log('Jobs procesados automáticamente:', result);
+                                },
+                                error: function() {
+                                    console.log('Error al procesar jobs automáticamente');
+                                }
+                            });
+                        }
+                    }
+                });
+            }
+
+            // Ejecutar auto-procesamiento cada 30 segundos
+            setInterval(autoProcesarJobs, 30000);
+            // Ejecutar inmediatamente al cargar
+            setTimeout(autoProcesarJobs, 5000);
+
+            // Actualizar tabla cada 30 segundos para reflejar cambios de estado
+            setInterval(function() {
+                dtable.ajax.reload(null, false); // false = no resetear paginación
+            }, 30000);
+
+            // Manejar clic en botón procesar pendientes
+            $(document).on('click', '#procesar-pendientes', function() {
+                const btn = $(this);
+                const originalText = btn.html();
+                
+                Swal.fire({
+                    title: '¿Procesar comprobantes pendientes?',
+                    text: 'Se enviarán todos los comprobantes pendientes a SUNAT en segundo plano.',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: 'Sí, procesar',
+                    cancelButtonText: 'Cancelar'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Procesando...');
+                        
+                        $.ajax({
+                            url: "{{ url('admin/comprobantes/procesar-pendientes') }}",
+                            type: "POST",
+                            success: function(response) {
+                                btn.prop('disabled', false).html(originalText);
+                                
+                                Swal.fire({
+                                    title: response.success ? 'Procesado' : 'Error',
+                                    text: response.message,
+                                    icon: response.success ? 'success' : 'error',
+                                    timer: 3000,
+                                    showConfirmButton: false
+                                });
+                                
+                                if (response.success) {
+                                    // Actualizar estadísticas inmediatamente
+                                    setTimeout(actualizarEstadisticasSunat, 1000);
+                                }
+                            },
+                            error: function() {
+                                btn.prop('disabled', false).html(originalText);
+                                Swal.fire({
+                                    title: 'Error',
+                                    text: 'No se pudo procesar la solicitud',
+                                    icon: 'error',
+                                    timer: 3000,
+                                    showConfirmButton: false
+                                });
+                            }
+                        });
+                    }
+                });
             });
         });
     </script>

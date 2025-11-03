@@ -499,25 +499,55 @@ class SunatIntegration
 
     public function resendXml(Comprobante $comprobante)
     {
-        // Obtén el contenido del XML desde el almacenamiento.
-        $xmlContent = Storage::disk('facturas')->get($comprobante->serie . '-' . $comprobante->numero . '.xml');
-
-        if (!$xmlContent) {
+        try {
+            Log::info('Reconstruyendo y reenviando comprobante', ['comprobante_id' => $comprobante->id]);
+            
+            // Cargar items del comprobante
+            $items = $comprobante->items;
+            
+            if (!$items || $items->isEmpty()) {
+                return [
+                    'success' => false,
+                    'message' => 'El comprobante no tiene items para reenviar'
+                ];
+            }
+            
+            // Reconstruir el invoice desde la base de datos
+            $invoice = $this->createInvoice($comprobante, $items);
+            
+            // Enviar a SUNAT
+            $result = $this->see->send($invoice);
+            
+            // Guardar nuevo XML
+            $this->saveXml($invoice);
+            
+            if (!$result->isSuccess()) {
+                return [
+                    'success' => false,
+                    'message' => $result->getError()->getMessage(),
+                    'code' => $result->getError()->getCode()
+                ];
+            }
+            
+            // Guardar CDR
+            $this->saveCdr($invoice, $result);
+            
+            // Procesar respuesta
+            return $this->processResponse($result->getCdrResponse(), $comprobante);
+            
+        } catch (\Exception $e) {
+            Log::error('Error al reenviar comprobante', [
+                'comprobante_id' => $comprobante->id,
+                'error' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine()
+            ]);
+            
             return [
                 'success' => false,
-                'message' => 'XML no encontrado'
+                'message' => 'Error al reenviar: ' . $e->getMessage()
             ];
         }
-
-        // Llamada correcta al método sendXml() con los tres parámetros necesarios.
-        $result = $this->see->sendXml(
-            'invoice',  // Tipo de documento (puede ser 'invoice', 'credit-note', etc.).
-            $comprobante->serie . '-' . $comprobante->numero . '.xml',  // Nombre del archivo.
-            $xmlContent  // Contenido del XML.
-        );
-
-        // Procesa la respuesta del CDR.
-        return $this->processResponse($result->getCdrResponse(), $comprobante);
     }
     public function checkStatus(Comprobante $comprobante)
     {

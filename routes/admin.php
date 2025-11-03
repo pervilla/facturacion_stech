@@ -88,7 +88,19 @@ Route::controller(ComprobantesController::class)->group(function () {
     Route::post('comprobantes/resendXml', 'resendXml');
     Route::post('comprobantes/anularComprobante', 'anularComprobante');
     Route::post('comprobantes/procesar-pendientes', 'procesarPendientes')->name('admin.comprobantes.procesar-pendientes');
+    Route::get('comprobantes/estadisticas-jobs', 'estadisticasJobs')->name('admin.comprobantes.estadisticas-jobs');
 });
+
+// Rutas para procesamiento de jobs vía web (sin autenticación para cron)
+Route::controller(App\Http\Controllers\Admin\QueueController::class)->group(function () {
+    Route::get('queue/process', 'processJobs')->name('queue.process');
+    Route::get('queue/status', 'status')->name('queue.status');
+});
+
+// Ruta para monitor (con autenticación)
+Route::get('queue/monitor', function() {
+    return view('admin.queue.monitor');
+})->name('queue.monitor')->middleware('auth');
 Route::controller(PosController::class)->group(function () {
     Route::get('vender', 'index')->name('admin.pos.index');
     Route::get('reenvio', 'reenvio');

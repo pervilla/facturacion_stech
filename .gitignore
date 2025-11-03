@@ -7,7 +7,6 @@
 /vendor
 .env
 .env.backup
-.env.production
 .phpunit.result.cache
 Homestead.json
 Homestead.yaml
@@ -17,3 +16,21 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+
+# Archivos temporales y de diagnóstico
+*.bat
+*_test.php
+test_*.php
+debug_*.php
+verificar_*.php
+limpiar_*.php
+ver_*.php
+habilitar_*.php
+public/check_*.php
+public/phpinfo*.php
+composer.phar
+composer-setup.php
+
+# Logs
+storage/logs/*.log
+!storage/logs/.gitkeep

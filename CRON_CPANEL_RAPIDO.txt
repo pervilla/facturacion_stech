@@ -1,0 +1,37 @@
+========================================
+CONFIGURACIÓN RÁPIDA - CRON JOB CPANEL
+========================================
+
+TU CONFIGURACIÓN (PHP 8.2):
+---------------------------
+
+Minuto: */5
+Hora: *
+Día: *
+Mes: *
+Día de la semana: *
+
+Comando:
+/opt/alt/php82/usr/bin/php /home/juanju1/public_html/artisan queue:work database --queue=sunat --stop-when-empty --max-time=240 --tries=5 > /dev/null 2>&1
+
+========================================
+
+PASOS:
+1. Ve a cPanel → Cron Jobs
+2. Copia y pega los valores de arriba
+3. Guarda
+4. Haz una venta de prueba
+5. Espera 5 minutos
+6. Verifica en /admin/comprobantes
+
+========================================
+
+ALTERNATIVA (si no funciona):
+Comando con URL:
+curl -s "https://tudominio.com/admin/queue/process?token=TU_TOKEN_AQUI" > /dev/null 2>&1
+
+Cambia:
+- tudominio.com por tu dominio real
+- TU_TOKEN_AQUI por el valor de QUEUE_TOKEN en .env
+
+========================================

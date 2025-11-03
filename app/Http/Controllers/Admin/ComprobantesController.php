@@ -70,6 +70,15 @@ class ComprobantesController extends Controller
             ->addColumn('alm_nombre', function ($comp) {
                 return $comp->almacen->alm_nombre ?? '';
             })
+            ->addColumn('enviado_sunat', function ($comp) {
+                return $comp->enviado_sunat ?? 0;
+            })
+            ->addColumn('estado_sunat', function ($comp) {
+                return $comp->estado_sunat ?? 0;
+            })
+            ->addColumn('tipo_documento_id', function ($comp) {
+                return $comp->tipo_documento_id;
+            })
             ->toJson();
     }
     public function store(Request $request)
@@ -155,48 +164,40 @@ class ComprobantesController extends Controller
                 'comprobante_anticipo_usado' => 0,
             ]);
             $comprobante = $comprobante->fresh(['entidadComercial.tipoCliente', 'items.productoUnidad.medida', 'tipoDocumento']);
-            // Enviar a SUNAT solo para facturas y boletas
+            // Enviar a SUNAT solo para facturas y boletas - AHORA EN SEGUNDO PLANO
             $result = ['success' => true, 'message' => 'Ticket generado'];
             $empresa = Empresa::firstOrFail();
             if (in_array($request->tipo_documento_id, [1, 3])) {
-
-                $sunatIntegration = new SunatIntegration($empresa);
-
-                // Verificar entidad comercial antes de enviar
+                // Verificar entidad comercial antes de encolar
                 if (!$comprobante->entidadComercial) {
                     throw new \RuntimeException('El comprobante no tiene una entidad comercial asociada');
                 }
 
-                $result = $sunatIntegration->sendInvoice($comprobante, $comprobante->items);
-
-                if (!$result['success']) {
-                    // En lugar de lanzar excepción inmediatamente, intentamos encolar para reenvío
-                    $errorMessage = $result['message'] ?? 'Error desconocido';
-
-                    // Verificar si es un error de conectividad/servicio no disponible
-                    if ($this->isTemporaryError($errorMessage)) {
-                        // Encolar para reenvío automático
-                        \App\Jobs\ReenviarComprobanteSunat::dispatch($comprobante->id, $empresa->id)
-                            ->delay(now()->addMinutes(2)); // Reintento en 2 minutos
-
-                        Log::warning('Error temporal de SUNAT, comprobante encolado para reenvío', [
-                            'comprobante_id' => $comprobante->id,
-                            'serie' => $comprobante->serie,
-                            'numero' => $comprobante->numero,
-                            'error' => $errorMessage
-                        ]);
-
-                        // Continuar con el proceso pero marcar como pendiente de envío
-                        $result = [
-                            'success' => true,
-                            'message' => 'Comprobante creado. Envío a SUNAT programado para reintento automático.',
-                            'pending_sunat' => true
-                        ];
-                    } else {
-                        // Error permanente, lanzar excepción
-                        throw new \RuntimeException('Error al enviar a SUNAT: ' . $errorMessage);
-                    }
+                if ($comprobante->items->isEmpty()) {
+                    throw new \RuntimeException('El comprobante no tiene items');
                 }
+
+                // Marcar como pendiente de envío
+                $comprobante->update([
+                    'enviado_sunat' => 0,
+                    'estado_sunat' => 0
+                ]);
+
+                // Encolar para envío en segundo plano
+                \App\Jobs\ReenviarComprobanteSunat::dispatch($comprobante->id, $empresa->id)
+                    ->delay(now()->addSeconds(5)); // Envío inmediato con pequeño delay
+
+                Log::info('Comprobante encolado para envío a SUNAT', [
+                    'comprobante_id' => $comprobante->id,
+                    'serie' => $comprobante->serie,
+                    'numero' => $comprobante->numero
+                ]);
+
+                $result = [
+                    'success' => true,
+                    'message' => 'Comprobante creado. Envío a SUNAT en proceso...',
+                    'pending_sunat' => true
+                ];
             }
 
             // Actualizar stock
@@ -707,6 +708,60 @@ class ComprobantesController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Error interno al procesar comprobantes pendientes'
+            ], 500);
+        }
+    }
+
+    /**
+     * Obtener estadísticas de jobs y comprobantes
+     */
+    public function estadisticasJobs(Request $request)
+    {
+        try {
+            // Contar comprobantes por estado
+            $pendientes = Comprobante::whereIn('tipo_documento_id', [1, 3])
+                ->where('eliminado', 0)
+                ->where('anulado', 0)
+                ->where('fecha_de_emision', '>=', now()->subDays(1))
+                ->where('enviado_sunat', 0)
+                ->count();
+
+            $procesando = DB::table('jobs')
+                ->where('queue', 'sunat')
+                ->count();
+
+            $fallidos = DB::table('failed_jobs')
+                ->where('queue', 'sunat')
+                ->where('failed_at', '>=', now()->subDays(1))
+                ->count();
+
+            $exitosos = Comprobante::whereIn('tipo_documento_id', [1, 3])
+                ->where('eliminado', 0)
+                ->where('anulado', 0)
+                ->where('fecha_de_emision', '>=', now()->subDays(1))
+                ->where('enviado_sunat', 1)
+                ->where('estado_sunat', 1)
+                ->count();
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'pendientes' => $pendientes,
+                    'procesando' => $procesando,
+                    'fallidos' => $fallidos,
+                    'exitosos' => $exitosos,
+                    'total' => $pendientes + $procesando + $fallidos + $exitosos
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error("Error al obtener estadísticas de jobs", [
+                'error' => $e->getMessage()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al obtener estadísticas'
             ], 500);
         }
     }

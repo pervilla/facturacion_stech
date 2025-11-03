@@ -287,5 +287,22 @@
         function formatearMoneda(cantidad) {
             return 'S/ ' + formatearNumero(cantidad, 2);
         }
+
+        // Procesamiento automático de jobs SUNAT en background
+        setInterval(function() {
+            $.ajax({
+                url: '{{ route("admin.queue.process") }}',
+                method: 'GET',
+                data: { token: 'default-token' },
+                beforeSend: function() {},
+                complete: function() {},
+                success: function(response) {
+                    if (response.processed > 0) {
+                        console.log('Jobs procesados:', response.processed);
+                    }
+                },
+                error: function() {}
+            });
+        }, 30000);
     </script>
 @stop
