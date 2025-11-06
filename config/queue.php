@@ -106,4 +106,15 @@ return [
         'table' => 'failed_jobs',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Queue Token
+    |--------------------------------------------------------------------------
+    |
+    | Token de seguridad para proteger el procesamiento de la cola.
+    |
+    */
+
+    'token' => env('QUEUE_TOKEN', 'default-token'),
+
 ];

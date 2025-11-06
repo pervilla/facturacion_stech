@@ -635,7 +635,7 @@
                             $.ajax({
                                 url: "{{ url('admin/queue/process') }}",
                                 type: "GET",
-                                data: { token: '{{ config('app.queue_token', 'default-token') }}' },
+                                data: { token: '{{ config('queue.token', 'default-token') }}' },
                                 success: function(result) {
                                     console.log('Jobs procesados automáticamente:', result);
                                 },

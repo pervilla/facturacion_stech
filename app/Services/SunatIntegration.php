@@ -285,24 +285,26 @@ class SunatIntegration
     private function handleSendError($result, Comprobante $comprobante)
     {
         $error = $result->getError();
+        $errorCode = is_numeric($error->getCode()) ? (int)$error->getCode() : 500;
+        
         $comprobante->update([
-            'cod_sunat' => $error->getCode(),
+            'cod_sunat' => $errorCode,
             'enviado_sunat' => 1,
-            'estado_sunat' => $this->determineState($error->getCode()),
+            'estado_sunat' => $this->determineState($errorCode),
             'des_sunat' => Str::limit($error->getMessage(), 47)
         ]);
 
         return [
             'success' => false,
             'message' => $error->getMessage(),
-            'code' => $error->getCode(),
+            'code' => $errorCode,
             'hash' => ''
         ];
     }
 
     private function handleServiceError(RuntimeException $e, Comprobante $comprobante)
     {
-        $errorCode = $e->getCode() ?? 500; // ServiceException podría tener códigos específicos
+        $errorCode = is_numeric($e->getCode()) ? (int)$e->getCode() : 500;
         $errorMessage = 'Error SUNAT: ' . $e->getMessage();
         Log::error('Error en servicio SUNAT', [
             'comprobante' => $comprobante->id,
@@ -314,7 +316,7 @@ class SunatIntegration
         $comprobante->update([
             'cod_sunat' => $errorCode,
             'enviado_sunat' => 0,
-            'estado_sunat' => 3, // Error
+            'estado_sunat' => 3,
             'des_sunat' => Str::limit($errorMessage, 47)
         ]);
 

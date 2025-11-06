@@ -18,7 +18,7 @@ class QueueController extends Controller
         try {
             // Verificar token de seguridad
             $token = $request->get('token');
-            if ($token !== config('app.queue_token')) {
+            if ($token !== config('queue.token')) {
                 return response()->json(['error' => 'Token inválido'], 403);
             }
 

@@ -130,6 +130,43 @@ class ReenviarComprobanteSunat implements ShouldQueue
                 // Si el error es de conectividad o servicio no disponible, reintentamos
                 $errorMessage = $result['message'] ?? 'Error desconocido';
                 
+                // Verificar si el comprobante ya fue registrado en SUNAT
+                if ($this->isAlreadyRegisteredError($errorMessage)) {
+                    Log::info("Comprobante ya registrado en SUNAT, consultando estado", [
+                        'comprobante_id' => $this->comprobanteId,
+                        'error' => $errorMessage
+                    ]);
+                    
+                    // Extraer ticket del mensaje de error
+                    $ticket = $this->extractTicketFromError($errorMessage);
+                    
+                    if ($ticket) {
+                        // Guardar ticket y marcar como aceptado
+                        $comprobante->update([
+                            'enviado_sunat' => 1,
+                            'estado_sunat' => 1,
+                            'cod_sunat' => 0,
+                            'des_sunat' => 'Aceptado (registrado previamente)',
+                            'ticket' => $ticket
+                        ]);
+                        
+                        Log::info("Comprobante marcado como aceptado", [
+                            'comprobante_id' => $this->comprobanteId,
+                            'ticket' => $ticket
+                        ]);
+                    } else {
+                        // Sin ticket, marcar como aceptado de todas formas
+                        $comprobante->update([
+                            'enviado_sunat' => 1,
+                            'estado_sunat' => 1,
+                            'cod_sunat' => 0,
+                            'des_sunat' => 'Aceptado (registrado previamente)'
+                        ]);
+                    }
+                    
+                    return; // Terminar exitosamente
+                }
+                
                 if ($this->isRetryableError($errorMessage)) {
                     Log::warning("Error temporal al reenviar comprobante, se reintentará", [
                         'comprobante_id' => $this->comprobanteId,
@@ -222,7 +259,13 @@ class ReenviarComprobanteSunat implements ShouldQueue
             'connection refused',
             'connection timed out',
             'no route to host',
-            'network unreachable'
+            'network unreachable',
+            'no tiene el perfil',
+            'rejected by policy',
+            'servicio no disponible',
+            'sistema no disponible',
+            'bad request',
+            'cdr no encontrado'
         ];
 
         $errorLower = strtolower($errorMessage);
@@ -234,5 +277,27 @@ class ReenviarComprobanteSunat implements ShouldQueue
         }
 
         return false;
+    }
+
+    /**
+     * Verificar si el error indica que el comprobante ya fue registrado
+     */
+    private function isAlreadyRegisteredError(string $errorMessage): bool
+    {
+        $errorLower = strtolower($errorMessage);
+        return strpos($errorLower, 'fue registrado previamente') !== false ||
+               strpos($errorLower, 'fue informado anteriormente') !== false ||
+               strpos($errorLower, 'ya fue informado') !== false;
+    }
+
+    /**
+     * Extraer ticket del mensaje de error
+     */
+    private function extractTicketFromError(string $errorMessage): ?string
+    {
+        if (preg_match('/ticket:\s*(\d+)/', $errorMessage, $matches)) {
+            return $matches[1];
+        }
+        return null;
     }
 }
