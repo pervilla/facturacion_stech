@@ -634,17 +634,21 @@ class ComprobantesController extends Controller
         try {
             $limite = 20; // Límite de comprobantes a procesar por vez
 
-            // Buscar comprobantes pendientes
+            // Buscar comprobantes pendientes (excluir anulados: estado_sunat = 2)
             $comprobantes = Comprobante::whereIn('tipo_documento_id', [1, 3])
                 ->where('eliminado', 0)
                 ->where('anulado', 0)
                 ->where('fecha_de_emision', '>=', now()->subDays(7))
                 ->where(function ($query) {
                     $query->where('enviado_sunat', '!=', 1)
-                          ->orWhere('estado_sunat', '!=', 1)
+                          ->orWhere(function($q) {
+                              $q->where('estado_sunat', '!=', 1)
+                                ->where('estado_sunat', '!=', 2); // Excluir anulados
+                          })
                           ->orWhereNull('enviado_sunat')
                           ->orWhereNull('estado_sunat');
                 })
+                ->where('estado_sunat', '!=', 2) // Asegurar que no estén anulados
                 ->with(['entidadComercial', 'items'])
                 ->limit($limite)
                 ->get();

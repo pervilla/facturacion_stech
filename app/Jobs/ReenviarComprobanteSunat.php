@@ -11,6 +11,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Exception;
 
 class ReenviarComprobanteSunat implements ShouldQueue
@@ -25,14 +26,14 @@ class ReenviarComprobanteSunat implements ShouldQueue
      *
      * @var int
      */
-    public $tries = 5;
+    public $tries = 10;
 
     /**
      * The maximum number of unhandled exceptions to allow before failing.
      *
      * @var int
      */
-    public $maxExceptions = 3;
+    public $maxExceptions = 5;
 
     /**
      * Calculate the number of seconds to wait before retrying the job.
@@ -41,7 +42,7 @@ class ReenviarComprobanteSunat implements ShouldQueue
      */
     public function backoff()
     {
-        return [60, 300, 900, 1800, 3600]; // 1min, 5min, 15min, 30min, 1hour
+        return [60, 300, 900, 1800, 3600, 7200, 10800, 14400, 21600, 28800]; // 1min, 5min, 15min, 30min, 1h, 2h, 3h, 4h, 6h, 8h
     }
 
     /**
@@ -217,25 +218,52 @@ class ReenviarComprobanteSunat implements ShouldQueue
      */
     public function failed($exception): void
     {
+        $errorMessage = method_exists($exception, 'getMessage') ? $exception->getMessage() : 'Error desconocido';
+        
         Log::error("Job ReenviarComprobanteSunat falló definitivamente", [
             'comprobante_id' => $this->comprobanteId,
             'empresa_id' => $this->empresaId,
-            'error' => method_exists($exception, 'getMessage') ? $exception->getMessage() : 'Error desconocido',
+            'error' => $errorMessage,
             'intentos_realizados' => $this->attempts()
         ]);
 
-        // Marcar comprobante como fallido
-        try {
-            $comprobante = Comprobante::find($this->comprobanteId);
-            if ($comprobante) {
-                $comprobante->update([
-                    'enviado_sunat' => 1,
-                    'estado_sunat' => 0,
-                    'des_sunat' => 'Error en job: ' . (method_exists($exception, 'getMessage') ? $exception->getMessage() : 'Error desconocido')
-                ]);
+        // Verificar si es un error temporal para reencolar después de 24 horas
+        if ($this->isRetryableError($errorMessage)) {
+            Log::info("Reencolando comprobante con error temporal para reintento en 24 horas", [
+                'comprobante_id' => $this->comprobanteId
+            ]);
+            
+            // Reencolar para intentar nuevamente en 24 horas
+            ReenviarComprobanteSunat::dispatch($this->comprobanteId, $this->empresaId)
+                ->delay(now()->addHours(24));
+            
+            // Marcar como pendiente de reintento
+            try {
+                $comprobante = Comprobante::find($this->comprobanteId);
+                if ($comprobante) {
+                    $comprobante->update([
+                        'enviado_sunat' => 0,
+                        'estado_sunat' => 0,
+                        'des_sunat' => 'Pendiente reintento (error temporal)'
+                    ]);
+                }
+            } catch (\Exception $e) {
+                Log::error('Error al actualizar comprobante para reintento', ['error' => $e->getMessage()]);
             }
-        } catch (\Exception $e) {
-            Log::error('Error al actualizar comprobante fallido', ['error' => $e->getMessage()]);
+        } else {
+            // Error permanente, marcar como fallido
+            try {
+                $comprobante = Comprobante::find($this->comprobanteId);
+                if ($comprobante) {
+                    $comprobante->update([
+                        'enviado_sunat' => 1,
+                        'estado_sunat' => 0,
+                        'des_sunat' => 'Error en job: ' . Str::limit($errorMessage, 47)
+                    ]);
+                }
+            } catch (\Exception $e) {
+                Log::error('Error al actualizar comprobante fallido', ['error' => $e->getMessage()]);
+            }
         }
     }
 
