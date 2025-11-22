@@ -36,9 +36,17 @@ return [
         'client_id'     => env('SUNAT_CLIENT_ID', 'd8821652-3e68-46dd-9714-05be6e414b15'),
         'client_secret' => env('SUNAT_CLIENT_SECRET', 'C2J9D1y08YdorYTML3hHiw=='),
         'username'      => env('SUNAT_USERNAME', '2061397486644282162'),
-        'password'      => env('SUNAT_PASSWORD', 'Deimer05'),
+        'password'      => env('SUNAT_PASSWORD', 'Deimer04'),
         'base_url'      => env('SUNAT_BASE_URL', 'https://api-cpe.sunat.gob.pe/v1/contribuyente/consultacpe'),
-        'empresa_ruc'   => env('SUNAT_EMPRESA_RUC', '20613974866'), // Ajusta este valor según tu empresa
+        'empresa_ruc'   => env('SUNAT_EMPRESA_RUC', '20613974866'),
+        // Ajusta este valor según tu empresa
+    ],
+    'factiliza' => [
+        'api_url'       => env('FACTILIZA_API_URL', 'https://api.factiliza.com/v1/sunat/json'),
+        'bearer_token'  => env('FACTILIZA_TOKEN', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1NTgiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJjb25zdWx0b3IifQ.K8PwFsfNIpIl2ve0KJ2F08JZYLdGaBEx6_PvMRCm_Mw'),
+        'ruc'           => env('FACTILIZA_RUC', '20613974866'),  // Usar el RUC de la empresa desde SUNAT
+        'usuario'       => env('FACTILIZA_USUARIO', '44282162'),
+        'password'      => env('FACTILIZA_PASSWORD', 'Deimer04'),
     ],
     'empresa' => [
         'almacen_principal'      => env('ALMACEN_PRINCIPAL', '0'),

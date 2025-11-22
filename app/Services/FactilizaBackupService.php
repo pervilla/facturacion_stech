@@ -1,0 +1,285 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use App\Models\ImportFact;
+use App\Models\ImportFactDet;
+use App\Models\EntidadComercial;
+use Carbon\Carbon;
+
+class FactilizaBackupService
+{
+    private $config;
+
+    public function __construct()
+    {
+        $this->config = [
+            'api_url' => config('services.factiliza.api_url') ?? 'https://api.factiliza.com/v1/sunat/json',
+            'bearer_token' => config('services.factiliza.bearer_token') ?? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1NTgiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJjb25zdWx0b3IifQ.K8PwFsfNIpIl2ve0KJ2F08JZYLdGaBEx6_PvMRCm_Mw',
+            'ruc' => config('services.sunat.empresa_ruc') ?? config('services.factiliza.ruc') ?? '20613974866',
+            'usuario' => config('services.factiliza.usuario') ?? '44282162',
+            'password' => config('services.factiliza.password') ?? 'Deimer04',
+        ];
+    }
+
+    /**
+     * Obtiene el detalle de un comprobante desde Factiliza Y LO GUARDA en BD
+     * 
+     * @param string $rucProveedor RUC del proveedor emisor
+     * @param string $tipoDoc Tipo de documento (01=Factura, 07=Nota de Crédito)
+     * @param string $serie Serie del comprobante
+     * @param string $numero Número correlativo del comprobante
+     * @return array Respuesta procesada
+     */
+    public function getDetalleComprobante($rucProveedor, $tipoDoc, $serie, $numero)
+    {
+        $requestBody = [
+            'ruc' => $this->config['ruc'],
+            'usuario' => $this->config['usuario'],
+            'password' => $this->config['password'],
+            'proveedor' => $rucProveedor,
+            'tipo_doc' => $tipoDoc,
+            'serie' => $serie,
+            'correlativo' => $numero
+        ];
+
+        try {
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer ' . $this->config['bearer_token'],
+                'Content-Type' => 'application/json',
+                'Accept' => 'application/json'
+            ])
+            ->timeout(30)
+            ->post($this->config['api_url'], $requestBody);
+
+            $statusCode = $response->status();
+            $data = $response->json();
+
+            if ($statusCode !== 200) {
+                $errorMsg = "Error HTTP desde Factiliza: {$statusCode}";
+                Log::error($errorMsg . " - " . ($data['message'] ?? ''));
+                return [
+                    'status' => $statusCode,
+                    'message' => $errorMsg . ' - ' . ($data['message'] ?? 'Sin mensaje de error')
+                ];
+            }
+
+            if (!isset($data['success']) || $data['success'] !== true) {
+                $errorMsg = $data['message'] ?? 'No se encontró el comprobante en Factiliza.';
+                Log::warning("Factiliza: {$errorMsg}");
+                return [
+                    'status' => 404,
+                    'message' => $errorMsg
+                ];
+            }
+
+            // Transformar la respuesta de Factiliza al formato esperado
+            $transformedData = $this->transformarRespuestaFactiliza($data['data']);
+
+            // Procesar y guardar el comprobante
+            return $this->procesarRespuestaYGuardar($transformedData);
+
+        } catch (\Exception $e) {
+            $errorMsg = 'Error en Factiliza API: ' . $e->getMessage();
+            Log::error($errorMsg);
+            return [
+                'status' => 500,
+                'message' => 'Error en la conexión con Factiliza: ' . $e->getMessage()
+            ];
+        }
+    }
+
+    /**
+     * Obtiene los datos del comprobante desde Factiliza SIN guardar en BD
+     * Solo para visualización
+     */
+    public function getComprobanteSoloVista($rucProveedor, $tipoDoc, $serie, $numero)
+    {
+        $requestBody = [
+            'ruc' => $this->config['ruc'],
+            'usuario' => $this->config['usuario'],
+            'password' => $this->config['password'],
+            'proveedor' => $rucProveedor,
+            'tipo_doc' => $tipoDoc,
+            'serie' => $serie,
+            'correlativo' => $numero
+        ];
+
+        try {
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer ' . $this->config['bearer_token'],
+                'Content-Type' => 'application/json',
+                'Accept' => 'application/json'
+            ])
+            ->timeout(30)
+            ->post($this->config['api_url'], $requestBody);
+
+            $statusCode = $response->status();
+            $data = $response->json();
+
+            if ($statusCode !== 200 || !isset($data['success']) || $data['success'] !== true) {
+                return null;
+            }
+
+            // Retornar los datos directamente sin guardar
+            return $data['data'];
+
+        } catch (\Exception $e) {
+            Log::error('Error al obtener comprobante desde Factiliza (solo vista): ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Transforma la respuesta de Factiliza al formato compatible con SUNAT
+     */
+    private function transformarRespuestaFactiliza($data)
+    {
+        $comprobante = (object) $data;
+
+        return (object) [
+            'numRuc' => $comprobante->numeroRuc ?? '',
+            'desRazonSocialEmis' => $comprobante->razonSocial ?? '',
+            'numSerie' => $comprobante->serieComprobante ?? '',
+            'numCpe' => $comprobante->numeroComprobante ?? '',
+            'fecEmision' => $comprobante->fechaEmision ?? '',
+            'mtoImporteTotal' => $comprobante->montoTotalGeneral ?? 0,
+            'mtoTotalValVenta' => $comprobante->totalValorVenta ?? 0,
+            'mtoSumIGV' => $comprobante->totalIGV ?? 0,
+            'codMoneda' => $comprobante->codigoMoneda ?? 'PEN',
+            'numDocIdeRecep' => $comprobante->numeroDocumentoCliente ?? '',
+            'desRazonSocialRecep' => $comprobante->nombreCliente ?? '',
+            'informacionItems' => $this->transformarItems($comprobante->detalleComprobanteBean ?? [])
+        ];
+    }
+
+    /**
+     * Transforma los items de Factiliza al formato SUNAT
+     */
+    private function transformarItems($items)
+    {
+        return array_map(function ($item) {
+            // Convertir a array si es objeto
+            $itemArray = is_array($item) ? $item : (array) $item;
+            
+            return (object) [
+                'numItem' => $itemArray['identificador'] ?? 0,
+                'codProducto' => $itemArray['codigoItem'] ?? '',
+                'desItem' => $itemArray['descripcion'] ?? '',
+                'cantidad' => $itemArray['cantidad'] ?? 0,
+                'mtoValorUnitario' => $itemArray['valorVtaUnitario'] ?? 0,
+                'mtoValorVenta' => ($itemArray['cantidad'] ?? 0) * ($itemArray['valorVtaUnitario'] ?? 0),
+                'codUnidadMedida' => $itemArray['codigoUnidadMedida'] ?? 'NIU'
+            ];
+        }, $items);
+    }
+
+    /**
+     * Procesa la respuesta transformada y guarda en la base de datos
+     */
+    private function procesarRespuestaYGuardar($comprobante)
+    {
+        // Verificar si 'comprobantes' existe (aunque en este caso ya viene transformado)
+        if (!isset($comprobante->informacionItems) || empty($comprobante->informacionItems)) {
+            return ['status' => 400, 'message' => 'No se encontraron items en la respuesta de Factiliza.'];
+        }
+
+        // Verificar si el RUC del receptor es el esperado
+        if ((string)$comprobante->numDocIdeRecep !== config('services.sunat.empresa_ruc')) {
+            return ['status' => 403, 'message' => 'El RUC no corresponde a la empresa.'];
+        }
+
+        // Buscar el cliente en la base de datos
+        $cliente = EntidadComercial::where('ruc', $comprobante->numRuc)->first();
+
+        if (!$cliente) {
+            return ['status' => 404, 'message' => 'Cliente no encontrado.'];
+        }
+
+        // Calcular la fecha de vencimiento (30 días después de la emisión)
+        $fechaEmision = Carbon::createFromFormat('d/m/Y', $comprobante->fecEmision);
+        $fechaVencimiento = $fechaEmision->copy()->addDays(30);
+
+        // Preparar datos de la factura
+        $factura = [
+            'RUC' => $comprobante->numRuc,
+            'NRO_FACTURA' => $comprobante->numSerie . '-' . $comprobante->numCpe,
+            'FECHA' => $fechaEmision->format('Y-m-d'),
+            'FECHA_VEN' => $fechaVencimiento->format('Y-m-d'),
+            'TOTAL' => $comprobante->mtoImporteTotal,
+            'TOTAL_GRAVADA' => $comprobante->mtoTotalValVenta,
+            'TOTAL_IGV' => $comprobante->mtoSumIGV,
+            'ESTADO' => 0,
+            'PROV_ID' => $cliente->id,
+            'desRazonSocialEmis' => $comprobante->desRazonSocialEmis,
+            'MONEDA' => $comprobante->codMoneda
+        ];
+
+        // Verificar si el comprobante ya existe
+        $comprobanteExistente = ImportFact::where('ruc', $factura['RUC'])
+            ->where('nro_factura', $factura['NRO_FACTURA'])
+            ->first();
+
+        $esActualizacion = false;
+
+        if ($comprobanteExistente) {
+            // Si ya existe y tiene estado diferente de 10 o 0 (ya fue procesado), no permitir re-importar
+            if ($comprobanteExistente->estado != 10 && $comprobanteExistente->estado != 0) {
+                Log::warning("Comprobante {$factura['NRO_FACTURA']} ya fue importado y procesado (Estado: {$comprobanteExistente->estado})");
+                return [
+                    'status' => 409,
+                    'message' => 'El comprobante ya fue importado anteriormente y está en proceso o completado. No se puede re-importar.'
+                ];
+            }
+
+            // Si existe con estado 10 o 0 (pendiente), eliminar los detalles antiguos
+            Log::info("Comprobante {$factura['NRO_FACTURA']} ya existe (ID: {$comprobanteExistente->id}), actualizando...");
+            ImportFactDet::where('idfact', $comprobanteExistente->id)->delete();
+
+            $idImport = $comprobanteExistente->id;
+            $esActualizacion = true;
+
+            // Actualizar la factura existente
+            $comprobanteExistente->update($factura);
+        } else {
+            // Crear la factura en la base de datos
+            $nuevaFactura = ImportFact::create($factura);
+            $idImport = $nuevaFactura->id;
+        }
+
+        // Procesar items
+        if (!empty($comprobante->informacionItems)) {
+            // Obtener el siguiente ID disponible para esta factura
+            $maxId = ImportFactDet::where('idfact', $idImport)->max('id') ?? 0;
+            $nextId = $maxId + 1;
+            
+            foreach ($comprobante->informacionItems as $item) {
+                $totalBruto = round($item->mtoValorUnitario * $item->cantidad, 4);
+                $totalNeto = round($item->mtoValorUnitario * $item->cantidad * 1.18, 4);
+                $igv = $totalNeto - $totalBruto;
+
+                ImportFactDet::create([
+                    'id' => $nextId++,  // Generar ID secuencial
+                    'idfact' => $idImport,
+                    'cod_prod' => $item->codProducto ?? '',
+                    'des_prod' => substr(trim($item->desItem ?? ''), 0, 99),
+                    'cantidad_ini' => (int) ($item->cantidad ?? 0),
+                    'cantidad' => (int) ($item->cantidad ?? 0),
+                    'precio' => floatval($item->mtoValorUnitario ?? 0),
+                    'total' => $totalBruto,
+                    'total_sist' => $totalNeto,
+                    'total_igv' => $igv,
+                    'igv' => 1
+                ]);
+            }
+        }
+
+        $mensaje = $esActualizacion
+            ? 'Comprobante actualizado exitosamente desde Factiliza (servicio de respaldo).'
+            : 'Comprobante importado con éxito desde Factiliza (servicio de respaldo).';
+
+        return ['status' => 200, 'message' => $mensaje];
+    }
+}
