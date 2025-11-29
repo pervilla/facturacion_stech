@@ -387,34 +387,50 @@ class SireSunatController extends Controller
                     'prov_id' => $entidad_comercial_id,
                     'desRazonSocialEmis' => Str::limit(trim($razonSocial), 47),
                     'codCpe' => $codDocIde ?? $comprobante->codTipoCDP ?? null,
-                    'estado' => 0,
+                    // NO incluir 'estado' aquí para no sobrescribir el estado existente
                 ]
             );
 
-            // Insertar detalles si existen
+            // Solo establecer estado=0 si es un registro NUEVO (recién listado, sin detalles)
+            // Si ya existe, mantener su estado actual (0, 1 o 2)
+            if ($factura->wasRecentlyCreated) {
+                $factura->update(['estado' => 0]);  // Estado 0 = Listado sin detalle
+            }
+
+            // Insertar detalles si existen (aunque en SIRE listing normalmente no vienen)
             if (isset($comprobante->informacionItems) && is_array($comprobante->informacionItems)) {
-                $i = 0;
-                $productos = array_map(function ($item) use (&$i, $factura) {
-                    // Copiar valores tal cual vienen de SUNAT, sin recalcular
-                    $cantidad = (float) ($item->cntItems ?? 0);
-                    $precio = (float) ($item->mtoValUnitario ?? 0);
-                    $subtotal = $cantidad * $precio;
+                // Solo insertar items si no existen ya
+                $tieneItems = ImportFactDet::where('idfact', $factura->id)->exists();
 
-                    return [
-                        'id' => ++$i,
-                        'idfact' => $factura->id,
-                        'cod_prod' => $item->desCodigo ?? substr(md5($item->desItem ?? ''), 0, 30),
-                        'des_prod' => Str::limit($item->desItem ?? '', 99),
-                        'cantidad_ini' => $cantidad,
-                        'precio' => $precio,
-                        'total' => $subtotal,  // Subtotal sin IGV
-                        'total_sist' => (float) ($item->mtoImpTotal ?? 0),  // Total con IGV (tal cual viene de SUNAT)
-                        'total_igv' => (float) ($item->mtoImpTotal ?? 0) - $subtotal,  // IGV = Total - Subtotal
-                        'igv' => 1,
-                    ];
-                }, $comprobante->informacionItems);
+                if (! $tieneItems) {
+                    $i = 0;
+                    $productos = array_map(function ($item) use (&$i, $factura) {
+                        // Copiar valores tal cual vienen de SUNAT, sin recalcular
+                        $cantidad = (float) ($item->cntItems ?? 0);
+                        $precio = (float) ($item->mtoValUnitario ?? 0);
+                        $subtotal = $cantidad * $precio;
 
-                ImportFactDet::insert($productos);
+                        return [
+                            'id' => ++$i,
+                            'idfact' => $factura->id,
+                            'cod_prod' => $item->desCodigo ?? substr(md5($item->desItem ?? ''), 0, 30),
+                            'des_prod' => Str::limit($item->desItem ?? '', 99),
+                            'cantidad_ini' => $cantidad,
+                            'precio' => $precio,
+                            'total' => $subtotal,  // Subtotal sin IGV
+                            'total_sist' => (float) ($item->mtoImpTotal ?? 0),  // Total con IGV (tal cual viene de SUNAT)
+                            'total_igv' => (float) ($item->mtoImpTotal ?? 0) - $subtotal,  // IGV = Total - Subtotal
+                            'igv' => 1,
+                        ];
+                    }, $comprobante->informacionItems);
+
+                    ImportFactDet::insert($productos);
+
+                    // Si insertamos items, actualizar a estado=1
+                    if ($factura->wasRecentlyCreated) {
+                        $factura->update(['estado' => 1]);
+                    }
+                }
             }
         }
 
