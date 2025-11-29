@@ -7,18 +7,22 @@
             height: calc(1.8125rem + 2px) !important;
             padding-top: 0.26rem !important;
         }
+
         .table-hover tbody tr:hover {
-            background-color: rgba(0,0,0,.03);
+            background-color: rgba(0, 0, 0, .03);
         }
+
         .bg-lightblue {
             background-color: #3c8dbc !important;
             color: white;
         }
+
         .unidad-item {
             border-bottom: 1px solid #eee;
             padding-bottom: 10px;
             margin-bottom: 10px;
         }
+
         .unidad-item:last-child {
             border-bottom: none;
         }
@@ -50,6 +54,9 @@
                 <div class="card-header">
                     <h3 class="card-title">Listado de Productos</h3>
                     <div class="card-tools">
+                        <button type="button" id="btn-merge-products" class="btn btn-sm btn-warning mr-2">
+                            <i class="fas fa-object-group"></i> Unir Productos
+                        </button>
                         <button class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-minus"></i></button>
                     </div>
                 </div>
@@ -73,54 +80,57 @@
                 </div>
             </div>
         </div>
-        
+
         <div class="col-lg-4">
             <div class="modern-card">
                 <div class="card-header">
                     <h3 class="card-title">
-                        <i class="fas fa-edit"></i> 
+                        <i class="fas fa-edit"></i>
                         <span id="form-title">Nuevo Producto</span>
                     </h3>
                 </div>
                 <form id="frm_producto" class="modern-form">
                     <div class="card-body">
                         <input type="hidden" name="prod_id" id="prod_id">
-                        
+
                         <div class="form-group">
                             <label for="descripcion">Descripción</label>
                             <div class="input-group input-group-sm">
                                 <div class="input-group-prepend">
                                     <span class="input-group-text"><i class="fas fa-cubes"></i></span>
                                 </div>
-                                <input type="text" class="form-control" name="descripcion" id="descripcion" placeholder="Nombre del producto" required>
+                                <input type="text" class="form-control" name="descripcion" id="descripcion"
+                                    placeholder="Nombre del producto" required>
                             </div>
                         </div>
-                        
+
                         <div class="form-group">
                             <label for="categoria">Categoría</label>
                             <select class="form-control form-control-sm select2" name="categoria" id="categoria" required>
                                 <option value="">Seleccione una categoría...</option>
-                                @foreach($categorias as $categoria)
+                                @foreach ($categorias as $categoria)
                                     <option value="{{ $categoria->cat_id }}">{{ $categoria->cat_nombre }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        
+
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label for="stock">Stock</label>
-                                    <input type="number" class="form-control form-control-sm" name="stock" id="stock" min="0" value="0" required>
+                                    <input type="number" class="form-control form-control-sm" name="stock" id="stock"
+                                        min="0" value="0" required>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label for="minimo">Mínimo</label>
-                                    <input type="number" class="form-control form-control-sm" name="minimo" id="minimo" min="0" value="0" required>
+                                    <input type="number" class="form-control form-control-sm" name="minimo" id="minimo"
+                                        min="0" value="0" required>
                                 </div>
                             </div>
                         </div>
-                        
+
                         <div class="form-group">
                             <label for="estado">Estado</label>
                             <select class="form-control form-control-sm" name="estado" id="estado" required>
@@ -128,17 +138,17 @@
                                 <option value="0">Deshabilitado</option>
                             </select>
                         </div>
-                        
+
                         <div class="form-group form-check">
                             <input type="checkbox" class="form-check-input" name="es_insumo" id="es_insumo">
                             <label class="form-check-label" for="es_insumo">Es insumo</label>
                         </div>
-                        
+
                         <div class="form-group form-check">
                             <input type="checkbox" class="form-check-input" name="venta_rapida" id="venta_rapida">
                             <label class="form-check-label" for="venta_rapida">Venta rápida</label>
                         </div>
-                        
+
                         <div class="modern-card card-primary card-outline mt-3">
                             <div class="card-header">
                                 <h3 class="card-title">Unidades y Precios</h3>
@@ -175,81 +185,92 @@
 @section('plugins.Sweetalert2', true)
 
 @section('js')
-<script>
-$(document).ready(function() {
-    $.ajaxSetup({
-        headers: {
-            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-        }
-    });
-
-    // Inicializar select2
-    $('.select2').select2({
-        width: '100%',
-        placeholder: "Seleccione una opción",
-        allowClear: true
-    });
-
-    // Configuración de DataTable
-    var dtable = $('#lista_productos').DataTable({
-        processing: true,
-        serverSide: true,
-        ajax: {
-            url: "{{ url('admin/productos/list') }}",
-            type: "POST"
-        },
-        columns: [
-            { data: 'prod_codigo', name: 'prod_codigo', className: 'text-center' },
-            { data: 'prod_nombre', name: 'prod_nombre' },
-            { data: 'categoria', name: 'categoria' },
-            { 
-                data: 'unidades_formateadas', 
-                name: 'unidades_formateadas',
-                render: function(data) {
-                    return data || '<span class="text-muted">Sin unidades</span>';
+    <script>
+        $(document).ready(function() {
+            $.ajaxSetup({
+                headers: {
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                 }
-            },
-            { 
-                data: 'stock_formateado', 
-                name: 'stock_formateado',
-                className: 'text-center',
-                render: function(data) {
-                    return data || '<span class="text-muted">Sin stock</span>';
+            });
+
+            // Inicializar select2
+            $('.select2').select2({
+                width: '100%',
+                placeholder: "Seleccione una opción",
+                allowClear: true
+            });
+
+            // Configuración de DataTable
+            var dtable = $('#lista_productos').DataTable({
+                processing: true,
+                serverSide: true,
+                ajax: {
+                    url: "{{ url('admin/productos/list') }}",
+                    type: "POST"
+                },
+                columns: [{
+                        data: 'prod_codigo',
+                        name: 'prod_codigo',
+                        className: 'text-center'
+                    },
+                    {
+                        data: 'prod_nombre',
+                        name: 'prod_nombre'
+                    },
+                    {
+                        data: 'categoria',
+                        name: 'categoria'
+                    },
+                    {
+                        data: 'unidades_formateadas',
+                        name: 'unidades_formateadas',
+                        render: function(data) {
+                            return data || '<span class="text-muted">Sin unidades</span>';
+                        }
+                    },
+                    {
+                        data: 'stock_formateado',
+                        name: 'stock_formateado',
+                        className: 'text-center',
+                        render: function(data) {
+                            return data || '<span class="text-muted">Sin stock</span>';
+                        }
+                    },
+                    {
+                        data: 'estado_formateado',
+                        name: 'estado_formateado',
+                        className: 'text-center'
+                    },
+                    {
+                        data: 'action',
+                        name: 'action',
+                        orderable: false,
+                        searchable: false,
+                        className: 'text-center'
+                    }
+                ],
+                order: [
+                    [1, 'asc']
+                ],
+                dom: '<"top"<"float-left"l><"float-right"f>><"table-responsive"rt><"bottom"ip>',
+                initComplete: function() {
+                    // Inicializar tooltips
+                    $('[data-toggle="tooltip"]').tooltip();
                 }
-            },
-            { 
-                data: 'estado_formateado', 
-                name: 'estado_formateado',
-                className: 'text-center' 
-            },
-            {
-                data: 'action',
-                name: 'action',
-                orderable: false,
-                searchable: false,
-                className: 'text-center'
-            }
-        ],
-        order: [[1, 'asc']],
-        dom: '<"top"<"float-left"l><"float-right"f>><"table-responsive"rt><"bottom"ip>',
-        initComplete: function() {
-            // Inicializar tooltips
-            $('[data-toggle="tooltip"]').tooltip();
-        }
-    });
+            });
 
-    // Contador para unidades
-    let unidadCounter = 0;
+            // Contador para unidades
+            let unidadCounter = 0;
 
-    // Función para agregar una nueva unidad
-    function agregarUnidad(unidad = null) {
-        const unidadId = unidad ? unidad.medida_id : '';
-        const precio = unidad ? unidad.precio : '';
-        const costo = unidad ? unidad.costo : '';
-        const factor = unidad ? unidad.factor_conversion : '1';
-        const prodUnidadId = unidad ? unidad.prod_unidad_id : '';
-        
-        const unidadHtml = `
+            // Función para agregar una nueva unidad
+            function agregarUnidad(unidad = null) {
+                const unidadId = unidad ? unidad.medida_id : '';
+                const precio = unidad ? unidad.precio : '';
+                const costo = unidad ? unidad.costo : '';
+                const factor = unidad ? unidad.factor_conversion : '1';
+                const prodUnidadId = unidad ? unidad.prod_unidad_id : '';
+
+                const unidadHtml = `
         <div class="unidad-item" data-counter="${unidadCounter}">
             <input type="hidden" name="unidades[${unidadCounter}][prod_unidad_id]" value="${prodUnidadId}">
             
@@ -259,7 +280,7 @@ $(document).ready(function() {
                         <label>Unidad de Medida</label>
                         <select name="unidades[${unidadCounter}][medida_id]" class="form-control form-control-sm select2-medida" required>
                             <option value="">Seleccione...</option>
-                            @foreach($medidas as $medida)
+                            @foreach ($medidas as $medida)
                                 <option value="{{ $medida->medida_id }}" ${unidadId == {{ $medida->medida_id }} ? 'selected' : ''}>
                                     {{ $medida->medida_codigo_unidad }} - {{ $medida->medida_nombre }}
                                 </option>
@@ -320,233 +341,803 @@ $(document).ready(function() {
                 </div>
             </div>
         </div>`;
-        
-        $('#unidades-container').append(unidadHtml);
-        
-        // Inicializar select2 para esta unidad
-        $(`[name="unidades[${unidadCounter}][medida_id]"]`).select2({
-            width: '100%',
-            placeholder: "Seleccione una unidad",
-            allowClear: true
-        });
-        
-        // Calcular margen inicial
-        calcularMargen(unidadCounter);
-        
-        unidadCounter++;
-    }
 
-    // Calcular margen de ganancia
-    function calcularMargen(counter) {
-        const costo = parseFloat($(`[name="unidades[${counter}][costo]"]`).val()) || 0;
-        const precio = parseFloat($(`[name="unidades[${counter}][precio]"]`).val()) || 0;
-        
-        let margen = 0;
-        let ganancia = 0;
-        
-        if (costo > 0) {
-            ganancia = precio - costo;
-            margen = (ganancia / costo) * 100;
-        }
-        
-        // Actualizar campos
-        $(`[name="unidades[${counter}][margen]"]`).val(margen.toFixed(2));
-        $(`.unidad-item[data-counter="${counter}"] .margen`).val(margen.toFixed(2));
-        $(`.unidad-item[data-counter="${counter}"] .margen-bar`).css('width', `${Math.min(margen, 100)}%`);
-        
-        // Colores según margen
-        if (margen < 20) {
-            $(`.unidad-item[data-counter="${counter}"] .margen-bar`).removeClass('bg-success bg-warning').addClass('bg-danger');
-        } else if (margen < 40) {
-            $(`.unidad-item[data-counter="${counter}"] .margen-bar`).removeClass('bg-success bg-danger').addClass('bg-warning');
-        } else {
-            $(`.unidad-item[data-counter="${counter}"] .margen-bar`).removeClass('bg-warning bg-danger').addClass('bg-success');
-        }
-        
-        $(`.unidad-item[data-counter="${counter}"] .margen-text`).text(
-            `Margen: ${margen.toFixed(2)}% (S/.${ganancia.toFixed(2)})`
-        );
-    }
+                $('#unidades-container').append(unidadHtml);
 
-    // Calcular precio basado en margen deseado
-    function calcularPrecioDesdeMargen(counter) {
-        const costo = parseFloat($(`[name="unidades[${counter}][costo]"]`).val()) || 0;
-        const margenDeseado = parseFloat($(`[name="unidades[${counter}][margen]"]`).val()) || 0;
-        
-        if (costo > 0 && margenDeseado >= 0) {
-            const precio = costo * (1 + (margenDeseado / 100));
-            $(`[name="unidades[${counter}][precio]"]`).val(precio.toFixed(2));
-            calcularMargen(counter);
-        }
-    }
-
-    // Eventos para calcular márgenes en tiempo real
-    $(document).on('change keyup', '.costo, .precio', function() {
-        const counter = $(this).closest('.unidad-item').data('counter');
-        calcularMargen(counter);
-    });
-
-    // Evento para agregar nueva unidad
-    $('#agregar-unidad').click(function() {
-        agregarUnidad();
-    });
-
-    // Evento para eliminar unidad
-    $(document).on('click', '.btn-eliminar-unidad', function() {
-        $(this).closest('.unidad-item').remove();
-    });
-
-    // Botón Nuevo
-    $('#nuevo').click(function() {
-        $('#form-title').text('Nuevo Producto');
-        $('#frm_producto')[0].reset();
-        $('#unidades-container').empty();
-        $('.form-control').prop('disabled', false);
-        $('#prod_id').val('');
-        unidadCounter = 0;
-    });
-
-    // Editar producto
-    $('#lista_productos tbody').on('click', '.btn-edit', function() {
-        var data = dtable.row($(this).parents('tr')).data();
-        console.log(data);
-        $('#form-title').text('Editar Producto: ' + data.prod_nombre);
-        $('.form-control').prop('disabled', false);
-        
-        $('#prod_id').val(data.prod_id).prop('disabled', true);
-        $('#codigo').val(data.prod_codigo);
-        $('#descripcion').val(data.prod_nombre);
-        $('#categoria').val(data.prod_categoria_id).trigger('change');
-        $('#stock').val(data.prod_stock?data.prod_stock:0);
-        $('#minimo').val(data.prod_cantidad_minima?data.prod_cantidad_minima:0);
-        $('#estado').val(data.prod_estado);
-        $('#es_insumo').prop('checked', data.prod_es_insumo == 1);
-        $('#venta_rapida').prop('checked', data.prod_venta_rapida == 1);
-        
-        // Limpiar unidades
-        $('#unidades-container').empty();
-        unidadCounter = 0;
-        
-        // Cargar unidades del producto
-        $.ajax({
-            url: "{{ url('admin/productos/unidades') }}",
-            method: 'POST',
-            data: { prod_id: data.prod_id },
-            success: function(response) {
-                response.forEach(function(unidad) {
-                    agregarUnidad(unidad);
+                // Inicializar select2 para esta unidad
+                $(`[name="unidades[${unidadCounter}][medida_id]"]`).select2({
+                    width: '100%',
+                    placeholder: "Seleccione una unidad",
+                    allowClear: true
                 });
-            }
-        });
-    });
 
-    // Guardar producto
-    $('#guardar').click(function() {
-        // Validar formulario
-        if (!$('#descripcion').val()) {
-            toastr.error('La descripción del producto es requerida');
-            return;
-        }
-        
-        if (!$('#categoria').val()) {
-            toastr.error('Debe seleccionar una categoría');
-            return;
-        }
-        
-        // Validar que al menos haya una unidad
-        if ($('.unidad-item').length === 0) {
-            toastr.error('Debe agregar al menos una unidad de medida');
-            return;
-        }
-        
-        // Validar que todas las unidades tengan medida seleccionada
-        let unidadesValidas = true;
-        $('.select2-medida').each(function() {
-            if (!$(this).val()) {
-                unidadesValidas = false;
-                return false;
+                // Calcular margen inicial
+                calcularMargen(unidadCounter);
+
+                unidadCounter++;
             }
-        });
-        
-        if (!unidadesValidas) {
-            toastr.error('Todas las unidades deben tener una medida seleccionada');
-            return;
-        }
-        
-        // Habilitar el campo prod_id temporalmente para el envío
-        $('#prod_id').prop('disabled', false);
-        
-        const formData = new FormData($('#frm_producto')[0]);
-        
-        $.ajax({
-            url: "{{ url('admin/productos/store') }}",
-            method: 'POST',
-            data: formData,
-            processData: false,
-            contentType: false,
-            beforeSend: function() {
-                $('#guardar').prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Guardando...');
-            },
-            success: function(response) {
-                if (response.success) {
-                    toastr.success('Producto guardado correctamente');
-                    dtable.ajax.reload();
-                    $('#nuevo').click(); // Limpiar formulario
+
+            // Calcular margen de ganancia
+            function calcularMargen(counter) {
+                const costo = parseFloat($(`[name="unidades[${counter}][costo]"]`).val()) || 0;
+                const precio = parseFloat($(`[name="unidades[${counter}][precio]"]`).val()) || 0;
+
+                let margen = 0;
+                let ganancia = 0;
+
+                if (costo > 0) {
+                    ganancia = precio - costo;
+                    margen = (ganancia / costo) * 100;
+                }
+
+                // Actualizar campos
+                $(`[name="unidades[${counter}][margen]"]`).val(margen.toFixed(2));
+                $(`.unidad-item[data-counter="${counter}"] .margen`).val(margen.toFixed(2));
+                $(`.unidad-item[data-counter="${counter}"] .margen-bar`).css('width', `${Math.min(margen, 100)}%`);
+
+                // Colores según margen
+                if (margen < 20) {
+                    $(`.unidad-item[data-counter="${counter}"] .margen-bar`).removeClass('bg-success bg-warning')
+                        .addClass('bg-danger');
+                } else if (margen < 40) {
+                    $(`.unidad-item[data-counter="${counter}"] .margen-bar`).removeClass('bg-success bg-danger')
+                        .addClass('bg-warning');
                 } else {
-                    toastr.error(response.message || 'Error al guardar el producto');
+                    $(`.unidad-item[data-counter="${counter}"] .margen-bar`).removeClass('bg-warning bg-danger')
+                        .addClass('bg-success');
                 }
-            },
-            error: function(xhr) {
-                let errorMsg = 'Error en la conexión';
-                if (xhr.responseJSON && xhr.responseJSON.errors) {
-                    errorMsg = '';
-                    $.each(xhr.responseJSON.errors, function(key, value) {
-                        errorMsg += value + '<br>';
-                    });
-                }
-                toastr.error(errorMsg);
-            },
-            complete: function() {
-                $('#guardar').prop('disabled', false).html('<i class="fas fa-save"></i> Guardar');
-                $('#prod_id').prop('disabled', true);
-            }
-        });
-    });
 
-    // Eliminar producto
-    $('#lista_productos tbody').on('click', '.btn-delete', function() {
-        var data = dtable.row($(this).parents('tr')).data();
-        
-        Swal.fire({
-            title: '¿Estás seguro?',
-            text: `Vas a eliminar el producto "${data.prod_nombre}"`,
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Sí, eliminar',
-            cancelButtonText: 'Cancelar'
-        }).then((result) => {
-            if (result.isConfirmed) {
+                $(`.unidad-item[data-counter="${counter}"] .margen-text`).text(
+                    `Margen: ${margen.toFixed(2)}% (S/.${ganancia.toFixed(2)})`
+                );
+            }
+
+            // Calcular precio basado en margen deseado
+            function calcularPrecioDesdeMargen(counter) {
+                const costo = parseFloat($(`[name="unidades[${counter}][costo]"]`).val()) || 0;
+                const margenDeseado = parseFloat($(`[name="unidades[${counter}][margen]"]`).val()) || 0;
+
+                if (costo > 0 && margenDeseado >= 0) {
+                    const precio = costo * (1 + (margenDeseado / 100));
+                    $(`[name="unidades[${counter}][precio]"]`).val(precio.toFixed(2));
+                    calcularMargen(counter);
+                }
+            }
+
+            // Eventos para calcular márgenes en tiempo real
+            $(document).on('change keyup', '.costo, .precio', function() {
+                const counter = $(this).closest('.unidad-item').data('counter');
+                calcularMargen(counter);
+            });
+
+            // Evento para agregar nueva unidad
+            $('#agregar-unidad').click(function() {
+                agregarUnidad();
+            });
+
+            // Evento para eliminar unidad
+            $(document).on('click', '.btn-eliminar-unidad', function() {
+                $(this).closest('.unidad-item').remove();
+            });
+
+            // Botón Nuevo
+            $('#nuevo').click(function() {
+                $('#form-title').text('Nuevo Producto');
+                $('#frm_producto')[0].reset();
+                $('#unidades-container').empty();
+                $('.form-control').prop('disabled', false);
+                $('#prod_id').val('');
+                unidadCounter = 0;
+            });
+
+            // Editar producto
+            $('#lista_productos tbody').on('click', '.btn-edit', function() {
+                var data = dtable.row($(this).parents('tr')).data();
+                console.log(data);
+                $('#form-title').text('Editar Producto: ' + data.prod_nombre);
+                $('.form-control').prop('disabled', false);
+
+                $('#prod_id').val(data.prod_id).prop('disabled', true);
+                $('#codigo').val(data.prod_codigo);
+                $('#descripcion').val(data.prod_nombre);
+                $('#categoria').val(data.prod_categoria_id).trigger('change');
+                $('#stock').val(data.prod_stock ? data.prod_stock : 0);
+                $('#minimo').val(data.prod_cantidad_minima ? data.prod_cantidad_minima : 0);
+                $('#estado').val(data.prod_estado);
+                $('#es_insumo').prop('checked', data.prod_es_insumo == 1);
+                $('#venta_rapida').prop('checked', data.prod_venta_rapida == 1);
+
+                // Limpiar unidades
+                $('#unidades-container').empty();
+                unidadCounter = 0;
+
+                // Cargar unidades del producto
                 $.ajax({
-                    url: "{{ url('admin/productos/delete') }}",
+                    url: "{{ url('admin/productos/unidades') }}",
                     method: 'POST',
-                    data: { prod_id: data.prod_id },
-                    success: function(response) {
-                        if (response.success) {
-                            toastr.success('Producto eliminado correctamente');
-                            dtable.ajax.reload();
-                        } else {
-                            toastr.error(response.message || 'Error al eliminar el producto');
-                        }
+                    data: {
+                        prod_id: data.prod_id
                     },
-                    error: function() {
-                        toastr.error('Error en la conexión');
+                    success: function(response) {
+                        response.forEach(function(unidad) {
+                            agregarUnidad(unidad);
+                        });
                     }
                 });
+            });
+
+            // Guardar producto
+            $('#guardar').click(function() {
+                // Validar formulario
+                if (!$('#descripcion').val()) {
+                    toastr.error('La descripción del producto es requerida');
+                    return;
+                }
+
+                if (!$('#categoria').val()) {
+                    toastr.error('Debe seleccionar una categoría');
+                    return;
+                }
+
+                // Validar que al menos haya una unidad
+                if ($('.unidad-item').length === 0) {
+                    toastr.error('Debe agregar al menos una unidad de medida');
+                    return;
+                }
+
+                // Validar que todas las unidades tengan medida seleccionada
+                let unidadesValidas = true;
+                $('.select2-medida').each(function() {
+                    if (!$(this).val()) {
+                        unidadesValidas = false;
+                        return false;
+                    }
+                });
+
+                if (!unidadesValidas) {
+                    toastr.error('Todas las unidades deben tener una medida seleccionada');
+                    return;
+                }
+
+                // Habilitar el campo prod_id temporalmente para el envío
+                $('#prod_id').prop('disabled', false);
+
+                const formData = new FormData($('#frm_producto')[0]);
+
+                $.ajax({
+                    url: "{{ url('admin/productos/store') }}",
+                    method: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    beforeSend: function() {
+                        $('#guardar').prop('disabled', true).html(
+                            '<i class="fas fa-spinner fa-spin"></i> Guardando...');
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            toastr.success('Producto guardado correctamente');
+                            dtable.ajax.reload();
+                            $('#nuevo').click(); // Limpiar formulario
+                        } else {
+                            toastr.error(response.message || 'Error al guardar el producto');
+                        }
+                    },
+                    error: function(xhr) {
+                        let errorMsg = 'Error en la conexión';
+                        if (xhr.responseJSON && xhr.responseJSON.errors) {
+                            errorMsg = '';
+                            $.each(xhr.responseJSON.errors, function(key, value) {
+                                errorMsg += value + '<br>';
+                            });
+                        }
+                        toastr.error(errorMsg);
+                    },
+                    complete: function() {
+                        $('#guardar').prop('disabled', false).html(
+                            '<i class="fas fa-save"></i> Guardar');
+                        $('#prod_id').prop('disabled', true);
+                    }
+                });
+            });
+
+            // Eliminar producto
+            $('#lista_productos tbody').on('click', '.btn-delete', function() {
+                var data = dtable.row($(this).parents('tr')).data();
+
+                Swal.fire({
+                    title: '¿Estás seguro?',
+                    text: `Vas a eliminar el producto "${data.prod_nombre}"`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#3085d6',
+                    cancelButtonColor: '#d33',
+                    confirmButtonText: 'Sí, eliminar',
+                    cancelButtonText: 'Cancelar'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        $.ajax({
+                            url: "{{ url('admin/productos/delete') }}",
+                            method: 'POST',
+                            data: {
+                                prod_id: data.prod_id
+                            },
+                            success: function(response) {
+                                if (response.success) {
+                                    toastr.success('Producto eliminado correctamente');
+                                    dtable.ajax.reload();
+                                } else {
+                                    toastr.error(response.message ||
+                                        'Error al eliminar el producto');
+                                }
+                            },
+                            error: function() {
+                                toastr.error('Error en la conexión');
+                            }
+                        });
+                    }
+                });
+            });
+        });
+
+        // ============================================
+        // FUNCIONALIDAD DE UNIÓN DE PRODUCTOS
+        // ============================================
+
+        let mainProductId = null;
+        let secondaryProductIds = [];
+        let currentSearchMode = null; // 'main' o 'secondary'
+
+        // Abrir modal de unión
+        $('#btn-merge-products').click(function() {
+            mainProductId = null;
+            secondaryProductIds = [];
+            $('#main-product-info').hide();
+            $('#secondary-products-list').html(
+                '<p class="text-muted text-center">No hay productos seleccionados</p>');
+            $('#merge-preview').hide();
+            $('#btn-confirm-merge').hide();
+            $('#search-main-product').val('');
+            $('#search-secondary-product').val('');
+            $('#modal-merge-products').modal('show');
+        });
+
+        // Buscar producto principal - Click en botón
+        $(document).on('click', '#btn-search-main', function(e) {
+            e.preventDefault();
+            const query = $('#search-main-product').val();
+            if (query.length >= 2) {
+                currentSearchMode = 'main';
+                searchProducts(query);
+            } else {
+                toastr.warning('Ingrese al menos 2 caracteres para buscar');
             }
         });
-    });
-});
-</script>
+
+        // Buscar producto principal - Enter en input
+        $(document).on('keypress', '#search-main-product', function(e) {
+            if (e.which === 13) {
+                e.preventDefault();
+                const query = $(this).val();
+                if (query.length >= 2) {
+                    currentSearchMode = 'main';
+                    searchProducts(query);
+                } else {
+                    toastr.warning('Ingrese al menos 2 caracteres para buscar');
+                }
+            }
+        });
+
+        // Buscar producto secundario - Click en botón
+        $(document).on('click', '#btn-search-secondary', function(e) {
+            e.preventDefault();
+            const query = $('#search-secondary-product').val();
+            if (query.length >= 2) {
+                currentSearchMode = 'secondary';
+                searchProducts(query);
+            } else {
+                toastr.warning('Ingrese al menos 2 caracteres para buscar');
+            }
+        });
+
+        // Buscar producto secundario - Enter en input
+        $(document).on('keypress', '#search-secondary-product', function(e) {
+            if (e.which === 13) {
+                e.preventDefault();
+                const query = $(this).val();
+                if (query.length >= 2) {
+                    currentSearchMode = 'secondary';
+                    searchProducts(query);
+                } else {
+                    toastr.warning('Ingrese al menos 2 caracteres para buscar');
+                }
+            }
+        });
+
+        // Función para buscar productos
+        function searchProducts(query) {
+            $.ajax({
+                url: "{{ url('admin/productos/search-for-merge') }}",
+                method: 'GET',
+                data: {
+                    q: query
+                },
+                success: function(response) {
+                    if (response.success && response.data && response.data.length > 0) {
+                        showSearchResults(response.data);
+                    } else {
+                        toastr.info('No se encontraron productos');
+                    }
+                },
+                error: function(xhr) {
+                    toastr.error('Error al buscar productos: ' + (xhr.responseJSON?.message ||
+                        'Error desconocido'));
+                }
+            });
+        }
+
+        // Mostrar resultados de búsqueda
+        function showSearchResults(products) {
+            const tbody = $('#search-products-table tbody');
+            tbody.empty();
+
+            products.forEach(function(product) {
+                const unidades = product.unidades ? product.unidades.map(u =>
+                    `${u.medida_nombre}: S/.${u.precio}`
+                ).join('<br>') : 'Sin unidades';
+
+                const stock = product.stock ? product.stock.map(s =>
+                    `${s.almacen}: ${s.saldo}`
+                ).join('<br>') : 'Sin stock';
+
+                const row = `
+                    <tr>
+                        <td>${product.prod_codigo || 'N/A'}</td>
+                        <td>${product.prod_nombre}</td>
+                        <td>${unidades}</td>
+                        <td>${stock}</td>
+                        <td>
+                            <button class="btn btn-sm btn-primary btn-select-product" 
+                                    data-id="${product.prod_id}"
+                                    data-name="${product.prod_nombre}"
+                                    data-code="${product.prod_codigo || 'N/A'}">
+                                <i class="fas fa-check"></i> Seleccionar
+                            </button>
+                        </td>
+                    </tr>
+                `;
+                tbody.append(row);
+            });
+
+            $('#modal-search-products').modal('show');
+        }
+
+        // Seleccionar producto de la búsqueda
+        $(document).on('click', '.btn-select-product', function() {
+            const productId = $(this).data('id');
+            const productName = $(this).data('name');
+            const productCode = $(this).data('code');
+
+            if (currentSearchMode === 'main') {
+                selectMainProduct(productId, productName, productCode);
+            } else if (currentSearchMode === 'secondary') {
+                addSecondaryProduct(productId, productName, productCode);
+            }
+
+            $('#modal-search-products').modal('hide');
+        });
+
+        // Seleccionar producto principal
+        function selectMainProduct(id, name, code) {
+            // Validar que no esté en la lista de secundarios
+            if (secondaryProductIds.includes(id)) {
+                toastr.error('Este producto ya está en la lista de productos secundarios');
+                return;
+            }
+
+            mainProductId = id;
+            $('#main-product-name').text(name);
+            $('#main-product-code').text(code);
+            $('#main-product-id').text(id);
+            $('#main-product-info').show();
+            $('#merge-preview').hide();
+            $('#btn-confirm-merge').hide();
+            toastr.success('Producto principal seleccionado');
+        }
+
+        // Agregar producto secundario
+        function addSecondaryProduct(id, name, code) {
+            // Validar que no sea el producto principal
+            if (id === mainProductId) {
+                toastr.error('Este producto es el producto principal');
+                return;
+            }
+
+            // Validar que no esté ya en la lista
+            if (secondaryProductIds.includes(id)) {
+                toastr.warning('Este producto ya está en la lista');
+                return;
+            }
+
+            secondaryProductIds.push(id);
+            updateSecondaryProductsList();
+            $('#merge-preview').hide();
+            $('#btn-confirm-merge').hide();
+            toastr.success('Producto agregado a la lista');
+        }
+
+        // Actualizar lista de productos secundarios
+        function updateSecondaryProductsList() {
+            const container = $('#secondary-products-list');
+
+            if (secondaryProductIds.length === 0) {
+                container.html('<p class="text-muted text-center">No hay productos seleccionados</p>');
+                return;
+            }
+
+            let html = '<div class="list-group">';
+            secondaryProductIds.forEach(function(id, index) {
+                html += `
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>
+                            <i class="fas fa-box"></i> 
+                            Producto ID: ${id}
+                        </span>
+                        <button class="btn btn-sm btn-danger btn-remove-secondary" data-id="${id}">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            container.html(html);
+        }
+
+        // Remover producto secundario
+        $(document).on('click', '.btn-remove-secondary', function() {
+            const id = $(this).data('id');
+            secondaryProductIds = secondaryProductIds.filter(pid => pid !== id);
+            updateSecondaryProductsList();
+            $('#merge-preview').hide();
+            $('#btn-confirm-merge').hide();
+        });
+
+        // Ver preview de la unión
+        $(document).on('click', '#btn-preview-merge', function() {
+            if (!mainProductId) {
+                toastr.error('Debe seleccionar un producto principal');
+                return;
+            }
+
+            if (secondaryProductIds.length === 0) {
+                toastr.error('Debe agregar al menos un producto secundario');
+                return;
+            }
+
+            $.ajax({
+                url: "{{ url('admin/productos/merge-preview') }}",
+                method: 'POST',
+                data: {
+                    main_product_id: mainProductId,
+                    secondary_product_ids: secondaryProductIds
+                },
+                beforeSend: function() {
+                    $('#btn-preview-merge').prop('disabled', true)
+                        .html('<i class="fas fa-spinner fa-spin"></i> Cargando...');
+                },
+                success: function(response) {
+                    if (response.success) {
+                        displayPreview(response);
+                        $('#merge-preview').show();
+                        $('#btn-confirm-merge').show();
+                        toastr.success('Preview generado correctamente');
+                    } else {
+                        toastr.error(response.message || 'Error al generar preview');
+                    }
+                },
+                error: function(xhr) {
+                    toastr.error('Error al generar preview: ' + (xhr.responseJSON?.message ||
+                        'Error desconocido'));
+                },
+                complete: function() {
+                    $('#btn-preview-merge').prop('disabled', false)
+                        .html('<i class="fas fa-eye"></i> Ver Preview');
+                }
+            });
+        });
+
+        // Mostrar preview
+        function displayPreview(data) {
+            // Mostrar unidades consolidadas
+            const unitsBody = $('#preview-units-body');
+            unitsBody.empty();
+
+            if (data.unidades_preview && data.unidades_preview.length > 0) {
+                data.unidades_preview.forEach(function(unidad) {
+                    const origenClass = unidad.origen === 'Principal' ? 'badge-primary' :
+                        unidad.origen === 'Consolidado' ? 'badge-warning' : 'badge-secondary';
+
+                    const row = `
+                        <tr>
+                            <td>${unidad.medida_nombre}</td>
+                            <td>${unidad.factor_conversion}</td>
+                            <td>S/. ${parseFloat(unidad.precio).toFixed(2)}</td>
+                            <td>S/. ${parseFloat(unidad.costo).toFixed(2)}</td>
+                            <td><span class="badge ${origenClass}">${unidad.origen}</span></td>
+                        </tr>
+                    `;
+                    unitsBody.append(row);
+                });
+            } else {
+                unitsBody.append('<tr><td colspan="5" class="text-center text-muted">Sin unidades</td></tr>');
+            }
+
+            // Mostrar stock consolidado
+            const stockBody = $('#preview-stock-body');
+            stockBody.empty();
+
+            if (data.stock_preview && data.stock_preview.length > 0) {
+                data.stock_preview.forEach(function(stock) {
+                    const saldoClass = stock.saldo < 0 ? 'text-danger' :
+                        stock.saldo === 0 ? 'text-warning' : 'text-success';
+
+                    const row = `
+                        <tr>
+                            <td>${stock.almacen_nombre}</td>
+                            <td class="${saldoClass}"><strong>${stock.saldo}</strong></td>
+                        </tr>
+                    `;
+                    stockBody.append(row);
+                });
+            } else {
+                stockBody.append('<tr><td colspan="2" class="text-center text-muted">Sin stock</td></tr>');
+            }
+        }
+
+        // Confirmar unión
+        $(document).on('click', '#btn-confirm-merge', function() {
+            Swal.fire({
+                title: '¿Confirmar Unión de Productos?',
+                html: `
+                    <p>Esta acción <strong>NO es reversible</strong>.</p>
+                    <p>Los productos secundarios serán eliminados y toda su información se transferirá al producto principal.</p>
+                    <p class="text-muted">Se recomienda hacer un respaldo antes de continuar.</p>
+                `,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#f39c12',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Sí, Unir Productos',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    executeMerge();
+                }
+            });
+        });
+
+        // Ejecutar unión
+        function executeMerge() {
+            $.ajax({
+                url: "{{ url('admin/productos/merge') }}",
+                method: 'POST',
+                data: {
+                    main_product_id: mainProductId,
+                    secondary_product_ids: secondaryProductIds
+                },
+                beforeSend: function() {
+                    $('#btn-confirm-merge').prop('disabled', true)
+                        .html('<i class="fas fa-spinner fa-spin"></i> Uniendo...');
+                },
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire({
+                            title: '¡Éxito!',
+                            text: 'Los productos se han unido correctamente',
+                            icon: 'success',
+                            confirmButtonColor: '#28a745'
+                        });
+
+                        // Cerrar modal y recargar tabla
+                        $('#modal-merge-products').modal('hide');
+                        dtable.ajax.reload();
+
+                        // Resetear variables
+                        mainProductId = null;
+                        secondaryProductIds = [];
+                    } else {
+                        Swal.fire({
+                            title: 'Error',
+                            text: response.message || 'Error al unir productos',
+                            icon: 'error',
+                            confirmButtonColor: '#dc3545'
+                        });
+                    }
+                },
+                error: function(xhr) {
+                    Swal.fire({
+                        title: 'Error',
+                        text: 'Error al unir productos: ' + (xhr.responseJSON?.message ||
+                            'Error desconocido'),
+                        icon: 'error',
+                        confirmButtonColor: '#dc3545'
+                    });
+                },
+                complete: function() {
+                    $('#btn-confirm-merge').prop('disabled', false)
+                        .html('<i class="fas fa-check"></i> Confirmar Unión');
+                }
+            });
+        }
+    </script>
+
+    <!-- Modal de Unión de Productos -->
+    <div class="modal fade" id="modal-merge-products" data-backdrop="static" data-keyboard="false">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header bg-warning">
+                    <h4 class="modal-title">
+                        <i class="fas fa-object-group"></i> Unir Productos Duplicados
+                    </h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <!-- Selección de Producto Principal -->
+                        <div class="col-md-6">
+                            <div class="card card-primary card-outline">
+                                <div class="card-header">
+                                    <h3 class="card-title">
+                                        <i class="fas fa-star"></i> Producto Principal (Destino)
+                                    </h3>
+                                </div>
+                                <div class="card-body">
+                                    <div class="form-group">
+                                        <label>Buscar Producto Principal</label>
+                                        <div class="input-group">
+                                            <input type="text" class="form-control" id="search-main-product"
+                                                placeholder="Escriba para buscar...">
+                                            <div class="input-group-append">
+                                                <button class="btn btn-primary" type="button" id="btn-search-main">
+                                                    <i class="fas fa-search"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div id="main-product-info" class="alert alert-info" style="display: none;">
+                                        <h5 id="main-product-name"></h5>
+                                        <p class="mb-0">
+                                            <strong>Código:</strong> <span id="main-product-code"></span><br>
+                                            <strong>ID:</strong> <span id="main-product-id"></span>
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Selección de Productos Secundarios -->
+                        <div class="col-md-6">
+                            <div class="card card-secondary card-outline">
+                                <div class="card-header">
+                                    <h3 class="card-title">
+                                        <i class="fas fa-layer-group"></i> Productos Secundarios (Origen)
+                                    </h3>
+                                </div>
+                                <div class="card-body">
+                                    <div class="form-group">
+                                        <label>Buscar Productos a Unir</label>
+                                        <div class="input-group">
+                                            <input type="text" class="form-control" id="search-secondary-product"
+                                                placeholder="Escriba para buscar...">
+                                            <div class="input-group-append">
+                                                <button class="btn btn-secondary" type="button"
+                                                    id="btn-search-secondary">
+                                                    <i class="fas fa-search"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div id="secondary-products-list">
+                                        <p class="text-muted text-center">No hay productos seleccionados</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Preview de Consolidación -->
+                    <div id="merge-preview" style="display: none;">
+                        <hr>
+                        <h5><i class="fas fa-eye"></i> Preview de Consolidación</h5>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h3 class="card-title">Unidades de Medida Consolidadas</h3>
+                                    </div>
+                                    <div class="card-body p-0">
+                                        <table class="table table-sm table-striped">
+                                            <thead>
+                                                <tr>
+                                                    <th>Unidad</th>
+                                                    <th>Factor</th>
+                                                    <th>Precio</th>
+                                                    <th>Costo</th>
+                                                    <th>Origen</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="preview-units-body">
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h3 class="card-title">Stock Consolidado por Almacén</h3>
+                                    </div>
+                                    <div class="card-body p-0">
+                                        <table class="table table-sm table-striped">
+                                            <thead>
+                                                <tr>
+                                                    <th>Almacén</th>
+                                                    <th>Saldo</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="preview-stock-body">
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button>
+                    <div>
+                        <button type="button" class="btn btn-info" id="btn-preview-merge">
+                            <i class="fas fa-eye"></i> Ver Preview
+                        </button>
+                        <button type="button" class="btn btn-warning" id="btn-confirm-merge" style="display: none;">
+                            <i class="fas fa-check"></i> Confirmar Unión
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Búsqueda de Productos -->
+    <div class="modal fade" id="modal-search-products">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h4 class="modal-title">Buscar Producto</h4>
+                    <button type="button" class="close" data-dismiss="modal">
+                        <span>&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <table id="search-products-table" class="table table-sm table-hover">
+                        <thead>
+                            <tr>
+                                <th>Código</th>
+                                <th>Producto</th>
+                                <th>Unidades</th>
+                                <th>Stock</th>
+                                <th>Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 @stop

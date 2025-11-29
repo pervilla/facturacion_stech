@@ -270,7 +270,386 @@ class ProductosController extends Controller
             'product' => $producto
         ]);
     }
-        public function listaPreciosPdf()
+    
+    /**
+     * Buscar productos para el modal de unión (sin DataTables)
+     */
+    public function searchForMerge(Request $request)
+    {
+        $searchTerm = $request->input('q', '');
+        
+        if (strlen($searchTerm) < 2) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Ingrese al menos 2 caracteres'
+            ]);
+        }
+
+        $searchTerm = strtoupper($searchTerm);
+        $searchTerm = str_replace(
+            ['Á', 'É', 'Í', 'Ó', 'Ú'],
+            ['A', 'E', 'I', 'O', 'U'],
+            $searchTerm
+        );
+
+        $keywords = explode(' ', $searchTerm);
+
+        $productos = Producto::with(['unidades.medida', 'productoAlmacen.almacene'])
+            ->where(function ($query) use ($keywords) {
+                foreach ($keywords as $keyword) {
+                    $query->where('prod_nombre', 'like', "%$keyword%");
+                }
+            })
+            ->limit(20)
+            ->get()
+            ->map(function ($producto) {
+                return [
+                    'prod_id' => $producto->prod_id,
+                    'prod_codigo' => $producto->prod_codigo,
+                    'prod_nombre' => $producto->prod_nombre,
+                    'unidades' => $producto->unidades->map(function ($unidad) {
+                        return [
+                            'medida_nombre' => $unidad->medida->medida_nombre ?? 'Sin medida',
+                            'precio' => $unidad->precio
+                        ];
+                    }),
+                    'stock' => $producto->productoAlmacen->map(function ($almacen) {
+                        return [
+                            'almacen' => $almacen->almacene->alm_nombre ?? 'Sin almacén',
+                            'saldo' => $almacen->saldo
+                        ];
+                    })
+                ];
+            });
+
+        return response()->json([
+            'success' => true,
+            'data' => $productos
+        ]);
+    }
+    
+    /**
+     * Obtener preview de la unión de productos
+     */
+    public function getProductMergePreview(Request $request)
+    {
+        $request->validate([
+            'main_product_id' => 'required|integer|exists:productos,prod_id',
+            'secondary_product_ids' => 'required|array|min:1',
+            'secondary_product_ids.*' => 'required|integer|exists:productos,prod_id'
+        ]);
+
+        $mainProductId = $request->main_product_id;
+        $secondaryProductIds = $request->secondary_product_ids;
+
+        // Validar que no se intente unir un producto consigo mismo
+        if (in_array($mainProductId, $secondaryProductIds)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'El producto principal no puede estar en la lista de productos secundarios'
+            ], 400);
+        }
+
+        // Obtener productos
+        $mainProduct = Producto::with(['unidades.medida', 'productoAlmacen.almacene'])
+            ->find($mainProductId);
+        
+        $secondaryProducts = Producto::with(['unidades.medida', 'productoAlmacen.almacene'])
+            ->whereIn('prod_id', $secondaryProductIds)
+            ->get();
+
+        // Preview de unidades consolidadas
+        $unidadesPreview = $this->previewConsolidatedUnits($mainProduct, $secondaryProducts);
+        
+        // Preview de stock consolidado
+        $stockPreview = $this->previewConsolidatedStock($mainProduct, $secondaryProducts);
+
+        return response()->json([
+            'success' => true,
+            'main_product' => [
+                'id' => $mainProduct->prod_id,
+                'nombre' => $mainProduct->prod_nombre,
+                'codigo' => $mainProduct->prod_codigo
+            ],
+            'secondary_products' => $secondaryProducts->map(function($p) {
+                return [
+                    'id' => $p->prod_id,
+                    'nombre' => $p->prod_nombre,
+                    'codigo' => $p->prod_codigo
+                ];
+            }),
+            'unidades_preview' => $unidadesPreview,
+            'stock_preview' => $stockPreview
+        ]);
+    }
+
+    /**
+     * Preview de unidades consolidadas
+     */
+    private function previewConsolidatedUnits($mainProduct, $secondaryProducts)
+    {
+        $unidadesMap = [];
+
+        // Agregar unidades del producto principal
+        foreach ($mainProduct->unidades as $unidad) {
+            $key = $unidad->medida_id . '_' . $unidad->factor_conversion;
+            $unidadesMap[$key] = [
+                'medida_id' => $unidad->medida_id,
+                'medida_nombre' => $unidad->medida->medida_nombre ?? 'Sin medida',
+                'factor_conversion' => $unidad->factor_conversion,
+                'precio' => $unidad->precio,
+                'costo' => $unidad->costo,
+                'origen' => 'Principal',
+                'count' => 1
+            ];
+        }
+
+        // Agregar unidades de productos secundarios
+        foreach ($secondaryProducts as $product) {
+            foreach ($product->unidades as $unidad) {
+                $key = $unidad->medida_id . '_' . $unidad->factor_conversion;
+                
+                if (isset($unidadesMap[$key])) {
+                    // Ya existe, calcular promedio ponderado
+                    $count = $unidadesMap[$key]['count'] + 1;
+                    $unidadesMap[$key]['precio'] = (($unidadesMap[$key]['precio'] * $unidadesMap[$key]['count']) + $unidad->precio) / $count;
+                    $unidadesMap[$key]['costo'] = (($unidadesMap[$key]['costo'] * $unidadesMap[$key]['count']) + $unidad->costo) / $count;
+                    $unidadesMap[$key]['count'] = $count;
+                    $unidadesMap[$key]['origen'] = 'Consolidado';
+                } else {
+                    // Nueva unidad
+                    $unidadesMap[$key] = [
+                        'medida_id' => $unidad->medida_id,
+                        'medida_nombre' => $unidad->medida->medida_nombre ?? 'Sin medida',
+                        'factor_conversion' => $unidad->factor_conversion,
+                        'precio' => $unidad->precio,
+                        'costo' => $unidad->costo,
+                        'origen' => 'Secundario',
+                        'count' => 1
+                    ];
+                }
+            }
+        }
+
+        return array_values($unidadesMap);
+    }
+
+    /**
+     * Preview de stock consolidado
+     */
+    private function previewConsolidatedStock($mainProduct, $secondaryProducts)
+    {
+        $stockMap = [];
+
+        // Agregar stock del producto principal
+        foreach ($mainProduct->productoAlmacen as $almacen) {
+            $stockMap[$almacen->alm_id] = [
+                'alm_id' => $almacen->alm_id,
+                'almacen_nombre' => $almacen->almacene->alm_nombre ?? 'Sin almacén',
+                'saldo' => $almacen->saldo ?? 0
+            ];
+        }
+
+        // Sumar stock de productos secundarios
+        foreach ($secondaryProducts as $product) {
+            foreach ($product->productoAlmacen as $almacen) {
+                if (isset($stockMap[$almacen->alm_id])) {
+                    $stockMap[$almacen->alm_id]['saldo'] += ($almacen->saldo ?? 0);
+                } else {
+                    $stockMap[$almacen->alm_id] = [
+                        'alm_id' => $almacen->alm_id,
+                        'almacen_nombre' => $almacen->almacene->alm_nombre ?? 'Sin almacén',
+                        'saldo' => $almacen->saldo ?? 0
+                    ];
+                }
+            }
+        }
+
+        return array_values($stockMap);
+    }
+
+    /**
+     * Unir productos
+     */
+    public function mergeProducts(Request $request)
+    {
+        $request->validate([
+            'main_product_id' => 'required|integer|exists:productos,prod_id',
+            'secondary_product_ids' => 'required|array|min:1',
+            'secondary_product_ids.*' => 'required|integer|exists:productos,prod_id'
+        ]);
+
+        $mainProductId = $request->main_product_id;
+        $secondaryProductIds = $request->secondary_product_ids;
+
+        // Validar que no se intente unir un producto consigo mismo
+        if (in_array($mainProductId, $secondaryProductIds)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'El producto principal no puede estar en la lista de productos secundarios'
+            ], 400);
+        }
+
+        DB::beginTransaction();
+
+        try {
+            // 1. Consolidar unidades
+            $this->consolidateUnits($mainProductId, $secondaryProductIds);
+
+            // 2. Consolidar stock
+            $this->consolidateStock($mainProductId, $secondaryProductIds);
+
+            // 3. Actualizar referencias en otras tablas
+            $this->updateReferences($mainProductId, $secondaryProductIds);
+
+            // 4. Eliminar productos secundarios
+            Producto::whereIn('prod_id', $secondaryProductIds)->delete();
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Productos unidos exitosamente'
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al unir productos: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Consolidar unidades de medida
+     */
+    private function consolidateUnits($mainProductId, $secondaryProductIds)
+    {
+        $mainProduct = Producto::with('unidades')->find($mainProductId);
+        $secondaryProducts = Producto::with('unidades')->whereIn('prod_id', $secondaryProductIds)->get();
+
+        $unidadesMap = [];
+
+        // Mapear unidades existentes del producto principal
+        foreach ($mainProduct->unidades as $unidad) {
+            $key = $unidad->medida_id . '_' . $unidad->factor_conversion;
+            $unidadesMap[$key] = [
+                'prod_unidad_id' => $unidad->prod_unidad_id,
+                'medida_id' => $unidad->medida_id,
+                'factor_conversion' => $unidad->factor_conversion,
+                'precio' => $unidad->precio,
+                'costo' => $unidad->costo,
+                'count' => 1
+            ];
+        }
+
+        // Procesar unidades de productos secundarios
+        foreach ($secondaryProducts as $product) {
+            foreach ($product->unidades as $unidad) {
+                $key = $unidad->medida_id . '_' . $unidad->factor_conversion;
+                
+                if (isset($unidadesMap[$key])) {
+                    // Ya existe, calcular promedio ponderado
+                    $count = $unidadesMap[$key]['count'] + 1;
+                    $nuevoPrecio = (($unidadesMap[$key]['precio'] * $unidadesMap[$key]['count']) + $unidad->precio) / $count;
+                    $nuevoCosto = (($unidadesMap[$key]['costo'] * $unidadesMap[$key]['count']) + $unidad->costo) / $count;
+                    
+                    // Actualizar la unidad existente
+                    ProductoUnidad::where('prod_unidad_id', $unidadesMap[$key]['prod_unidad_id'])
+                        ->update([
+                            'precio' => $nuevoPrecio,
+                            'costo' => $nuevoCosto
+                        ]);
+                    
+                    $unidadesMap[$key]['precio'] = $nuevoPrecio;
+                    $unidadesMap[$key]['costo'] = $nuevoCosto;
+                    $unidadesMap[$key]['count'] = $count;
+                } else {
+                    // Nueva unidad, crearla para el producto principal
+                    $nuevaUnidad = ProductoUnidad::create([
+                        'prod_id' => $mainProductId,
+                        'medida_id' => $unidad->medida_id,
+                        'factor_conversion' => $unidad->factor_conversion,
+                        'precio' => $unidad->precio,
+                        'costo' => $unidad->costo
+                    ]);
+                    
+                    $unidadesMap[$key] = [
+                        'prod_unidad_id' => $nuevaUnidad->prod_unidad_id,
+                        'medida_id' => $unidad->medida_id,
+                        'factor_conversion' => $unidad->factor_conversion,
+                        'precio' => $unidad->precio,
+                        'costo' => $unidad->costo,
+                        'count' => 1
+                    ];
+                }
+            }
+        }
+    }
+
+    /**
+     * Consolidar stock por almacén
+     */
+    private function consolidateStock($mainProductId, $secondaryProductIds)
+    {
+        $mainProduct = Producto::with('productoAlmacen')->find($mainProductId);
+        $secondaryProducts = Producto::with('productoAlmacen')->whereIn('prod_id', $secondaryProductIds)->get();
+
+        $stockMap = [];
+
+        // Mapear stock del producto principal
+        foreach ($mainProduct->productoAlmacen as $almacen) {
+            $stockMap[$almacen->alm_id] = $almacen->saldo ?? 0;
+        }
+
+        // Sumar stock de productos secundarios
+        foreach ($secondaryProducts as $product) {
+            foreach ($product->productoAlmacen as $almacen) {
+                if (isset($stockMap[$almacen->alm_id])) {
+                    $stockMap[$almacen->alm_id] += ($almacen->saldo ?? 0);
+                } else {
+                    $stockMap[$almacen->alm_id] = $almacen->saldo ?? 0;
+                }
+            }
+        }
+
+        // Actualizar stock en la base de datos
+        foreach ($stockMap as $almId => $saldo) {
+            DB::table('producto_almacen')->updateOrInsert(
+                [
+                    'prod_id' => $mainProductId,
+                    'alm_id' => $almId
+                ],
+                [
+                    'saldo' => $saldo,
+                    'modification_time' => now()
+                ]
+            );
+        }
+    }
+
+    /**
+     * Actualizar referencias en tablas relacionadas
+     */
+    private function updateReferences($mainProductId, $secondaryProductIds)
+    {
+        // Actualizar import_art
+        DB::table('import_art')
+            ->whereIn('prod_id', $secondaryProductIds)
+            ->update(['prod_id' => $mainProductId]);
+
+        // Actualizar import_fact_det
+        DB::table('import_fact_det')
+            ->whereIn('prod_id', $secondaryProductIds)
+            ->update(['prod_id' => $mainProductId]);
+
+        // Aquí puedes agregar más tablas según sea necesario
+        // Por ejemplo, si tienes tablas de ventas, compras, etc.
+    }
+
+    public function listaPreciosPdf()
     {
         // Obtener los productos con sus relaciones
         $productos = Producto::with([
