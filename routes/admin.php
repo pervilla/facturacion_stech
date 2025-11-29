@@ -1,32 +1,30 @@
 <?php
 
-use App\Http\Controllers\Admin\AsignarController;
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Artisan;
-use App\Http\Controllers\Admin\HomeController;
-use App\Http\Controllers\Admin\ComprobantesController;
 use App\Http\Controllers\Admin\AlmacenController;
-use App\Http\Controllers\Admin\InventarioController;
-use App\Http\Controllers\Admin\FinanzasController;
+use App\Http\Controllers\Admin\AsignarController;
 use App\Http\Controllers\Admin\CajaController;
 use App\Http\Controllers\Admin\CategoriaController;
+use App\Http\Controllers\Admin\ComprobantesController;
 use App\Http\Controllers\Admin\EmpresaController;
-use App\Http\Controllers\Admin\MedidaController;
-use App\Http\Controllers\Admin\PosController;
-use App\Http\Controllers\Admin\ProductosController;
-use App\Http\Controllers\Admin\SeriesController;
+use App\Http\Controllers\Admin\EntidadComercialController;
+use App\Http\Controllers\Admin\FinanzasController;
+use App\Http\Controllers\Admin\HomeController;
+use App\Http\Controllers\Admin\HospitalityController;
+use App\Http\Controllers\Admin\ImportarController;
+use App\Http\Controllers\Admin\InventarioController;
 use App\Http\Controllers\Admin\ItemsController;
+use App\Http\Controllers\Admin\MedidaController;
 use App\Http\Controllers\Admin\MovimientoKardexController;
 use App\Http\Controllers\Admin\PermisoController;
-use App\Http\Controllers\Admin\RoleController;
-use App\Http\Controllers\Admin\TicketController;
-use App\Http\Controllers\Admin\ImportarController;
-use App\Http\Controllers\Admin\EntidadComercialController;
-use App\Http\Controllers\Admin\HospitalityController;
-use App\Http\Controllers\Admin\SeguridadController;
+use App\Http\Controllers\Admin\PosController;
+use App\Http\Controllers\Admin\ProductosController;
 use App\Http\Controllers\Admin\ReportesController;
-use PHPUnit\Framework\Attributes\Group;
-
+use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\SeguridadController;
+use App\Http\Controllers\Admin\SeriesController;
+use App\Http\Controllers\Admin\TicketController;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Route;
 
 Route::get('', [HomeController::class, 'index'])->name('admin.home');
 
@@ -41,32 +39,29 @@ Route::controller(HospitalityController::class)->group(function () {
     Route::post('hospitality/ordenes/{orden}/facturar', 'facturarOrden')->name('hospitality.facturar-orden');
 });
 
-
-
-
 Route::controller(ImportarController::class)->group(function () {
     Route::get('importar', 'index')->name('admin.importar.index');
     Route::post('importar/list', 'list')->name('admin.importar.list');
     Route::post('importar/select2', 'select2');
     Route::post('importar/listaComprasSunat', 'listaComprasSunat')->name('importar.listaComprasSunat');
     Route::post('importar/getsunat', 'getsunat')->name('importar.getsunat');
-    Route::post('importar/listarDetalleDocumentos','listarDetalleDocumentos')->name('admin.importar.listar-detalle-documentos');
-    Route::post('importar/update_producto','update_producto');
-    Route::post('importar/procesarFactura','procesarFactura');
-    Route::post('importar/promediar-costos',  'promediar_costos');
-    Route::post('importar/crear-guia-ingreso','crear_guia_ingreso');
-    Route::post('importar/cambiar_monto','cambiar_monto');
-    Route::post('importar/actualizaProd','actualizaProd');
-    Route::post('importar/eliminar-item','eliminaProd');
-    Route::post('importar/actualizar-unidad','actualizarUnidad');
-    Route::post('importar/importa-detalle-comprobante','importaDetalleComprobante');
-    Route::post('importar/regenerar-codigos','regenerarCodigos');
-    Route::post('importar/eliminar-items','eliminaItems');
-    Route::post('importar/aplicar_adicionales','aplicar_adicionales');
-    Route::post('importar/aplicar_bonificacion','aplicar_bonificacion');
+    Route::post('importar/listarDetalleDocumentos', 'listarDetalleDocumentos')->name('admin.importar.listar-detalle-documentos');
+    Route::post('importar/update_producto', 'update_producto');
+    Route::post('importar/procesarFactura', 'procesarFactura');
+    Route::post('importar/promediar-costos', 'promediar_costos');
+    Route::post('importar/crear-guia-ingreso', 'crear_guia_ingreso');
+    Route::post('importar/cambiar_monto', 'cambiar_monto');
+    Route::post('importar/actualizaProd', 'actualizaProd');
+    Route::post('importar/eliminar-item', 'eliminaProd');
+    Route::post('importar/actualizar-unidad', 'actualizarUnidad');
+    Route::post('importar/actualizar-tipo-unidad', 'actualizarTipoUnidad');
+    Route::post('importar/importa-detalle-comprobante', 'importaDetalleComprobante');
+    Route::post('importar/regenerar-codigos', 'regenerarCodigos');
+    Route::post('importar/eliminar-items', 'eliminaItems');
+    Route::post('importar/aplicar_adicionales', 'aplicar_adicionales');
+    Route::post('importar/aplicar_bonificacion', 'aplicar_bonificacion');
     Route::get('importar/visor-comprobante', 'visorComprobante')->name('admin.importar.visor-comprobante');
-    
-    
+
 });
 
 Route::controller(EntidadComercialController::class)->group(function () {
@@ -98,7 +93,7 @@ Route::controller(App\Http\Controllers\Admin\QueueController::class)->group(func
 });
 
 // Ruta para monitor (con autenticación)
-Route::get('queue/monitor', function() {
+Route::get('queue/monitor', function () {
     return view('admin.queue.monitor');
 })->name('queue.monitor')->middleware('auth');
 Route::controller(PosController::class)->group(function () {
@@ -133,25 +128,136 @@ Route::controller(CajaController::class)->group(function () {
     Route::post('caja/cerrarcaja', 'cerrarcaja');
 });
 
+// Rutas del Módulo de Inventario (con middleware de permiso)
+Route::group(['middleware' => ['auth', 'can:gestionar-inventario']], function () {
+    Route::controller(InventarioController::class)->group(function () {
+        Route::get('inventario', 'index')->name('admin.inventario.index');
+        Route::get('inventario/list', 'list')->name('admin.inventario.list');
+        Route::get('inventario/test-list', function () {
+            try {
+                $inventarios = \App\Models\Inventario::all();
+
+                return response()->json([
+                    'success' => true,
+                    'count' => $inventarios->count(),
+                    'data' => $inventarios->take(3),
+                ]);
+            } catch (\Exception $e) {
+                return response()->json([
+                    'success' => false,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        })->name('admin.inventario.test-list');
+
+        Route::post('inventario/test-movimiento/{id}', function (\Illuminate\Http\Request $request, $id) {
+            try {
+                // Simular usuario autenticado
+                $usuario = \App\Models\User::first();
+                \Illuminate\Support\Facades\Auth::login($usuario);
+
+                // Finalizar inventario si no está finalizado
+                $inventario = \App\Models\Inventario::find($id);
+                if ($inventario && $inventario->estado !== 'finalizado') {
+                    $inventario->estado = 'finalizado';
+                    $inventario->fecha_finalizacion = now();
+                    $inventario->save();
+                }
+
+                // Crear request con datos de prueba
+                $testRequest = new \Illuminate\Http\Request([
+                    'tipo_movimiento' => $request->input('tipo_movimiento', 'ingreso'),
+                    'observaciones' => 'Movimiento de prueba desde ruta de test',
+                ]);
+
+                // Ejecutar método del controlador
+                $controller = new \App\Http\Controllers\Admin\InventarioController;
+                $response = $controller->generarMovimiento($testRequest, $id);
+
+                return $response;
+
+            } catch (\Exception $e) {
+                return response()->json([
+                    'success' => false,
+                    'error' => $e->getMessage(),
+                    'file' => $e->getFile(),
+                    'line' => $e->getLine(),
+                    'trace' => $e->getTraceAsString(),
+                ]);
+            }
+        })->name('admin.inventario.test-movimiento-post');
+
+        Route::get('inventario/test-movimiento/{id}', function ($id) {
+            try {
+                // Finalizar inventario si no está finalizado
+                $inventario = \App\Models\Inventario::find($id);
+                if ($inventario && $inventario->estado !== 'finalizado') {
+                    $inventario->estado = 'finalizado';
+                    $inventario->fecha_finalizacion = now();
+                    $inventario->save();
+                }
+
+                // Obtener detalles con diferencias
+                $detalles = \App\Models\InventarioDetalle::where('inventario_id', $id)
+                    ->where('diferencia', '!=', 0)
+                    ->get();
+
+                return response()->json([
+                    'success' => true,
+                    'inventario' => $inventario->codigo ?? 'No encontrado',
+                    'estado' => $inventario->estado ?? 'No encontrado',
+                    'detalles_count' => $detalles->count(),
+                    'detalles' => $detalles->take(3)->map(function ($d) {
+                        return [
+                            'id' => $d->id,
+                            'prod_id' => $d->prod_id,
+                            'producto_codigo' => $d->producto_codigo,
+                            'diferencia' => $d->diferencia,
+                            'costo_unitario' => $d->costo_unitario,
+                        ];
+                    }),
+                ]);
+            } catch (\Exception $e) {
+                return response()->json([
+                    'success' => false,
+                    'error' => $e->getMessage(),
+                    'trace' => $e->getTraceAsString(),
+                ]);
+            }
+        })->name('admin.inventario.test-movimiento');
+        Route::get('inventario/create', 'create')->name('admin.inventario.create');
+        Route::post('inventario/store', 'store')->name('admin.inventario.store');
+        Route::get('inventario/{id}', 'show')->name('admin.inventario.show');
+        Route::get('inventario/{id}/contar', 'contar')->name('admin.inventario.contar');
+        Route::get('inventario/{id}/productos-pendientes', 'productosPendientes')->name('admin.inventario.productos-pendientes');
+        Route::post('inventario/{id}/registrar-conteo', 'registrarConteo')->name('admin.inventario.registrar-conteo');
+        Route::post('inventario/{id}/corregir-conteo', 'corregirConteo')->name('admin.inventario.corregir-conteo');
+        Route::get('inventario/{id}/estadisticas', 'estadisticas')->name('admin.inventario.estadisticas');
+        Route::post('inventario/{id}/finalizar', 'finalizar')->name('admin.inventario.finalizar');
+        Route::get('inventario/{id}/reporte', 'reporte')->name('admin.inventario.reporte');
+        Route::post('inventario/{id}/generar-movimiento', 'generarMovimiento')->name('admin.inventario.generar-movimiento');
+    });
+});
+
 Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
     // Rutas del Módulo de Seguridad
     Route::controller(SeguridadController::class)->group(function () {
         Route::get('seguridad', 'index')->name('admin.seguridad.index');
-        
+
         // Rutas específicas primero (antes de las parametrizadas)
         Route::get('seguridad/usuarios', 'usuarios')->name('admin.seguridad.usuarios');
         Route::post('seguridad/usuarios/list', 'usuariosList')->name('admin.seguridad.usuarios.list');
         Route::post('seguridad/usuarios/store', 'storeUsuario')->name('admin.seguridad.usuarios.store');
-        
+
         Route::get('seguridad/roles', 'roles')->name('admin.seguridad.roles');
         Route::post('seguridad/roles/list', 'rolesList')->name('admin.seguridad.roles.list');
         Route::post('seguridad/roles/store', 'storeRol')->name('admin.seguridad.roles.store');
         Route::get('seguridad/roles/all', 'getAllRoles')->name('admin.seguridad.roles.all');
-        
+
         Route::get('seguridad/permisos', 'permisos')->name('admin.seguridad.permisos');
         Route::post('seguridad/permisos/list', 'permisosList')->name('admin.seguridad.permisos.list');
         Route::post('seguridad/permisos/store', 'storePermiso')->name('admin.seguridad.permisos.store');
-        
+
         // Rutas parametrizadas al final
         Route::get('seguridad/usuarios/{id}', 'getUsuario')->name('admin.seguridad.usuarios.get');
         Route::post('seguridad/usuarios/{id}/toggle', 'toggleUsuario')->name('admin.seguridad.usuarios.toggle');
@@ -160,7 +266,7 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
         Route::post('seguridad/roles/{id}/permisos', 'asignarPermisos')->name('admin.seguridad.roles.permisos.update');
         Route::post('seguridad/crear-permisos-pos', 'crearPermisosPos')->name('admin.seguridad.crear-permisos-pos');
     });
-    
+
     Route::controller(MovimientoKardexController::class)->group(function () {
         Route::get('movimientos', 'index');
         Route::get('movimientos/nuevo', 'create')->name('admin.movimiento.nuevo');
@@ -171,8 +277,6 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
     Route::resource('user/rol', RoleController::class)->names('admin.user.rol');
     Route::resource('user/permiso', PermisoController::class)->names('admin.user.permiso');
     Route::resource('user/asignar', AsignarController::class)->names('admin.user.asignar');
-       
-
 
     Route::get('bajas', [ComprobantesController::class, 'index']);
     Route::post('bajas/list', [ComprobantesController::class, 'list']);
@@ -201,7 +305,7 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
         Route::get('productos', 'index');
         Route::post('productos/list', 'list');
         Route::post('productos/store', 'store')->name('productos.store');
-        Route::post('productos/get','getProducto')->name('productos.get');
+        Route::post('productos/get', 'getProducto')->name('productos.get');
         Route::get('productos/listaPreciosPdf', 'listaPreciosPdf')->name('productos.listaPrecios');
     });
 
@@ -225,113 +329,6 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
         Route::post('user/almacen/store', 'storeUser')->name('user.almacen.store');
     });
 
-    Route::controller(InventarioController::class)->group(function () {
-        Route::get('inventario', 'index')->name('admin.inventario.index');
-        Route::get('inventario/list', 'list')->name('admin.inventario.list');
-        Route::get('inventario/test-list', function() {
-            try {
-                $inventarios = \App\Models\Inventario::all();
-                return response()->json([
-                    'success' => true,
-                    'count' => $inventarios->count(),
-                    'data' => $inventarios->take(3)
-                ]);
-            } catch (\Exception $e) {
-                return response()->json([
-                    'success' => false,
-                    'error' => $e->getMessage()
-                ]);
-            }
-        })->name('admin.inventario.test-list');
-
-        Route::post('inventario/test-movimiento/{id}', function(\Illuminate\Http\Request $request, $id) {
-            try {
-                // Simular usuario autenticado
-                $usuario = \App\Models\User::first();
-                \Illuminate\Support\Facades\Auth::login($usuario);
-
-                // Finalizar inventario si no está finalizado
-                $inventario = \App\Models\Inventario::find($id);
-                if ($inventario && $inventario->estado !== 'finalizado') {
-                    $inventario->estado = 'finalizado';
-                    $inventario->fecha_finalizacion = now();
-                    $inventario->save();
-                }
-
-                // Crear request con datos de prueba
-                $testRequest = new \Illuminate\Http\Request([
-                    'tipo_movimiento' => $request->input('tipo_movimiento', 'ingreso'),
-                    'observaciones' => 'Movimiento de prueba desde ruta de test'
-                ]);
-
-                // Ejecutar método del controlador
-                $controller = new \App\Http\Controllers\Admin\InventarioController();
-                $response = $controller->generarMovimiento($testRequest, $id);
-
-                return $response;
-
-            } catch (\Exception $e) {
-                return response()->json([
-                    'success' => false,
-                    'error' => $e->getMessage(),
-                    'file' => $e->getFile(),
-                    'line' => $e->getLine(),
-                    'trace' => $e->getTraceAsString()
-                ]);
-            }
-        })->name('admin.inventario.test-movimiento-post');
-
-        Route::get('inventario/test-movimiento/{id}', function($id) {
-            try {
-                // Finalizar inventario si no está finalizado
-                $inventario = \App\Models\Inventario::find($id);
-                if ($inventario && $inventario->estado !== 'finalizado') {
-                    $inventario->estado = 'finalizado';
-                    $inventario->fecha_finalizacion = now();
-                    $inventario->save();
-                }
-
-                // Obtener detalles con diferencias
-                $detalles = \App\Models\InventarioDetalle::where('inventario_id', $id)
-                    ->where('diferencia', '!=', 0)
-                    ->get();
-
-                return response()->json([
-                    'success' => true,
-                    'inventario' => $inventario->codigo ?? 'No encontrado',
-                    'estado' => $inventario->estado ?? 'No encontrado',
-                    'detalles_count' => $detalles->count(),
-                    'detalles' => $detalles->take(3)->map(function($d) {
-                        return [
-                            'id' => $d->id,
-                            'prod_id' => $d->prod_id,
-                            'producto_codigo' => $d->producto_codigo,
-                            'diferencia' => $d->diferencia,
-                            'costo_unitario' => $d->costo_unitario
-                        ];
-                    })
-                ]);
-            } catch (\Exception $e) {
-                return response()->json([
-                    'success' => false,
-                    'error' => $e->getMessage(),
-                    'trace' => $e->getTraceAsString()
-                ]);
-            }
-        })->name('admin.inventario.test-movimiento');
-        Route::get('inventario/create', 'create')->name('admin.inventario.create');
-        Route::post('inventario/store', 'store')->name('admin.inventario.store');
-        Route::get('inventario/{id}', 'show')->name('admin.inventario.show');
-        Route::get('inventario/{id}/contar', 'contar')->name('admin.inventario.contar');
-        Route::get('inventario/{id}/productos-pendientes', 'productosPendientes')->name('admin.inventario.productos-pendientes');
-        Route::post('inventario/{id}/registrar-conteo', 'registrarConteo')->name('admin.inventario.registrar-conteo');
-        Route::post('inventario/{id}/corregir-conteo', 'corregirConteo')->name('admin.inventario.corregir-conteo');
-        Route::get('inventario/{id}/estadisticas', 'estadisticas')->name('admin.inventario.estadisticas');
-        Route::post('inventario/{id}/finalizar', 'finalizar')->name('admin.inventario.finalizar');
-        Route::get('inventario/{id}/reporte', 'reporte')->name('admin.inventario.reporte');
-        Route::post('inventario/{id}/generar-movimiento', 'generarMovimiento')->name('admin.inventario.generar-movimiento');
-    });
-
     // Rutas del Sistema Financiero
     Route::controller(FinanzasController::class)->group(function () {
         Route::get('finanzas', 'index')->name('admin.finanzas.index');
@@ -344,7 +341,9 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
         Route::get('finanzas/cuentas-por-cobrar', 'cuentasPorCobrar')->name('admin.finanzas.cuentas-por-cobrar');
         Route::get('finanzas/reportes', 'reportes')->name('admin.finanzas.reportes');
         Route::post('finanzas/importar-comprobantes', 'App\Http\Controllers\Admin\FinanzasImportController@importarComprobantes')->name('admin.finanzas.importar-comprobantes');
-        Route::get('finanzas/importar', function() { return view('admin.finanzas.importar'); })->name('admin.finanzas.importar');
+        Route::get('finanzas/importar', function () {
+            return view('admin.finanzas.importar');
+        })->name('admin.finanzas.importar');
     });
 
     Route::get('compras', [ComprobantesController::class, 'index']);
@@ -356,7 +355,7 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
     Route::controller(ComprobantesController::class)->group(function () {
         Route::get('comprobantes/rpt/ventas', 'ventas_chartjs');
     });
-    
+
     // Rutas de Reportes
     Route::controller(ReportesController::class)->group(function () {
         Route::get('reportes/ventas', 'ventas')->name('admin.reportes.ventas');
@@ -373,28 +372,33 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
         Route::post('caja/print_caja', 'print_caja');
     });
     Route::get('/clear-cache', function () {
-        $output = '';    
+        $output = '';
         $exitCode = Artisan::call('config:clear');
         $output .= '<p>Configuration cache cleared: ';
         $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
-        $output .= '</p>';    
+        $output .= '</p>';
         $exitCode = Artisan::call('config:cache');
         $output .= '<p>Configuration cache generated: ';
         $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
-        $output .= '</p>';    
+        $output .= '</p>';
         $exitCode = Artisan::call('cache:clear');
         $output .= '<p>Application cache cleared: ';
         $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
-        $output .= '</p>';    
+        $output .= '</p>';
         $exitCode = Artisan::call('route:clear');
         $output .= '<p>Route cache cleared: ';
         $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
-        $output .= '</p>';    
+        $output .= '</p>';
+        $exitCode = Artisan::call('permission:cache-reset');
+        $output .= '<p>Permission cache cleared: ';
+        $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
+        $output .= '</p>';
         $exitCode = Artisan::call('storage:link');
         $output .= '<p>LINK CREADO: ';
         $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
-        $output .= '</p>';    
-        $output .= '<p><a href="' . url('/home') . '">Go to Home</a></p>';    
+        $output .= '</p>';
+        $output .= '<p><a href="'.url('/home').'">Go to Home</a></p>';
+
         return $output;
     });
 });

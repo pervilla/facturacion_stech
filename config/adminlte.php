@@ -290,166 +290,167 @@ return [
     */
 
     'menu' => [
-    // Navbar items
-    [
-        'type'         => 'navbar-search',
-        'text'         => 'search',
-        'topnav_right' => true,
-    ],
-    [
-        'type'         => 'fullscreen-widget',
-        'topnav_right' => true,
-    ],
-
-    // Sidebar items
-    [
-        'header' => 'Operaciones',
-    ],
-    [
-        'text'        => 'Vender',
-        'url'         => 'admin/vender',
-        'icon'        => 'far fa-fw fa fa-shopping-bag',
-        'label'       => '$',
-        'label_color' => 'success',
-        'icon_color'  => 'success',
-    ],
-    [
-        'text'        => 'Comprobantes',
-        'url'         => 'admin/comprobantes',
-        'icon'        => 'far fa-fw fa-file',
-    ],
-    [
-        'text'        => 'Clientes y Proveedores',
-        'url'         => 'admin/entidades',
-        'icon'        => 'far fa-fw fa-user',
-    ],
-
-
-    [
-        'text' => 'Compras',
-        'icon' => 'far fa-fw fa fa-cart-arrow-down text-primary',
-        'can'         => 'gestionar-compras',
-        'submenu' => [
-            ['text' => 'Movimientos', 'url' => 'admin/movimientos', 'icon' => 'fas fa-fw fa-solid fa-list text-primary'],
-            ['text' => 'Crear Ingreso desde Sunat', 'url' => 'admin/importar', 'icon' => 'fas fa-fw fa fa-cart-arrow-down text-primary'],
-            ['text' => 'Crear Ingreso o Salida', 'url' => 'admin/movimientos/nuevo', 'icon' => 'fas fa-fw fa-caret-right text-primary'],            
+        // Navbar items
+        [
+            'type' => 'navbar-search',
+            'text' => 'search',
+            'topnav_right' => true,
         ],
-    ],
-
-    [
-        'text'        => 'Productos',
-        'url'         => 'admin/productos',
-        'icon'        => 'far fa-fw fa fa-store',
-        'can'         => 'gestionar-productos',
-    ],
-    [
-        'text'        => 'Hospitalidad',
-        'url'         => 'admin/hospitality',
-        'icon'        => 'fas fa-fw fa-bed',
-        'label'       => 'Nuevo',
-        'label_color' => 'info',
-        'can'         => 'gestionar-hospitality',
-    ],
-    [
-        'text' => 'Reportes',
-        'icon' => 'fas fa-fw fa-chart-bar',
-        'submenu' => [
-            ['text' => 'Reporte de Ventas', 'url' => 'admin/reportes/ventas', 'icon' => 'fas fa-fw fa-chart-line text-success'],
-            ['text' => 'Lista de Precios', 'url' => 'admin/productos/listaPreciosPdf', 'icon' => 'fas fa-fw fa-file-pdf text-danger'],
+        [
+            'type' => 'fullscreen-widget',
+            'topnav_right' => true,
         ],
-    ],
 
-    
-    [
-        'header' => 'Caja',
-        'can'         => 'gestionar-cajas',
-    ],
-    [
-        'text' => 'Caja',
-        'icon' => 'fa fa-fw fa-inbox',
-        'can'         => 'gestionar-cajas',
-        'submenu' => [
-            ['text' => 'Ingreso Caja', 'url' => 'admin/caja/ingreso', 'icon' => 'fas fa-fw fa-caret-right'],
-            ['text' => 'Listado Cajas', 'url' => 'admin/caja/listado', 'icon' => 'fas fa-fw fa-caret-right'],
+        // Sidebar items
+        [
+            'header' => 'Operaciones',
         ],
-    ],
-
-    [
-        'header' => 'Configuración',
-        'can'         => 'gestionar-configuracion',
-    ],    
-    [
-        'text' => 'Facturación',
-        'icon' => 'fa fa-fw fa-book',
-        'can'         => 'gestionar-facturacion',
-        'submenu' => [
-            ['text' => 'Empresa', 'url' => 'admin/empresa', 'icon' => 'fas fa-fw fa-caret-right'],
-            ['text' => 'Series', 'url' => 'admin/series', 'icon' => 'fas fa-fw fa-caret-right'],
-            ['text' => 'Tipo Cambio', 'url' => 'admin/tipocambio', 'icon' => 'fas fa-fw fa-caret-right'],
+        [
+            'text' => 'Vender',
+            'url' => 'admin/vender',
+            'icon' => 'far fa-fw fa fa-shopping-bag',
+            'label' => '$',
+            'label_color' => 'success',
+            'icon_color' => 'success',
         ],
-    ],
-    [
-        'text' => 'Seguridad',
-        'icon' => 'fas fa-fw fa-shield-alt',
-        'can'         => 'gestionar-seguridad',
-        'submenu' => [
-            ['text' => 'Dashboard', 'url' => 'admin/seguridad', 'icon' => 'fas fa-fw fa-tachometer-alt text-primary'],
-            ['text' => 'Usuarios', 'url' => 'admin/seguridad/usuarios', 'icon' => 'fas fa-fw fa-users text-info'],
-            ['text' => 'Roles', 'url' => 'admin/seguridad/roles', 'icon' => 'fas fa-fw fa-user-tag text-warning'],
-            ['text' => 'Permisos', 'url' => 'admin/seguridad/permisos', 'icon' => 'fas fa-fw fa-key text-danger'],
-            ['text' => 'Almacén Empleado', 'url' => 'admin/user/almacen', 'icon' => 'fas fa-fw fa-warehouse text-secondary'],
+        [
+            'text' => 'Comprobantes',
+            'url' => 'admin/comprobantes',
+            'icon' => 'far fa-fw fa-file',
         ],
-    ],
-
-    [
-        'text' => 'Almacén',
-        'icon' => 'fas fa-fw fa fa-building',
-        'can'         => 'gestionar-almacen',
-        'submenu' => [
-            ['text' => 'Proveedores', 'url' => 'admin/proveedores', 'icon' => 'fas fa-fw fa-caret-right'],
-
-            ['text' => 'Almacenes', 'url' => 'admin/almacenes', 'icon' => 'fas fa-fw fa-caret-right'],
-            ['text' => 'Categoría', 'url' => 'admin/categoria', 'icon' => 'fas fa-fw fa-caret-right'],
-            ['text' => 'Unidad/Medida', 'url' => 'admin/medida', 'icon' => 'fas fa-fw fa-caret-right'],
-            ['text' => 'Inventarios', 'url' => 'admin/inventario', 'icon' => 'fas fa-fw fa-clipboard-list text-info'],
-
+        [
+            'text' => 'Clientes y Proveedores',
+            'url' => 'admin/entidades',
+            'icon' => 'far fa-fw fa-user',
         ],
-    ],
-    [
-        'text' => 'Finanzas',
-        'icon' => 'fas fa-fw fa-chart-line',
-        'can'         => 'gestionar-finanzas',
-        'submenu' => [
-            ['text' => 'Dashboard', 'url' => 'admin/finanzas', 'icon' => 'fas fa-fw fa-tachometer-alt text-primary'],
-            ['text' => 'Movimientos', 'url' => 'admin/finanzas/movimientos', 'icon' => 'fas fa-fw fa-exchange-alt text-success'],
-            ['text' => 'Cuentas por Pagar', 'url' => 'admin/finanzas/cuentas-por-pagar', 'icon' => 'fas fa-fw fa-file-invoice-dollar text-warning'],
-            ['text' => 'Cuentas por Cobrar', 'url' => 'admin/finanzas/cuentas-por-cobrar', 'icon' => 'fas fa-fw fa-hand-holding-usd text-info'],
-            ['text' => 'Reportes', 'url' => 'admin/finanzas/reportes', 'icon' => 'fas fa-fw fa-chart-bar text-secondary'],
-            ['text' => 'Importar Comprobantes', 'url' => 'admin/finanzas/importar', 'icon' => 'fas fa-fw fa-download text-primary'],
-        ],
-    ],
 
-    [
-        'header' => 'E-COMMERCE',
-        'can'         => 'gestionar-ecommerce',
-    ],
-    [
-        'text' => 'Tienda Online',
-        'icon' => 'fas fa-fw fa-shopping-cart text-success',
-        'can'         => 'gestionar-ecommerce',
-        'submenu' => [
-            ['text' => 'Dashboard', 'url' => 'admin/ecommerce/dashboard', 'icon' => 'fas fa-fw fa-tachometer-alt text-primary'],
-            ['text' => 'Productos', 'url' => 'admin/ecommerce/productos', 'icon' => 'fas fa-fw fa-box text-primary'],
-            ['text' => 'Categorías', 'url' => 'admin/ecommerce/categorias', 'icon' => 'fas fa-fw fa-tags text-info'],
-            ['text' => 'Pedidos', 'url' => 'admin/ecommerce/pedidos', 'icon' => 'fas fa-fw fa-clipboard-list text-warning'],
-            ['text' => 'Ver Tienda', 'url' => 'tienda', 'icon' => 'fas fa-fw fa-external-link-alt text-success', 'target' => '_blank'],
+        [
+            'text' => 'Compras',
+            'icon' => 'far fa-fw fa fa-cart-arrow-down text-primary',
+            'can' => 'gestionar-compras',
+            'submenu' => [
+                ['text' => 'Movimientos', 'url' => 'admin/movimientos', 'icon' => 'fas fa-fw fa-solid fa-list text-primary'],
+                ['text' => 'Crear Ingreso desde Sunat', 'url' => 'admin/importar', 'icon' => 'fas fa-fw fa fa-cart-arrow-down text-primary'],
+                ['text' => 'Crear Ingreso o Salida', 'url' => 'admin/movimientos/nuevo', 'icon' => 'fas fa-fw fa-caret-right text-primary'],
+            ],
         ],
-    ],
-    
-    // Additional options
-    ['header' => 'account_settings', 'can' => 'Administrador Configuracion'],
-],
 
+        [
+            'text' => 'Productos',
+            'url' => 'admin/productos',
+            'icon' => 'far fa-fw fa fa-store',
+            'can' => 'gestionar-productos',
+        ],
+        [
+            'text' => 'Hospitalidad',
+            'url' => 'admin/hospitality',
+            'icon' => 'fas fa-fw fa-bed',
+            'label' => 'Nuevo',
+            'label_color' => 'info',
+            'can' => 'gestionar-hospitality',
+        ],
+        [
+            'text' => 'Reportes',
+            'icon' => 'fas fa-fw fa-chart-bar',
+            'submenu' => [
+                ['text' => 'Reporte de Ventas', 'url' => 'admin/reportes/ventas', 'icon' => 'fas fa-fw fa-chart-line text-success'],
+                ['text' => 'Lista de Precios', 'url' => 'admin/productos/listaPreciosPdf', 'icon' => 'fas fa-fw fa-file-pdf text-danger'],
+            ],
+        ],
+
+        [
+            'header' => 'Caja',
+            'can' => 'gestionar-cajas',
+        ],
+        [
+            'text' => 'Caja',
+            'icon' => 'fa fa-fw fa-inbox',
+            'can' => 'gestionar-cajas',
+            'submenu' => [
+                ['text' => 'Ingreso Caja', 'url' => 'admin/caja/ingreso', 'icon' => 'fas fa-fw fa-caret-right'],
+                ['text' => 'Listado Cajas', 'url' => 'admin/caja/listado', 'icon' => 'fas fa-fw fa-caret-right'],
+            ],
+        ],
+
+        [
+            'header' => 'Configuración',
+            'can' => 'gestionar-configuracion',
+        ],
+        [
+            'text' => 'Facturación',
+            'icon' => 'fa fa-fw fa-book',
+            'can' => 'gestionar-facturacion',
+            'submenu' => [
+                ['text' => 'Empresa', 'url' => 'admin/empresa', 'icon' => 'fas fa-fw fa-caret-right'],
+                ['text' => 'Series', 'url' => 'admin/series', 'icon' => 'fas fa-fw fa-caret-right'],
+                ['text' => 'Tipo Cambio', 'url' => 'admin/tipocambio', 'icon' => 'fas fa-fw fa-caret-right'],
+            ],
+        ],
+        [
+            'text' => 'Seguridad',
+            'icon' => 'fas fa-fw fa-shield-alt',
+            'can' => 'gestionar-seguridad',
+            'submenu' => [
+                ['text' => 'Dashboard', 'url' => 'admin/seguridad', 'icon' => 'fas fa-fw fa-tachometer-alt text-primary'],
+                ['text' => 'Usuarios', 'url' => 'admin/seguridad/usuarios', 'icon' => 'fas fa-fw fa-users text-info'],
+                ['text' => 'Roles', 'url' => 'admin/seguridad/roles', 'icon' => 'fas fa-fw fa-user-tag text-warning'],
+                ['text' => 'Permisos', 'url' => 'admin/seguridad/permisos', 'icon' => 'fas fa-fw fa-key text-danger'],
+                ['text' => 'Almacén Empleado', 'url' => 'admin/user/almacen', 'icon' => 'fas fa-fw fa-warehouse text-secondary'],
+            ],
+        ],
+
+        [
+            'text' => 'Almacén',
+            'icon' => 'fas fa-fw fa fa-building',
+            'can' => 'gestionar-almacen',
+            'submenu' => [
+                ['text' => 'Proveedores', 'url' => 'admin/proveedores', 'icon' => 'fas fa-fw fa-caret-right'],
+
+                ['text' => 'Almacenes', 'url' => 'admin/almacenes', 'icon' => 'fas fa-fw fa-caret-right'],
+                ['text' => 'Categoría', 'url' => 'admin/categoria', 'icon' => 'fas fa-fw fa-caret-right'],
+                ['text' => 'Unidad/Medida', 'url' => 'admin/medida', 'icon' => 'fas fa-fw fa-caret-right'],
+            ],
+        ],
+        [
+            'text' => 'Inventarios',
+            'url' => 'admin/inventario',
+            'icon' => 'fas fa-fw fa-clipboard-list text-info',
+            'can' => 'gestionar-inventario',
+        ],
+        [
+            'text' => 'Finanzas',
+            'icon' => 'fas fa-fw fa-chart-line',
+            'can' => 'gestionar-finanzas',
+            'submenu' => [
+                ['text' => 'Dashboard', 'url' => 'admin/finanzas', 'icon' => 'fas fa-fw fa-tachometer-alt text-primary'],
+                ['text' => 'Movimientos', 'url' => 'admin/finanzas/movimientos', 'icon' => 'fas fa-fw fa-exchange-alt text-success'],
+                ['text' => 'Cuentas por Pagar', 'url' => 'admin/finanzas/cuentas-por-pagar', 'icon' => 'fas fa-fw fa-file-invoice-dollar text-warning'],
+                ['text' => 'Cuentas por Cobrar', 'url' => 'admin/finanzas/cuentas-por-cobrar', 'icon' => 'fas fa-fw fa-hand-holding-usd text-info'],
+                ['text' => 'Reportes', 'url' => 'admin/finanzas/reportes', 'icon' => 'fas fa-fw fa-chart-bar text-secondary'],
+                ['text' => 'Importar Comprobantes', 'url' => 'admin/finanzas/importar', 'icon' => 'fas fa-fw fa-download text-primary'],
+            ],
+        ],
+
+        [
+            'header' => 'E-COMMERCE',
+            'can' => 'gestionar-ecommerce',
+        ],
+        [
+            'text' => 'Tienda Online',
+            'icon' => 'fas fa-fw fa-shopping-cart text-success',
+            'can' => 'gestionar-ecommerce',
+            'submenu' => [
+                ['text' => 'Dashboard', 'url' => 'admin/ecommerce/dashboard', 'icon' => 'fas fa-fw fa-tachometer-alt text-primary'],
+                ['text' => 'Productos', 'url' => 'admin/ecommerce/productos', 'icon' => 'fas fa-fw fa-box text-primary'],
+                ['text' => 'Categorías', 'url' => 'admin/ecommerce/categorias', 'icon' => 'fas fa-fw fa-tags text-info'],
+                ['text' => 'Pedidos', 'url' => 'admin/ecommerce/pedidos', 'icon' => 'fas fa-fw fa-clipboard-list text-warning'],
+                ['text' => 'Ver Tienda', 'url' => 'tienda', 'icon' => 'fas fa-fw fa-external-link-alt text-success', 'target' => '_blank'],
+            ],
+        ],
+
+        // Additional options
+        ['header' => 'account_settings', 'can' => 'Administrador Configuracion'],
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -597,7 +598,7 @@ return [
             ],
         ],
         'Sweetalert2' => [
-            'active' => true, 
+            'active' => true,
             'files' => [
                 [
                     'type' => 'js',

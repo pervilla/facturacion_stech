@@ -2,40 +2,41 @@
 
 namespace App\Services;
 
-use App\Models\Empresa;
 use App\Models\Comprobante;
-use Greenter\See;
-use Greenter\Ws\Services\SunatEndpoints;
+use App\Models\Empresa;
 use App\Models\ProductoUnidad;
 use Greenter\Model\Client\Client;
-use Greenter\Model\Company\Company;
 use Greenter\Model\Company\Address;
-use Greenter\Model\Sale\Invoice;
-use Greenter\Model\Sale\SaleDetail;
-use Greenter\Model\Sale\Legend;
+use Greenter\Model\Company\Company;
 use Greenter\Model\Sale\FormaPagos\FormaPagoContado;
+use Greenter\Model\Sale\Invoice;
+use Greenter\Model\Sale\Legend;
+use Greenter\Model\Sale\SaleDetail;
 use Greenter\Model\Summary\Summary;
 use Greenter\Model\Summary\SummaryDetail;
 use Greenter\Model\Voided\Voided;
 use Greenter\Model\Voided\VoidedDetail;
-use Greenter\Ws\Services\ServiceException;
-use Greenter\Ws\Services\SoapException;
-use Illuminate\Support\Facades\Storage;
+use Greenter\See;
+use Greenter\Ws\Services\SunatEndpoints;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Http;
-use Carbon\Carbon;
 use RuntimeException;
 
 class SunatIntegration
 {
     private const TIMEOUT = 60; // Timeout en segundos
+
     private $see;
+
     private $company;
 
     private const CONNECTION_TIMEOUT = 60; // Timeout para la conexión (segundos)
+
     private const EXECUTION_TIMEOUT = 60;  // Timeout para la ejecución (segundos)
+
     private const CONNECTION_RETRIES = 2;  // Intentos de reconexión
+
     public function __construct(Empresa $empresa)
     {
         $this->initializeSee($empresa);
@@ -48,7 +49,7 @@ class SunatIntegration
             ? SunatEndpoints::FE_PRODUCCION
             : SunatEndpoints::FE_BETA;
 
-        $this->see = new See();
+        $this->see = new See;
         $this->see->setCertificate(Storage::disk('certificado')->get($empresa->certificate));
         $this->see->setService($endpoint);
         $this->see->setClaveSOL($empresa->ruc, $empresa->user_sunat, $empresa->pwd_sunat);
@@ -56,6 +57,7 @@ class SunatIntegration
         // Configurar timeout usando métodos disponibles en Greenter 5.1.1
         $this->configureTimeouts();
     }
+
     private function configureTimeouts()
     {
         // Método alternativo para configurar timeouts en Greenter 5.1.1
@@ -67,18 +69,19 @@ class SunatIntegration
             $this->see->setExecutionTimeout(self::TIMEOUT);
         }
     }
+
     private function initializeCompany(Empresa $empresa)
     {
-        $address = (new Address())
+        $address = (new Address)
             ->setUbigueo($empresa->ubigeo)
             ->setDepartamento($empresa->departamento)
             ->setProvincia($empresa->provincia)
             ->setDistrito($empresa->distrito)
             ->setUrbanizacion($empresa->urbanizacion)
             ->setDireccion($empresa->domicilio_fiscal)
-            ->setCodLocal(str_pad($empresa->codlocal, 4, "0", STR_PAD_LEFT));
+            ->setCodLocal(str_pad($empresa->codlocal, 4, '0', STR_PAD_LEFT));
 
-        $this->company = (new Company())
+        $this->company = (new Company)
             ->setRuc(Str::of($empresa->ruc)->trim())
             ->setRazonSocial($empresa->empresa)
             ->setNombreComercial($empresa->nombre_comercial)
@@ -98,12 +101,13 @@ class SunatIntegration
             }
 
             $invoice = $this->createInvoice($comprobante, $items);
+
             return $this->sendToSunat($invoice, $comprobante);
         } catch (\Exception $e) {
             Log::error('Error en SunatIntegration::sendInvoice', [
                 'comprobante_id' => $comprobante->id,
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             // Actualizar estado del comprobante
@@ -111,22 +115,23 @@ class SunatIntegration
                 'cod_sunat' => 500,
                 'enviado_sunat' => 0,
                 'estado_sunat' => 3, // Error
-                'des_sunat' => Str::limit($e->getMessage(), 47)
+                'des_sunat' => Str::limit($e->getMessage(), 47),
             ]);
 
             return [
                 'success' => false,
-                'message' => 'Error al procesar el comprobante: ' . $e->getMessage(),
+                'message' => 'Error al procesar el comprobante: '.$e->getMessage(),
                 'code' => 500,
-                'hash' => ''
+                'hash' => '',
             ];
         }
     }
+
     private function createInvoice(Comprobante $comprobante, $items)
     {
         // Obtener entidad comercial con validación
         $entidadComercial = $comprobante->entidadComercial;
-        if (!$entidadComercial) {
+        if (! $entidadComercial) {
             throw new RuntimeException('El comprobante no tiene una entidad comercial asociada');
         }
 
@@ -138,13 +143,13 @@ class SunatIntegration
         if ($entidadComercial->tipoCliente) {
             $tipoClienteCodigo = $entidadComercial->tipoCliente->codigo;
         }
-        
+
         // Validación adicional para RUC (11 dígitos)
         if ($tipoClienteCodigo == '6' && strlen(trim($entidadComercial->ruc)) != 11) {
             throw new RuntimeException('El RUC debe tener 11 dígitos');
         }
 
-        $client = (new Client())
+        $client = (new Client)
             ->setTipoDoc($tipoClienteCodigo)
             ->setNumDoc(trim($entidadComercial->ruc ?? $rucCliente))
             ->setRznSocial(trim($entidadComercial->razon_social ?? $razonSocial));
@@ -153,14 +158,14 @@ class SunatIntegration
             $items->loadMissing(['productoUnidad.medida']);
         }
 
-        $invoice = (new Invoice())
+        $invoice = (new Invoice)
             ->setUblVersion('2.1')
             ->setTipoOperacion('0101')
             ->setTipoDoc($comprobante->tipo_documento_id == 1 ? '01' : '03') // 01=Factura, 03=Boleta
             ->setSerie($comprobante->serie)
             ->setCorrelativo(str_pad($comprobante->numero, 8, '0', STR_PAD_LEFT))
             ->setFechaEmision($comprobante->fecha_de_emision)
-            ->setFormaPago(new FormaPagoContado())
+            ->setFormaPago(new FormaPagoContado)
             ->setTipoMoneda('PEN')
             ->setCompany($this->company)
             ->setClient($client)
@@ -179,11 +184,10 @@ class SunatIntegration
             $invoice->setMtoOperExoneradas($comprobante->total_gravada);
             $tipAfeIgv = '20'; // Exonerado
         }
-        
 
         $detailItems = $this->createDetailItems($items, $tipAfeIgv);
 
-        //dd($client,$invoice ,$detailItems);
+        // dd($client,$invoice ,$detailItems);
         $invoice->setDetails($detailItems);
 
         $legend = $this->createLegend($comprobante->total_a_pagar);
@@ -191,6 +195,7 @@ class SunatIntegration
 
         return $invoice;
     }
+
     private function createDetailItems($items, $tipAfeIgv)
     {
         $detailItems = [];
@@ -199,7 +204,7 @@ class SunatIntegration
             // Obtener la unidad de medida del item
             $unidadMedida = $this->getUnidadMedida($item);
 
-            $sale = (new SaleDetail())
+            $sale = (new SaleDetail)
                 ->setCodProducto($item->producto_id ?? $item->id)
                 ->setUnidad($unidadMedida) // Usar el código de unidad correcto
                 ->setDescripcion($this->sanitizeDescription($item->descripcion))
@@ -207,7 +212,7 @@ class SunatIntegration
                 ->setMtoValorUnitario(floatval($item->precio_base))
                 ->setMtoValorVenta(floatval($item->subtotal))
                 ->setMtoBaseIgv(floatval($item->subtotal))
-                ->setPorcentajeIgv(floatval(session('igv', 0.18) * 100)) // Default 18% si no hay en sesión
+                ->setPorcentajeIgv(floatval(session('igv', 1.00) * 100)) // Default 18% si no hay en sesión
                 ->setIgv(floatval($item->igv))
                 ->setTipAfeIgv($tipAfeIgv)
                 ->setTotalImpuestos(floatval($item->igv))
@@ -218,10 +223,11 @@ class SunatIntegration
 
         return $detailItems;
     }
+
     private function getUnidadMedida($item)
     {
         // Si el item ya tiene medida_codigo_unidad, usarla
-        if (!empty($item->medida_codigo_unidad)) {
+        if (! empty($item->medida_codigo_unidad)) {
             return $item->medida_codigo_unidad;
         }
 
@@ -248,11 +254,13 @@ class SunatIntegration
 
         return $clean;
     }
+
     private function createLegend($total)
     {
         $formatter = new \NumberFormatter('es', \NumberFormatter::SPELLOUT);
-        $text = mb_strtoupper($formatter->format($total) . ' SOLES');
-        return (new Legend())
+        $text = mb_strtoupper($formatter->format($total).' SOLES');
+
+        return (new Legend)
             ->setCode('1000')
             ->setValue($text);
     }
@@ -263,7 +271,7 @@ class SunatIntegration
             $result = $this->see->send($invoice);
             $this->saveXml($invoice);
 
-            if (!$result->isSuccess()) {
+            if (! $result->isSuccess()) {
                 return $this->handleSendError($result, $comprobante);
             }
 
@@ -282,51 +290,53 @@ class SunatIntegration
             return $this->handleGenericError($e, $comprobante);
         }
     }
+
     private function handleSendError($result, Comprobante $comprobante)
     {
         $error = $result->getError();
-        $errorCode = is_numeric($error->getCode()) ? (int)$error->getCode() : 500;
-        
+        $errorCode = is_numeric($error->getCode()) ? (int) $error->getCode() : 500;
+
         $comprobante->update([
             'cod_sunat' => $errorCode,
             'enviado_sunat' => 1,
             'estado_sunat' => $this->determineState($errorCode),
-            'des_sunat' => Str::limit($error->getMessage(), 47)
+            'des_sunat' => Str::limit($error->getMessage(), 47),
         ]);
 
         return [
             'success' => false,
             'message' => $error->getMessage(),
             'code' => $errorCode,
-            'hash' => ''
+            'hash' => '',
         ];
     }
 
     private function handleServiceError(RuntimeException $e, Comprobante $comprobante)
     {
-        $errorCode = is_numeric($e->getCode()) ? (int)$e->getCode() : 500;
-        $errorMessage = 'Error SUNAT: ' . $e->getMessage();
+        $errorCode = is_numeric($e->getCode()) ? (int) $e->getCode() : 500;
+        $errorMessage = 'Error SUNAT: '.$e->getMessage();
         Log::error('Error en servicio SUNAT', [
             'comprobante' => $comprobante->id,
             'error' => $errorMessage,
             'code' => $errorCode,
-            'trace' => $e->getTraceAsString()
+            'trace' => $e->getTraceAsString(),
         ]);
 
         $comprobante->update([
             'cod_sunat' => $errorCode,
             'enviado_sunat' => 0,
             'estado_sunat' => 3,
-            'des_sunat' => Str::limit($errorMessage, 47)
+            'des_sunat' => Str::limit($errorMessage, 47),
         ]);
 
         return [
             'success' => false,
             'message' => $errorMessage,
             'code' => $errorCode,
-            'hash' => ''
+            'hash' => '',
         ];
     }
+
     private function handleGenericError(\Exception $e, Comprobante $comprobante)
     {
         // Determinar el código de error apropiado
@@ -336,7 +346,7 @@ class SunatIntegration
         $errorMessage = 'Ocurrió un error al procesar el comprobante';
 
         // Mensaje completo para logging
-        $logMessage = 'Error genérico en SunatIntegration: ' . $e->getMessage();
+        $logMessage = 'Error genérico en SunatIntegration: '.$e->getMessage();
 
         Log::error($logMessage, [
             'comprobante_id' => $comprobante->id,
@@ -344,7 +354,7 @@ class SunatIntegration
             'exception' => get_class($e),
             'file' => $e->getFile(),
             'line' => $e->getLine(),
-            'trace' => $e->getTraceAsString()
+            'trace' => $e->getTraceAsString(),
         ]);
 
         // Actualizar estado del comprobante
@@ -352,7 +362,7 @@ class SunatIntegration
             'cod_sunat' => $errorCode,
             'enviado_sunat' => 0,
             'estado_sunat' => 3, // Error
-            'des_sunat' => Str::limit($errorMessage, 47)
+            'des_sunat' => Str::limit($errorMessage, 47),
         ]);
 
         return [
@@ -360,7 +370,7 @@ class SunatIntegration
             'message' => $errorMessage,
             'code' => $errorCode,
             'hash' => '',
-            'internal_error' => config('app.debug') ? $e->getMessage() : null // Solo en desarrollo
+            'internal_error' => config('app.debug') ? $e->getMessage() : null, // Solo en desarrollo
         ];
     }
 
@@ -370,48 +380,50 @@ class SunatIntegration
         $errorMap = [
             'SoapFault' => 503,
             'RuntimeException' => 500,
-            'InvalidArgumentException' => 400
+            'InvalidArgumentException' => 400,
         ];
 
         $exceptionClass = get_class($e);
 
         return $errorMap[$exceptionClass] ?? 500;
     }
+
     private function handleSoapError(\SoapFault $e, Comprobante $comprobante)
     {
         Log::error('Error SOAP con SUNAT', [
             'comprobante' => $comprobante->id,
             'error' => $e->getMessage(),
-            'code' => $e->faultcode
+            'code' => $e->faultcode,
         ]);
 
         $comprobante->update([
             'cod_sunat' => 503,
             'enviado_sunat' => 0,
             'estado_sunat' => 3, // Error
-            'des_sunat' => 'Error de conexión con SUNAT'
+            'des_sunat' => 'Error de conexión con SUNAT',
         ]);
 
         return [
             'success' => false,
-            'message' => 'Error de conexión con SUNAT: ' . $e->getMessage(),
+            'message' => 'Error de conexión con SUNAT: '.$e->getMessage(),
             'code' => 503,
-            'hash' => ''
+            'hash' => '',
         ];
     }
+
     private function saveXml($invoice)
     {
-        Storage::disk('facturas')->put($invoice->getName() . '.xml', $this->see->getFactory()->getLastXml());
+        Storage::disk('facturas')->put($invoice->getName().'.xml', $this->see->getFactory()->getLastXml());
     }
 
     private function saveCdr($invoice, $result)
     {
-        Storage::disk('facturas')->put('R-' . $invoice->getName() . '.zip', $result->getCdrZip());
+        Storage::disk('facturas')->put('R-'.$invoice->getName().'.zip', $result->getCdrZip());
     }
 
     private function processResponse($cdrResponse, Comprobante $comprobante)
     {
-        $code = (int)$cdrResponse->getCode();
+        $code = (int) $cdrResponse->getCode();
         $state = $this->determineState($code);
         $hash = $this->extractHash();
 
@@ -426,7 +438,7 @@ class SunatIntegration
             'des_sunat' => $hash,
             'ticket' => $cdrResponse->getId(),
             'notas' => $notes, // Nuevo campo para notas del CDR
-            'numero_guia_remision' => $reference // Puede usarse para referencia
+            'numero_guia_remision' => $reference, // Puede usarse para referencia
         ]);
 
         return [
@@ -436,7 +448,7 @@ class SunatIntegration
             'state' => $state,
             'hash' => $hash,
             'notes' => $notes, // Nuevo en respuesta
-            'reference' => $reference // Nuevo en respuesta
+            'reference' => $reference, // Nuevo en respuesta
         ];
     }
 
@@ -455,12 +467,12 @@ class SunatIntegration
         try {
             $xmlContent = $this->see->getFactory()->getLastXml();
 
-            if (!$xmlContent) {
+            if (! $xmlContent) {
                 throw new \Exception('No se encontró XML generado');
             }
 
             // Nueva forma más robusta con Greenter 5.1.1
-            $dom = new \DOMDocument();
+            $dom = new \DOMDocument;
             $dom->loadXML($xmlContent);
 
             $xpath = new \DOMXPath($dom);
@@ -475,27 +487,28 @@ class SunatIntegration
             return $digestValue->item(0)->nodeValue;
         } catch (\Exception $e) {
             Log::error('Error extrayendo hash', ['error' => $e->getMessage()]);
+
             return '';
         }
     }
 
-
     public function checkTicketStatus($ticket)
     {
         $status = $this->see->getStatus($ticket);
-        if (!$status->isSuccess()) {
+        if (! $status->isSuccess()) {
             return [
                 'success' => false,
-                'message' => 'Error al consultar ticket: ' . $status->getError()->getMessage(),
-                'code' => $status->getError()->getCode()
+                'message' => 'Error al consultar ticket: '.$status->getError()->getMessage(),
+                'code' => $status->getError()->getCode(),
             ];
         }
 
         $cdrResponse = $status->getCdrResponse();
+
         return [
             'success' => true,
             'code' => $cdrResponse->getCode(),
-            'message' => $cdrResponse->getDescription()
+            'message' => $cdrResponse->getDescription(),
         ];
     }
 
@@ -503,71 +516,72 @@ class SunatIntegration
     {
         try {
             Log::info('Reconstruyendo y reenviando comprobante', ['comprobante_id' => $comprobante->id]);
-            
+
             // Cargar items del comprobante
             $items = $comprobante->items;
-            
-            if (!$items || $items->isEmpty()) {
+
+            if (! $items || $items->isEmpty()) {
                 return [
                     'success' => false,
-                    'message' => 'El comprobante no tiene items para reenviar'
+                    'message' => 'El comprobante no tiene items para reenviar',
                 ];
             }
-            
+
             // Reconstruir el invoice desde la base de datos
             $invoice = $this->createInvoice($comprobante, $items);
-            
+
             // Enviar a SUNAT
             $result = $this->see->send($invoice);
-            
+
             // Guardar nuevo XML
             $this->saveXml($invoice);
-            
-            if (!$result->isSuccess()) {
+
+            if (! $result->isSuccess()) {
                 return [
                     'success' => false,
                     'message' => $result->getError()->getMessage(),
-                    'code' => $result->getError()->getCode()
+                    'code' => $result->getError()->getCode(),
                 ];
             }
-            
+
             // Guardar CDR
             $this->saveCdr($invoice, $result);
-            
+
             // Procesar respuesta
             return $this->processResponse($result->getCdrResponse(), $comprobante);
-            
+
         } catch (\Exception $e) {
             Log::error('Error al reenviar comprobante', [
                 'comprobante_id' => $comprobante->id,
                 'error' => $e->getMessage(),
                 'file' => $e->getFile(),
-                'line' => $e->getLine()
+                'line' => $e->getLine(),
             ]);
-            
+
             return [
                 'success' => false,
-                'message' => 'Error al reenviar: ' . $e->getMessage()
+                'message' => 'Error al reenviar: '.$e->getMessage(),
             ];
         }
     }
+
     public function checkStatus(Comprobante $comprobante)
     {
         try {
             if (empty($comprobante->ticket)) {
                 return [
                     'success' => false,
-                    'message' => 'No existe ticket para consultar'
+                    'message' => 'No existe ticket para consultar',
                 ];
             }
 
             $status = $this->see->getStatus($comprobante->ticket);
 
-            if (!$status->isSuccess()) {
+            if (! $status->isSuccess()) {
                 return [
                     'success' => false,
-                    'message' => 'Error al consultar ticket: ' . $status->getError()->getMessage(),
-                    'code' => $status->getError()->getCode()
+                    'message' => 'Error al consultar ticket: '.$status->getError()->getMessage(),
+                    'code' => $status->getError()->getCode(),
                 ];
             }
 
@@ -577,40 +591,41 @@ class SunatIntegration
             $comprobante->update([
                 'cod_sunat' => $cdrResponse->getCode(),
                 'estado_sunat' => $this->determineState($cdrResponse->getCode()),
-                'des_sunat' => Str::limit($cdrResponse->getDescription(), 47)
+                'des_sunat' => Str::limit($cdrResponse->getDescription(), 47),
             ]);
 
             return [
                 'success' => true,
                 'code' => $cdrResponse->getCode(),
-                'message' => $cdrResponse->getDescription()
+                'message' => $cdrResponse->getDescription(),
             ];
         } catch (\Exception $e) {
             Log::error('Error en SunatIntegration::checkStatus', [
                 'comprobante_id' => $comprobante->id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
 
             return [
                 'success' => false,
-                'message' => 'Error al verificar estado: ' . $e->getMessage()
+                'message' => 'Error al verificar estado: '.$e->getMessage(),
             ];
         }
     }
+
     public function procesarAnulacion($tipoComprobante, $comprobanteData, Comprobante $comprobante)
     {
         // Asegurarse de que la empresa esté inicializada
-        if (!$this->company) {
+        if (! $this->company) {
             throw new Exception('La información de la empresa no ha sido inicializada.');
         }
 
         if ($tipoComprobante === 'boleta') {
             // Crear Resumen Diario
-            $resumen = new Summary();
-            $detalleResumen = new SummaryDetail();
+            $resumen = new Summary;
+            $detalleResumen = new SummaryDetail;
 
             $detalleResumen->setTipoDoc('03') // Tipo boleta
-                ->setSerieNro($comprobanteData['serie'] . '-' . $comprobanteData['numero'])
+                ->setSerieNro($comprobanteData['serie'].'-'.$comprobanteData['numero'])
                 ->setEstado('3') // Anulación
                 ->setClienteTipo($comprobanteData['cliente_tipo'])
                 ->setClienteNro($comprobanteData['cliente_nro'])
@@ -630,8 +645,8 @@ class SunatIntegration
             $this->saveXml($resumen);
         } elseif ($tipoComprobante === 'factura') {
             // Crear Comunicación de Baja
-            $comunicacionBaja = new Voided();
-            $detalleBaja = new VoidedDetail();
+            $comunicacionBaja = new Voided;
+            $detalleBaja = new VoidedDetail;
 
             $detalleBaja->setTipoDoc('01') // Factura
                 ->setSerie($comprobanteData['serie'])
@@ -656,11 +671,12 @@ class SunatIntegration
             $comprobante->update([
                 'estado_sunat' => 2, // Estado anulado
                 'ticket' => $result->getTicket(),
-                'com_adjunto_id' => $comprobanteData['nroDocRes']
+                'com_adjunto_id' => $comprobanteData['nroDocRes'],
             ]);
+
             return [
                 'success' => true,
-                'message' => "Ticket generado: " . $result->getTicket(),
+                'message' => 'Ticket generado: '.$result->getTicket(),
             ];
         } else {
             return [

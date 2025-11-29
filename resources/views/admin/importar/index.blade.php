@@ -6,6 +6,7 @@
         .card-header .fa {
             transition: .3s transform ease-in-out;
         }
+
         .card-header .collapsed .fa {
             transform: rotate(90deg);
         }
@@ -26,8 +27,10 @@
                             <div class="card-tools">
                                 <div class="input-group mb-3">
                                     <div class="input-group-prepend" id="button-addon3">
-                                        <button class="btn btn-primary" type="button" data-toggle="modal" data-target="#importarSunatModal">Importar Sunat</button>
-                                        <button class="btn btn-primary" type="button" data-toggle="modal" data-target="#uploadModal">Upload</button>
+                                        <button class="btn btn-primary" type="button" data-toggle="modal"
+                                            data-target="#importarSunatModal">Importar Sunat</button>
+                                        <button class="btn btn-primary" type="button" data-toggle="modal"
+                                            data-target="#uploadModal">Upload</button>
                                         <button class="btn btn-dark" type="button"><i class="fa fa-qrcode"></i></button>
                                     </div>
                                     <input type="number" name="proveedor" class="form-control col-2" id="proveedor">
@@ -76,25 +79,36 @@
                                         <div class="input-group-prepend">
                                             <span class="input-group-text"><i class="fas fa-file"></i></span>
                                         </div>
-                                        <input type="text" class="form-control" id="fac_cod" name="fac_cod" placeholder="Codigo">
-                                        <input type="text" class="form-control" id="fac_cli" name="fac_cli" placeholder="Cliente">
-                                        <input type="text" class="form-control" id="fac_ser" name="fac_ser" placeholder="Serie">
-                                        <input type="text" class="form-control" id="fac_num" name="fac_num" placeholder="Numero">
-                                        <input type="text" class="form-control" id="fac_tot" name="fac_tot" placeholder="Total">
+                                        <input type="text" class="form-control" id="fac_cod" name="fac_cod"
+                                            placeholder="Codigo">
+                                        <input type="text" class="form-control" id="fac_cli" name="fac_cli"
+                                            placeholder="Cliente">
+                                        <input type="text" class="form-control" id="fac_ser" name="fac_ser"
+                                            placeholder="Serie">
+                                        <input type="text" class="form-control" id="fac_num" name="fac_num"
+                                            placeholder="Numero">
+                                        <input type="text" class="form-control" id="fac_tot" name="fac_tot"
+                                            placeholder="Total">
                                         <span class="input-group-text p-0 border-0" style="min-width: fit-content;">
                                             <i class="fa fa-cart-plus px-2"></i>
                                         </span>
-                                        <input type="text" class="form-control" id="table_total" name="table_total" placeholder="Total">
+                                        <input type="text" class="form-control" id="table_total" name="table_total"
+                                            placeholder="Total">
 
                                         <!-- Action Buttons -->
                                         <div class="input-group-append">
-                                            <button class="btn bg-primary" type="button" id="btn_promedio">Promedio</button>
+                                            <button class="btn bg-primary" type="button"
+                                                id="btn_promedio">Promedio</button>
                                             <button class="btn bg-info" type="button" id="btn_descuento">Desc.B-A</button>
-                                            <button class="btn btn-warning" type="button" id="btn_excluir">Excluir A</button>
+                                            <button class="btn btn-warning" type="button" id="btn_excluir">Excluir
+                                                A</button>
                                             <button class="btn btn-secondary" type="button" id="btn_flete">A.Flete</button>
-                                            <button class="btn btn-danger" type="button" id="btn_eliminar">Elim.Item</button>
-                                            <button class="btn btn-info" type="button" id="btn_regenerar_codigos"><i class="fas fa-sync-alt"></i> Regenerar Códigos</button>
-                                            <button class="btn btn-success btn-outline" type="button" id="btn_crear_compra">Ingresar Compra</button>
+                                            <button class="btn btn-danger" type="button"
+                                                id="btn_eliminar">Elim.Item</button>
+                                            <button class="btn btn-info" type="button" id="btn_regenerar_codigos"><i
+                                                    class="fas fa-sync-alt"></i> Regenerar Códigos</button>
+                                            <button class="btn btn-success btn-outline" type="button"
+                                                id="btn_crear_compra">Ingresar Compra</button>
                                         </div>
                                     </div>
                                 </div>
@@ -197,7 +211,7 @@
             const start = moment().subtract(15, 'days');
             const end = moment();
             const dateFormat = 'DD/MM/YYYY';
-            
+
             // Configure date range picker options
             const datePickerOptions = {
                 startDate: start,
@@ -208,7 +222,8 @@
                     'Últimos 7 Días': [moment().subtract(6, 'days'), moment()],
                     'Últimos 30 Días': [moment().subtract(29, 'days'), moment()],
                     'Este Mes': [moment().startOf('month'), moment().endOf('month')],
-                    'Mes Pasado': [moment().subtract(1, 'month').startOf('month'), moment().subtract(1, 'month').endOf('month')]
+                    'Mes Pasado': [moment().subtract(1, 'month').startOf('month'), moment().subtract(1, 'month').endOf(
+                        'month')]
                 },
                 locale: {
                     "format": dateFormat,
@@ -220,7 +235,9 @@
                     "customRangeLabel": "Personalizado",
                     "weekLabel": "W",
                     "daysOfWeek": ["Do", "Lu", "Ma", "Mi", "Ju", "Vi", "Sa"],
-                    "monthNames": ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"],
+                    "monthNames": ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto",
+                        "Septiembre", "Octubre", "Noviembre", "Diciembre"
+                    ],
                     "firstDay": 1
                 }
             };
@@ -233,7 +250,7 @@
                     App.tables.documentos.ajax.reload();
                 }
             });
-            
+
             // Set initial text for first date range picker
             $('#reportrange span').html(start.format(dateFormat) + ' - ' + end.format(dateFormat));
 
@@ -242,7 +259,7 @@
             const currentMonthEnd = moment().endOf('month');
             const lastMonthStart = moment().subtract(1, 'month').startOf('month');
             const lastMonthEnd = moment().subtract(1, 'month').endOf('month');
-            
+
             // Custom options for the second date picker to restrict to current month
             const monthRestrictedOptions = {
                 ...datePickerOptions,
@@ -254,26 +271,28 @@
                     'Mes Actual': [currentMonthStart, currentMonthEnd],
                     'Mes Pasado': [lastMonthStart, lastMonthEnd],
                     'Primera Semana': [currentMonthStart, moment(currentMonthStart).add(6, 'days')],
-                    'Segunda Semana': [moment(currentMonthStart).add(7, 'days'), moment(currentMonthStart).add(13, 'days')],
-                    'Tercera Semana': [moment(currentMonthStart).add(14, 'days'), moment(currentMonthStart).add(20, 'days')],
+                    'Segunda Semana': [moment(currentMonthStart).add(7, 'days'), moment(currentMonthStart).add(13,
+                        'days')],
+                    'Tercera Semana': [moment(currentMonthStart).add(14, 'days'), moment(currentMonthStart).add(20,
+                        'days')],
                     'Cuarta Semana': [moment(currentMonthStart).add(21, 'days'), currentMonthEnd]
                 }
             };
-            
+
             $('#reportrange2').daterangepicker(monthRestrictedOptions, function(start, end) {
                 $('#reportrange2 span').html(start.format(dateFormat) + ' - ' + end.format(dateFormat));
-                
+
                 // Update the month/year selectors to match the selected date range
                 const startMonth = start.format('MM');
                 const startYear = start.format('YYYY');
-                
+
                 // Only update if it's a full month selection (start is first day, end is last day)
                 if (start.date() === 1 && end.date() === end.daysInMonth()) {
                     $('#selectMonth').val(startMonth);
                     $('#selectYear').val(startYear);
                 }
             });
-            
+
             // Set initial text for second date range picker
             $('#reportrange2 span').html(currentMonthStart.format(dateFormat) + ' - ' + currentMonthEnd.format(dateFormat));
         }
@@ -306,16 +325,23 @@
                     data: function(d) {
                         return $.extend({}, d, {
                             ruc: $("#proveedor").val(),
-                            startDate: moment($('#reportrange').data('daterangepicker').startDate).format('DD/MM/YYYY'),
-                            endDate: moment($('#reportrange').data('daterangepicker').endDate).format('DD/MM/YYYY')
+                            startDate: moment($('#reportrange').data('daterangepicker').startDate)
+                                .format('DD/MM/YYYY'),
+                            endDate: moment($('#reportrange').data('daterangepicker').endDate).format(
+                                'DD/MM/YYYY')
                         });
                     }
                 },
-                columns: [
-                    { data: 'id' },
-                    { data: 'ruc' },
-                    { data: 'desRazonSocialEmis' },
-                    { 
+                columns: [{
+                        data: 'id'
+                    },
+                    {
+                        data: 'ruc'
+                    },
+                    {
+                        data: 'desRazonSocialEmis'
+                    },
+                    {
                         data: 'codCpe',
                         render: function(data, type, row) {
                             const tipos = {
@@ -327,29 +353,57 @@
                             return tipos[data] || '<span class="badge badge-secondary">Otro</span>';
                         }
                     },
-                    { data: 'nro_factura' },
-                    { data: 'fecha' },
-                    { data: 'total' },
-                    { data: 'nro_guia' },
-                    { 
+                    {
+                        data: 'nro_factura'
+                    },
+                    {
+                        data: 'fecha'
+                    },
+                    {
+                        data: 'total'
+                    },
+                    {
+                        data: 'nro_guia'
+                    },
+                    {
                         data: 'nro_guia',
                         render: function(data, type, row) {
-                            return `<div class="btn-group btn-group-sm">
-                                <button class="btn ${row.estado == 0 ? 'btn-primary btn-imp-comp' : 'btn-secondary'}"><i class="nav-icon fas fa-arrow-circle-down"></i> Importar</button>
-                                <button class="btn ${row.estado == 0 ? 'btn-info btn-ver-comp':'btn-secondary'}"><i class="nav-icon fas fa-eye"></i> Ver</button>
-                                <button class="btn ${row.estado == 0 ? 'btn-danger btn_limpiar':'btn-secondary'}"><i class="nav-icon fas fa-trash"></i> Eliminar</button>
-                                <button type="button" class="btn btn-dark btn-visor-comp"><i class="fas fa-file-alt"></i> Visor</button>
-                            </div>`;
+                            // Botones según estado:
+                            // estado=0: Importar habilitado, Ver/Eliminar deshabilitados
+                            // estado=1: Ver/Eliminar habilitados, Importar deshabilitado
+                            // estado=2: Solo Ver habilitado (tiene guía, no se puede eliminar)
+                            const btnImportar = row.estado == 0 ? 'btn-primary btn-imp-comp' :
+                                'btn-secondary disabled';
+                            const btnVer = (row.estado == 1 || row.estado == 2) ? 'btn-info btn-ver-comp' :
+                                'btn-secondary disabled';
+                            const btnEliminar = row.estado == 1 ? 'btn-danger btn_limpiar' :
+                                'btn-secondary disabled';
+
+                            return `\u003cdiv class=\"btn-group btn-group-sm\"\u003e
+                                \u003cbutton class=\"btn ${btnImportar}\"\u003e\u003ci class=\"nav-icon fas fa-arrow-circle-down\"\u003e\u003c/i\u003e Importar\u003c/button\u003e
+                                \u003cbutton class=\"btn ${btnVer}\"\u003e\u003ci class=\"nav-icon fas fa-eye\"\u003e\u003c/i\u003e Ver\u003c/button\u003e
+                                \u003cbutton class=\"btn ${btnEliminar}\"\u003e\u003ci class=\"nav-icon fas fa-trash\"\u003e\u003c/i\u003e Eliminar\u003c/button\u003e
+                                \u003cbutton type=\"button\" class=\"btn btn-dark btn-visor-comp\"\u003e\u003ci class=\"fas fa-file-alt\"\u003e\u003c/i\u003e Visor\u003c/button\u003e
+                            \u003c/div\u003e`;
                         }
                     }
                 ],
                 fnRowCallback: function(nRow, aData) {
-                    if (aData.estado == 1) $(nRow).addClass('bg-success');
-                    if (aData.estado == 0 && aData.tiene_detalles) $(nRow).addClass('bg-warning');
-                    if (aData.estado == 10) $(nRow).addClass('bg-danger');
+                    // Sistema de 3 estados:
+                    // 0 = Sin detalle (sin color)
+                    // 1 = Con detalle (amarillo/warning)
+                    // 2 = Ingresada con guía (verde/success)
+                    if (aData.estado == 2) {
+                        $(nRow).addClass('bg-success');
+                    } else if (aData.estado == 1) {
+                        $(nRow).addClass('bg-warning');
+                    }
+                    // estado == 0 no tiene color (por defecto)
                     return nRow;
                 },
-                order: [[0, 'desc']],
+                order: [
+                    [0, 'desc']
+                ],
                 searching: false,
                 paging: true,
                 autoWidth: false,
@@ -363,10 +417,10 @@
                 var ruc = data.ruc;
                 var tipoDoc = codCpe || '01';
                 var nroFactura = data.nro_factura;
-                
-                var url = '{{ route("admin.importar.visor-comprobante") }}?ruc=' + ruc + 
-                          '&tipoDoc=' + tipoDoc + '&nroFactura=' + nroFactura;
-                
+
+                var url = '{{ route('admin.importar.visor-comprobante') }}?ruc=' + ruc +
+                    '&tipoDoc=' + tipoDoc + '&nroFactura=' + nroFactura;
+
                 // Abrir en nueva ventana
                 window.open(url, '_blank', 'width=1000,height=700,scrollbars=yes,resizable=yes');
             });
@@ -380,7 +434,9 @@
                     url: "{{ url('admin/importar/listarDetalleDocumentos') }}",
                     type: "POST",
                     data: function(d) {
-                        return $.extend({}, d, { id: App.idfact });
+                        return $.extend({}, d, {
+                            id: App.idfact
+                        });
                     },
                     beforeSend: function() {
                         if (App.idfact === 0) return false;
@@ -395,11 +451,19 @@
                     }
                 },
                 data: App.idfact === 0 ? [] : null,
-                columns: [
-                    { data: 'id', width: '5%' },
-                    { data: 'cod_prod', width: '10%' },
-                    { data: 'des_prod', width: '10%' },
-                    { 
+                columns: [{
+                        data: 'id',
+                        width: '5%'
+                    },
+                    {
+                        data: 'cod_prod',
+                        width: '10%'
+                    },
+                    {
+                        data: 'des_prod',
+                        width: '10%'
+                    },
+                    {
                         data: 'cod_prod',
                         render: function(data, type, row) {
                             return `<div class="btn-group btn-group-sm">
@@ -408,9 +472,15 @@
                             </div>`;
                         }
                     },
-                    { data: 'producto_nombre', width: '10%' },
-                    { data: 'prod_id', width: '10%' },
-                    { 
+                    {
+                        data: 'producto_nombre',
+                        width: '10%'
+                    },
+                    {
+                        data: 'prod_id',
+                        width: '10%'
+                    },
+                    {
                         data: 'producto_unidad.medida.medida_codigo_unidad',
                         render: function(data, type, row) {
                             const factorActual = row.factor_import_art || 1;
@@ -433,50 +503,50 @@
                                             ${row.producto?.unidades?.map(unidad => {
                                                 const factorParaMostrar = (unidad.factor_conversion / factorActual).toFixed(2);
                                                 return `
-                                                    <a href="#" class="list-group-item list-group-item-action cambiar-unidad"
-                                                    data-prod-unidad-id="${unidad.prod_unidad_id}"
-                                                    data-factor="${factorParaMostrar}">
-                                                        <i class="${unidad.medida.icono} mr-2"></i>
-                                                        ${unidad.medida.medida_codigo_unidad} 
-                                                        <small class="text-muted">
-                                                            (1 ${unidad.medida.medida_codigo_unidad} = ${factorParaMostrar} ${data})
-                                                        </small>
-                                                    </a>
-                                                `;
+                                                                <a href="#" class="list-group-item list-group-item-action cambiar-unidad"
+                                                                data-prod-unidad-id="${unidad.prod_unidad_id}"
+                                                                data-factor="${factorParaMostrar}">
+                                                                    <i class="${unidad.medida.icono} mr-2"></i>
+                                                                    ${unidad.medida.medida_codigo_unidad} 
+                                                                    <small class="text-muted">
+                                                                        (1 ${unidad.medida.medida_codigo_unidad} = ${factorParaMostrar} ${data})
+                                                                    </small>
+                                                                </a>
+                                                            `;
                                             }).join('')}
                                         </div>
                                     </div>
                                 </div>`;
                         }
                     },
-                    { 
+                    {
                         data: 'cantidad',
                         render: function(data) {
                             return Math.round(data * 1000) / 1000;
                         }
                     },
-                    { 
+                    {
                         data: 'precio',
                         render: $.fn.dataTable.render.number(',', '.', 2, 'S/. ')
                     },
-                    { 
+                    {
                         data: 'producto_costo',
                         render: $.fn.dataTable.render.number(',', '.', 2, 'S/. ')
                     },
-                    { 
+                    {
                         data: 'total_sist',
                         render: function(data, type, row) {
                             return `<input type='text' id='TOT_${row.id}' class='form-control form-control-sm rowTotal' style='width:60px;' value='${data}'>`;
                         }
                     },
-                    { 
+                    {
                         data: 'id',
                         sortable: false,
                         render: function(data) {
                             return `<input class="check_a" type="checkbox" name="group1" value="${data}"/>`;
                         }
                     },
-                    { 
+                    {
                         data: 'id',
                         sortable: false,
                         render: function(data) {
@@ -485,9 +555,11 @@
                     }
                 ],
                 dom: '<"row"<"col-sm-12 col-md-6"B><"col-sm-12 col-md-6"f>>' +
-                     '<"row"<"col-sm-12"tr>>' +
-                     '<"row"<"col-sm-12 col-md-5"i><"col-sm-12 col-md-7"p>>',
-                order: [[0, 'desc']],
+                    '<"row"<"col-sm-12"tr>>' +
+                    '<"row"<"col-sm-12 col-md-5"i><"col-sm-12 col-md-7"p>>',
+                order: [
+                    [0, 'desc']
+                ],
                 paging: false,
                 searching: false,
                 footerCallback: function() {
@@ -498,11 +570,12 @@
                     $("#table_total").val(total);
                 },
                 fnRowCallback: function(nRow, aData) {
-                    const factorConversion = aData.producto_unidad ? parseFloat(aData.producto_unidad.factor_conversion) || 1 : 1;
+                    const factorConversion = aData.producto_unidad ? parseFloat(aData.producto_unidad
+                        .factor_conversion) || 1 : 1;
                     const costo = parseFloat(aData.producto_costo) || 0;
                     const min = costo * 0.85;
                     const max = costo * 1.15;
-                    
+
                     if (aData.estado == 1) {
                         $(nRow).addClass('bg-warning');
                     } else if (max > parseFloat(aData.precio) && parseFloat(aData.precio) > min) {
@@ -525,12 +598,32 @@
                         d.busqueda = $('#busqueda').val();
                     }
                 },
-                columns: [
-                    { data: 'prod_id', name: 'prod_id' },
-                    { data: 'prod_nombre', name: 'prod_nombre' },
-                    { data: 'unidad', name: 'unidad', orderable: false, searchable: false },
-                    { data: 'stock', name: 'stock', orderable: false, searchable: false },
-                    { data: 'action', name: 'action', orderable: false, searchable: false }
+                columns: [{
+                        data: 'prod_id',
+                        name: 'prod_id'
+                    },
+                    {
+                        data: 'prod_nombre',
+                        name: 'prod_nombre'
+                    },
+                    {
+                        data: 'unidad',
+                        name: 'unidad',
+                        orderable: false,
+                        searchable: false
+                    },
+                    {
+                        data: 'stock',
+                        name: 'stock',
+                        orderable: false,
+                        searchable: false
+                    },
+                    {
+                        data: 'action',
+                        name: 'action',
+                        orderable: false,
+                        searchable: false
+                    }
                 ],
                 language: {
                     info: "Mostrando _START_ a _END_ de _TOTAL_ registros",
@@ -559,7 +652,7 @@
             // Documentos Table Events
             $('#bListarDoc').click(() => App.tables.documentos.ajax.reload());
             $('#table_documentos tbody').on('click', '.btn-imp-comp', handleImportarComprobante);
-            $('#table_documentos tbody').on('click', '.btn_limpiar',handleEliminarItems);
+            $('#table_documentos tbody').on('click', '.btn_limpiar', handleEliminarItems);
             $('#table_documentos tbody').on('click', '.btn-ver-comp', function() {
                 const data = App.tables.documentos.row($(this).parents('tr')).data();
                 App.idfact = data.id;
@@ -571,7 +664,7 @@
                 $("#fac_ser").val(data.nro_factura);
                 $("#fac_num").val(data.fecha);
                 $("#fac_tot").val(data.total).data('current', data.total);
-                
+
                 $(this).toggleClass('selected');
                 App.tables.documentos.$('tr.selected').removeClass('selected');
                 $(this).addClass('selected');
@@ -602,7 +695,7 @@
                     }
 
                     showLoading('Actualizando producto...');
-                    
+
                     $.ajax({
                         url: "{{ url('admin/importar/actualizaProd') }}",
                         method: 'POST',
@@ -621,7 +714,8 @@
                                 App.tables.detalle.row(row).data(data).draw(false);
                                 $(row).find('.rowTotal').val(response.data.total_sist);
                             } else {
-                                showAlert('Error', response.message || 'Error al actualizar el producto', 'error');
+                                showAlert('Error', response.message || 'Error al actualizar el producto',
+                                    'error');
                             }
                         },
                         error: function() {
@@ -642,12 +736,14 @@
                     const row = $(this).closest('tr');
                     const data = App.tables.detalle.row(row).data();
                     App.codprod = data.cod_prod;
-                    
+
                     if (data.prod_id) {
                         $.ajax({
                             url: "{{ url('admin/productos/get') }}",
                             method: 'POST',
-                            data: { prod_id: data.prod_id },
+                            data: {
+                                prod_id: data.prod_id
+                            },
                             success: function(response) {
                                 if (response.success) {
                                     App.productModal.show(response.product);
@@ -690,7 +786,8 @@
                         preConfirm: () => {
                             const nuevoFactor = parseInt($('#factorInput').val(), 10);
                             if (isNaN(nuevoFactor) || nuevoFactor < 1) {
-                                Swal.showValidationMessage('El factor debe ser un número entero mayor o igual a 1.');
+                                Swal.showValidationMessage(
+                                    'El factor debe ser un número entero mayor o igual a 1.');
                                 return false;
                             }
 
@@ -704,10 +801,13 @@
                                     factor_conversion: nuevoFactor
                                 }
                             }).then(response => {
-                                if (!response.success) throw new Error(response.message || 'Error al cambiar unidad');
+                                if (!response.success) throw new Error(response.message ||
+                                    'Error al cambiar unidad');
                                 return response;
                             }).catch(error => {
-                                Swal.showValidationMessage(`Error: ${error.responseJSON?.message || error.statusText || error.message}`);
+                                Swal.showValidationMessage(
+                                    `Error: ${error.responseJSON?.message || error.statusText || error.message}`
+                                );
                             });
                         },
                         allowOutsideClick: () => !Swal.isLoading()
@@ -733,7 +833,7 @@
 
             // Productos Table Events (modal)
             $('#buscar').on('click', () => App.tables.productos.ajax.reload());
-            
+
             $('#busqueda').keydown(function(event) {
                 if (event.keyCode === 13) {
                     $('#buscar').trigger('click');
@@ -745,8 +845,8 @@
 
             // Función para obtener la unidad con mayor factor de conversión
             const obtenerUnidadMayorFactor = (unidades) => {
-                return unidades.reduce((max, unidad) => 
-                    unidad.factor_conversion > max.factor_conversion ? unidad : max, 
+                return unidades.reduce((max, unidad) =>
+                    unidad.factor_conversion > max.factor_conversion ? unidad : max,
                     unidades[0]
                 );
             };
@@ -755,14 +855,14 @@
             const actualizarProducto = (rowData) => {
                 const provId = $.trim($("#fac_cod").val());
                 const codProd = $("input#imp_cod").val();
-                
+
                 if (!provId || !codProd) {
                     showToast('Error', 'Faltan datos requeridos (proveedor o código)', 'danger');
                     return Promise.reject('Datos incompletos');
                 }
 
                 const unidadMayor = obtenerUnidadMayorFactor(rowData.unidades);
-                
+
                 return $.ajax({
                     url: "{{ url('admin/importar/update_producto') }}",
                     type: "POST",
@@ -780,7 +880,7 @@
             // Manejador de eventos común para tecla Enter y clic
             const manejarSeleccionProducto = (rowData) => {
                 showLoading('Actualizando producto...');
-                
+
                 actualizarProducto(rowData)
                     .then(response => {
                         Swal.close();
@@ -800,7 +900,8 @@
                     })
                     .catch(error => {
                         Swal.close();
-                        const errorMsg = error.responseJSON?.message || error.statusText || error.message || 'Error desconocido';
+                        const errorMsg = error.responseJSON?.message || error.statusText || error.message ||
+                            'Error desconocido';
                         showToast('Error', `Hubo un error al actualizar el producto: ${errorMsg}`, 'danger');
                         console.error('Error detallado:', error);
                     });
@@ -828,7 +929,7 @@
                 e.preventDefault();
                 $('.overlay').show();
                 const formData = new FormData(this);
-                
+
                 $.ajax({
                     url: $(this).attr('action'),
                     type: 'POST',
@@ -854,10 +955,10 @@
             // Button Actions
             $('#btn_crear_compra').click(handleCrearCompra);
             $('#btn_promedio').click(handlePromediarCostos);
-            $('#btn_eliminar').click(handleEliminarItem);      
+            $('#btn_eliminar').click(handleEliminarItem);
             $('#btn_descuento').click(handleAplicarDescuento);
             $('#btn_flete').click(handleAplicarFlete);
-            $('#btn_excluir').click(handleExcluirItems);      
+            $('#btn_excluir').click(handleExcluirItems);
             $('#fac_tot').on('keydown', handleCambiarMontoFactura);
             $('#bimpsunat').on('click', handleImportarSunat);
             $('#btn_regenerar_codigos').click(handleRegenerarCodigos);
@@ -891,7 +992,7 @@
                 },
                 success: function(response) {
                     if (response.message) {
-                        showAlert('Éxito', response.message, 'success');  
+                        showAlert('Éxito', response.message, 'success');
                         App.tables.detalle.ajax.reload();
                         if (App.productModal && App.productModal.modal) {
                             App.productModal.modal.modal('hide');
@@ -906,7 +1007,7 @@
                         errorMsg = xhr.responseJSON.message;
                     } else if (xhr.statusText) {
                         errorMsg += ': ' + xhr.statusText;
-                    }                    
+                    }
                     showAlert('Error', errorMsg, 'error');
                 }
             });
@@ -966,7 +1067,8 @@
                             App.tables.detalle.ajax.reload();
                             showAlert('¡Éxito!', 'Precios promediados correctamente.', 'success');
                         } else {
-                            showAlert('Error', response.message || 'Ocurrió un error al promediar.', 'error');
+                            showAlert('Error', response.message || 'Ocurrió un error al promediar.',
+                                'error');
                         }
                     }).fail(function() {
                         showAlert('Error', 'No se pudo conectar al servidor.', 'error');
@@ -977,7 +1079,7 @@
 
         function handleEliminarItem(event) {
             const checkboxSeleccionado = $('.check_a:checked');
-            
+
             if (checkboxSeleccionado.length === 0) {
                 Swal.fire({
                     title: 'Selección requerida',
@@ -987,7 +1089,7 @@
                 });
                 return;
             }
-            
+
             Swal.fire({
                 title: 'Eliminar Item',
                 icon: 'question',
@@ -1000,7 +1102,7 @@
             }).then((result) => {
                 if (result.isConfirmed) {
                     const id = checkboxSeleccionado.val();
-                    
+
                     $.ajax({
                         url: "{{ url('admin/importar/eliminar-item') }}",
                         type: 'POST',
@@ -1023,9 +1125,10 @@
                             Swal.close();
                             if (response.success) {
                                 showAlert('¡Éxito!', 'Item eliminado correctamente.', 'success');
-                                App.tables.detalle.ajax.reload(); 
+                                App.tables.detalle.ajax.reload();
                             } else {
-                                showAlert('Error', response.message || 'Ocurrió un error al eliminar.', 'error');
+                                showAlert('Error', response.message || 'Ocurrió un error al eliminar.',
+                                    'error');
                             }
                         },
                         error: function(xhr) {
@@ -1043,20 +1146,20 @@
             const ids = $('input.check_a:checked').map(function() {
                 return parseInt(this.value);
             }).get();
-            
+
             const idb = $('input.check_b:checked').val();
-            
+
             // Validaciones básicas
             if (ids.length === 0) {
                 showAlert('Error', 'Debe seleccionar al menos un producto para aplicar el descuento', 'error');
                 return;
             }
-            
+
             if (!idb) {
                 showAlert('Error', 'Debe seleccionar el producto de bonificación (columna B)', 'error');
                 return;
             }
-            
+
             if (!App.idfact || App.idfact === 0) {
                 showAlert('Error', 'No hay una factura seleccionada', 'error');
                 return;
@@ -1142,38 +1245,46 @@
                 preConfirm: () => {
                     const monto = parseFloat($('#montoAdicional').val());
                     const aplicarATodos = $('#aplicarATodos').val() === '1';
-                    
+
                     if (isNaN(monto)) {
                         Swal.showValidationMessage('Por favor ingrese un monto válido');
                         return false;
                     }
-                    
+
                     if (monto <= 0) {
                         Swal.showValidationMessage('El monto debe ser mayor a cero');
                         return false;
                     }
-                    
+
                     // Obtener IDs si no se aplica a todos
                     let ids = [];
                     if (!aplicarATodos) {
                         ids = $('input.check_a:checked').map(function() {
                             return parseInt(this.value);
                         }).get();
-                        
+
                         if (ids.length === 0) {
                             Swal.showValidationMessage('Debe seleccionar al menos un producto');
                             return false;
                         }
                     }
-                    
-                    return { monto, ids, aplicarATodos };
+
+                    return {
+                        monto,
+                        ids,
+                        aplicarATodos
+                    };
                 }
             }).then((result) => {
                 if (result.isConfirmed) {
-                    const { monto, ids, aplicarATodos } = result.value;
-                    
+                    const {
+                        monto,
+                        ids,
+                        aplicarATodos
+                    } = result.value;
+
                     showLoading('Aplicando flete...', 'Por favor espere');
-                    
+
                     $.ajax({
                         url: "{{ url('admin/importar/aplicar_adicionales') }}",
                         method: 'POST',
@@ -1189,12 +1300,14 @@
                                 // Recargar la tabla de detalles para ver los cambios
                                 App.tables.detalle.ajax.reload();
                             } else {
-                                showAlert('Error', response.message || 'Error al aplicar el flete', 'error');
+                                showAlert('Error', response.message || 'Error al aplicar el flete',
+                                    'error');
                             }
                         },
                         error: function(xhr) {
                             Swal.close();
-                            showAlert('Error', xhr.responseJSON?.message || 'Error al conectar con el servidor', 'error');
+                            showAlert('Error', xhr.responseJSON?.message ||
+                                'Error al conectar con el servidor', 'error');
                         }
                     });
                 }
@@ -1205,12 +1318,12 @@
             const ids = $('input.check_a:checked').map(function() {
                 return parseInt(this.value);
             }).get();
-            
+
             if (ids.length === 0) {
                 showAlert('Error', 'Debe seleccionar al menos un producto para excluir', 'error');
                 return;
             }
-            
+
             Swal.fire({
                 title: 'Excluir Productos',
                 html: `¿Desea excluir los ${ids.length} productos seleccionados del cálculo de promedios?`,
@@ -1262,10 +1375,13 @@
                                 total: newTotal
                             }
                         }).then(response => {
-                            if (!response.success) throw new Error(response.message || 'Error al actualizar el monto');
+                            if (!response.success) throw new Error(response.message ||
+                                'Error al actualizar el monto');
                             return response;
                         }).catch(error => {
-                            Swal.showValidationMessage(`Error: ${error.statusText || error.responseJSON?.message || error.message}`);
+                            Swal.showValidationMessage(
+                                `Error: ${error.statusText || error.responseJSON?.message || error.message}`
+                            );
                         });
                     },
                     allowOutsideClick: () => !Swal.isLoading()
@@ -1286,7 +1402,7 @@
             const codEstado = $('#codEstado').val().trim();
             const codDocIde = $('#codDocIde').val().trim();
             const dateRangePicker = $('#reportrange2').data('daterangepicker');
-            
+
             if (!dateRangePicker) {
                 showAlert("Error", "No se pudo obtener el rango de fechas.", "error");
                 return;
@@ -1302,7 +1418,7 @@
 
             // Obtener el nombre del tipo de documento para mostrar en el mensaje
             const tipoDocumento = $('#codDocIde option:selected').text();
-            
+
             $btn.prop('disabled', true).text('Procesando...');
             showLoading("Procesando...", `Importando ${tipoDocumento.toLowerCase()}s desde SUNAT...`);
 
@@ -1321,7 +1437,8 @@
                     showAlert("Éxito", `${tipoDocumento}s procesados correctamente.`, "success");
                 },
                 error: function(xhr) {
-                    const errorMsg = xhr.responseJSON?.message || "Hubo un problema al procesar la solicitud. Inténtelo de nuevo.";
+                    const errorMsg = xhr.responseJSON?.message ||
+                        "Hubo un problema al procesar la solicitud. Inténtelo de nuevo.";
                     showAlert("Error", errorMsg, "error");
                 },
                 complete: function() {
@@ -1351,7 +1468,9 @@
                     return $.ajax({
                         url: "{{ url('admin/importar/regenerar-codigos') }}",
                         method: 'POST',
-                        data: { idfact: App.idfact }
+                        data: {
+                            idfact: App.idfact
+                        }
                     }).then(response => {
                         if (!response.success) {
                             throw new Error(response.message);
@@ -1395,18 +1514,20 @@
                         cod: data.codCpe
                     }, function(response) {
                         Swal.close();
-                        
+
                         if (response.status === 200) {
                             showAlert('Éxito', response.message, 'success')
                                 .then(() => {
                                     App.tables.documentos.ajax.reload();
                                 });
                         } else {
-                            showAlert('Error', response.message || 'Ocurrió un error al importar el comprobante.', 'error');
+                            showAlert('Error', response.message ||
+                                'Ocurrió un error al importar el comprobante.', 'error');
                         }
                     }).fail(function() {
                         Swal.close();
-                        showAlert('Error', 'No se pudo conectar con el servidor. Inténtalo de nuevo.', 'error');
+                        showAlert('Error', 'No se pudo conectar con el servidor. Inténtalo de nuevo.',
+                            'error');
                     });
                 }
             });
@@ -1414,7 +1535,7 @@
 
         function handleEliminarItems(event) {
             const data = App.tables.documentos.row($(this).parents('tr')).data();
-            
+
             Swal.fire({
                 title: 'Eliminar Items',
                 icon: 'question',
@@ -1425,7 +1546,7 @@
                 confirmButtonColor: '#d33',
                 cancelButtonColor: '#3085d6',
             }).then((result) => {
-                if (result.isConfirmed) { 
+                if (result.isConfirmed) {
                     $.ajax({
                         url: "{{ url('admin/importar/eliminar-items') }}",
                         type: 'POST',
@@ -1447,9 +1568,10 @@
                             Swal.close();
                             if (response.success) {
                                 showAlert('¡Éxito!', 'Items eliminado correctamente.', 'success');
-                                App.tables.documentos.ajax.reload(); 
+                                App.tables.documentos.ajax.reload();
                             } else {
-                                showAlert('Error', response.message || 'Ocurrió un error al eliminar.', 'error');
+                                showAlert('Error', response.message || 'Ocurrió un error al eliminar.',
+                                    'error');
                             }
                         },
                         error: function(xhr) {

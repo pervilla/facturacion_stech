@@ -2,12 +2,12 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
+use App\Models\EntidadComercial;
 use App\Models\ImportFact;
 use App\Models\ImportFactDet;
-use App\Models\EntidadComercial;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class FactilizaBackupService
 {
@@ -26,11 +26,11 @@ class FactilizaBackupService
 
     /**
      * Obtiene el detalle de un comprobante desde Factiliza Y LO GUARDA en BD
-     * 
-     * @param string $rucProveedor RUC del proveedor emisor
-     * @param string $tipoDoc Tipo de documento (01=Factura, 07=Nota de Crédito)
-     * @param string $serie Serie del comprobante
-     * @param string $numero Número correlativo del comprobante
+     *
+     * @param  string  $rucProveedor  RUC del proveedor emisor
+     * @param  string  $tipoDoc  Tipo de documento (01=Factura, 07=Nota de Crédito)
+     * @param  string  $serie  Serie del comprobante
+     * @param  string  $numero  Número correlativo del comprobante
      * @return array Respuesta procesada
      */
     public function getDetalleComprobante($rucProveedor, $tipoDoc, $serie, $numero)
@@ -42,36 +42,38 @@ class FactilizaBackupService
             'proveedor' => $rucProveedor,
             'tipo_doc' => $tipoDoc,
             'serie' => $serie,
-            'correlativo' => $numero
+            'correlativo' => $numero,
         ];
 
         try {
             $response = Http::withHeaders([
-                'Authorization' => 'Bearer ' . $this->config['bearer_token'],
+                'Authorization' => 'Bearer '.$this->config['bearer_token'],
                 'Content-Type' => 'application/json',
-                'Accept' => 'application/json'
+                'Accept' => 'application/json',
             ])
-            ->timeout(30)
-            ->post($this->config['api_url'], $requestBody);
+                ->timeout(30)
+                ->post($this->config['api_url'], $requestBody);
 
             $statusCode = $response->status();
             $data = $response->json();
 
             if ($statusCode !== 200) {
                 $errorMsg = "Error HTTP desde Factiliza: {$statusCode}";
-                Log::error($errorMsg . " - " . ($data['message'] ?? ''));
+                Log::error($errorMsg.' - '.($data['message'] ?? ''));
+
                 return [
                     'status' => $statusCode,
-                    'message' => $errorMsg . ' - ' . ($data['message'] ?? 'Sin mensaje de error')
+                    'message' => $errorMsg.' - '.($data['message'] ?? 'Sin mensaje de error'),
                 ];
             }
 
-            if (!isset($data['success']) || $data['success'] !== true) {
+            if (! isset($data['success']) || $data['success'] !== true) {
                 $errorMsg = $data['message'] ?? 'No se encontró el comprobante en Factiliza.';
                 Log::warning("Factiliza: {$errorMsg}");
+
                 return [
                     'status' => 404,
-                    'message' => $errorMsg
+                    'message' => $errorMsg,
                 ];
             }
 
@@ -82,11 +84,12 @@ class FactilizaBackupService
             return $this->procesarRespuestaYGuardar($transformedData);
 
         } catch (\Exception $e) {
-            $errorMsg = 'Error en Factiliza API: ' . $e->getMessage();
+            $errorMsg = 'Error en Factiliza API: '.$e->getMessage();
             Log::error($errorMsg);
+
             return [
                 'status' => 500,
-                'message' => 'Error en la conexión con Factiliza: ' . $e->getMessage()
+                'message' => 'Error en la conexión con Factiliza: '.$e->getMessage(),
             ];
         }
     }
@@ -104,22 +107,22 @@ class FactilizaBackupService
             'proveedor' => $rucProveedor,
             'tipo_doc' => $tipoDoc,
             'serie' => $serie,
-            'correlativo' => $numero
+            'correlativo' => $numero,
         ];
 
         try {
             $response = Http::withHeaders([
-                'Authorization' => 'Bearer ' . $this->config['bearer_token'],
+                'Authorization' => 'Bearer '.$this->config['bearer_token'],
                 'Content-Type' => 'application/json',
-                'Accept' => 'application/json'
+                'Accept' => 'application/json',
             ])
-            ->timeout(30)
-            ->post($this->config['api_url'], $requestBody);
+                ->timeout(30)
+                ->post($this->config['api_url'], $requestBody);
 
             $statusCode = $response->status();
             $data = $response->json();
 
-            if ($statusCode !== 200 || !isset($data['success']) || $data['success'] !== true) {
+            if ($statusCode !== 200 || ! isset($data['success']) || $data['success'] !== true) {
                 return null;
             }
 
@@ -127,7 +130,8 @@ class FactilizaBackupService
             return $data['data'];
 
         } catch (\Exception $e) {
-            Log::error('Error al obtener comprobante desde Factiliza (solo vista): ' . $e->getMessage());
+            Log::error('Error al obtener comprobante desde Factiliza (solo vista): '.$e->getMessage());
+
             return null;
         }
     }
@@ -151,7 +155,7 @@ class FactilizaBackupService
             'codMoneda' => $comprobante->codigoMoneda ?? 'PEN',
             'numDocIdeRecep' => $comprobante->numeroDocumentoCliente ?? '',
             'desRazonSocialRecep' => $comprobante->nombreCliente ?? '',
-            'informacionItems' => $this->transformarItems($comprobante->detalleComprobanteBean ?? [])
+            'informacionItems' => $this->transformarItems($comprobante->detalleComprobanteBean ?? []),
         ];
     }
 
@@ -161,9 +165,17 @@ class FactilizaBackupService
     private function transformarItems($items)
     {
         return array_map(function ($item) {
-            // Convertir a array si es objeto
-            $itemArray = is_array($item) ? $item : (array) $item;
-            
+            // Convertir a array si es objeto (recursivamente para objetos anidados)
+            $itemArray = json_decode(json_encode($item), true);
+
+            // Log para depuración
+            if (empty($itemArray['descripcion'])) {
+                Log::warning('Item sin descripción en transformarItems', [
+                    'item_original' => $item,
+                    'item_array' => $itemArray,
+                ]);
+            }
+
             return (object) [
                 'numItem' => $itemArray['identificador'] ?? 0,
                 'codProducto' => $itemArray['codigoItem'] ?? '',
@@ -171,7 +183,7 @@ class FactilizaBackupService
                 'cantidad' => $itemArray['cantidad'] ?? 0,
                 'mtoValorUnitario' => $itemArray['valorVtaUnitario'] ?? 0,
                 'mtoValorVenta' => ($itemArray['cantidad'] ?? 0) * ($itemArray['valorVtaUnitario'] ?? 0),
-                'codUnidadMedida' => $itemArray['codigoUnidadMedida'] ?? 'NIU'
+                'codUnidadMedida' => $itemArray['codigoUnidadMedida'] ?? 'NIU',
             ];
         }, $items);
     }
@@ -182,19 +194,19 @@ class FactilizaBackupService
     private function procesarRespuestaYGuardar($comprobante)
     {
         // Verificar si 'comprobantes' existe (aunque en este caso ya viene transformado)
-        if (!isset($comprobante->informacionItems) || empty($comprobante->informacionItems)) {
+        if (! isset($comprobante->informacionItems) || empty($comprobante->informacionItems)) {
             return ['status' => 400, 'message' => 'No se encontraron items en la respuesta de Factiliza.'];
         }
 
         // Verificar si el RUC del receptor es el esperado
-        if ((string)$comprobante->numDocIdeRecep !== config('services.sunat.empresa_ruc')) {
+        if ((string) $comprobante->numDocIdeRecep !== config('services.sunat.empresa_ruc')) {
             return ['status' => 403, 'message' => 'El RUC no corresponde a la empresa.'];
         }
 
         // Buscar el cliente en la base de datos
         $cliente = EntidadComercial::where('ruc', $comprobante->numRuc)->first();
 
-        if (!$cliente) {
+        if (! $cliente) {
             return ['status' => 404, 'message' => 'Cliente no encontrado.'];
         }
 
@@ -205,7 +217,7 @@ class FactilizaBackupService
         // Preparar datos de la factura
         $factura = [
             'RUC' => $comprobante->numRuc,
-            'NRO_FACTURA' => $comprobante->numSerie . '-' . $comprobante->numCpe,
+            'NRO_FACTURA' => $comprobante->numSerie.'-'.$comprobante->numCpe,
             'FECHA' => $fechaEmision->format('Y-m-d'),
             'FECHA_VEN' => $fechaVencimiento->format('Y-m-d'),
             'TOTAL' => $comprobante->mtoImporteTotal,
@@ -214,7 +226,7 @@ class FactilizaBackupService
             'ESTADO' => 0,
             'PROV_ID' => $cliente->id,
             'desRazonSocialEmis' => $comprobante->desRazonSocialEmis,
-            'MONEDA' => $comprobante->codMoneda
+            'MONEDA' => $comprobante->codMoneda,
         ];
 
         // Verificar si el comprobante ya existe
@@ -228,9 +240,10 @@ class FactilizaBackupService
             // Si ya existe y tiene estado diferente de 10 o 0 (ya fue procesado), no permitir re-importar
             if ($comprobanteExistente->estado != 10 && $comprobanteExistente->estado != 0) {
                 Log::warning("Comprobante {$factura['NRO_FACTURA']} ya fue importado y procesado (Estado: {$comprobanteExistente->estado})");
+
                 return [
                     'status' => 409,
-                    'message' => 'El comprobante ya fue importado anteriormente y está en proceso o completado. No se puede re-importar.'
+                    'message' => 'El comprobante ya fue importado anteriormente y está en proceso o completado. No se puede re-importar.',
                 ];
             }
 
@@ -250,28 +263,37 @@ class FactilizaBackupService
         }
 
         // Procesar items
-        if (!empty($comprobante->informacionItems)) {
+        if (! empty($comprobante->informacionItems)) {
             // Obtener el siguiente ID disponible para esta factura
             $maxId = ImportFactDet::where('idfact', $idImport)->max('id') ?? 0;
             $nextId = $maxId + 1;
-            
+
             foreach ($comprobante->informacionItems as $item) {
                 $totalBruto = round($item->mtoValorUnitario * $item->cantidad, 4);
                 $totalNeto = round($item->mtoValorUnitario * $item->cantidad * 1.18, 4);
                 $igv = $totalNeto - $totalBruto;
 
+                // Log para depuración
+                $descripcion = trim($item->desItem ?? '');
+                if (empty($descripcion)) {
+                    Log::warning('Descripción vacía para item', [
+                        'cod_prod' => $item->codProducto ?? '',
+                        'item_completo' => $item,
+                    ]);
+                }
+
                 ImportFactDet::create([
                     'id' => $nextId++,  // Generar ID secuencial
                     'idfact' => $idImport,
                     'cod_prod' => $item->codProducto ?? '',
-                    'des_prod' => substr(trim($item->desItem ?? ''), 0, 99),
-                    'cantidad_ini' => (int) ($item->cantidad ?? 0),
-                    'cantidad' => (int) ($item->cantidad ?? 0),
+                    'des_prod' => substr($descripcion, 0, 99),
+                    'cantidad_ini' => floatval($item->cantidad ?? 0),  // Mantener decimales
+                    'cantidad' => floatval($item->cantidad ?? 0),      // Mantener decimales
                     'precio' => floatval($item->mtoValorUnitario ?? 0),
                     'total' => $totalBruto,
                     'total_sist' => $totalNeto,
                     'total_igv' => $igv,
-                    'igv' => 1
+                    'igv' => 1,
                 ]);
             }
         }

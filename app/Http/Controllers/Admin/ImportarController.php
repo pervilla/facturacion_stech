@@ -345,7 +345,7 @@ class ImportarController extends Controller
                 );
             }
             $factura->nro_guia = 'GR01-' . $nroDoc;
-            $factura->estado = 1;
+            $factura->estado = 2;  // Estado 2 = Ingresada con guía
             $factura->save();
             DB::commit();
 
@@ -436,13 +436,14 @@ class ImportarController extends Controller
                 ]
             );
 
-            // Actualizar relaciones
-            $this->actualizar_relaciones_import_fact();
+            // Actualizar SOLO las relaciones de este proveedor
+            $actualizadas = $this->actualizar_relaciones_import_fact($validated['prov_id']);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Relación actualizada correctamente',
-                'import_art' => $importArt
+                'import_art' => $importArt,
+                'registros_actualizados' => $actualizadas
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -451,37 +452,32 @@ class ImportarController extends Controller
             ], 500);
         }
     }
-   
-    private function actualizar_relaciones_import_fact()
-    {
-        // Obtener los IDs de las facturas con estado 0
-        $facturas = ImportFact::where('estado', 0)->get(['id', 'prov_id']);
-
-        if ($facturas->isEmpty()) {
-            return 0; // No hay facturas pendientes
-        }
-
-        $actualizadas = 0;
-
-        foreach ($facturas as $factura) {
-            // Obtener las relaciones de productos para este cliente
-            $relaciones = ImportArt::where('prov_id', $factura->prov_id)
-                ->get(['cod_prod', 'prod_id', 'prod_unidad_id', 'factor']);
-
-            foreach ($relaciones as $relacion) {
-                $actualizadas += ImportFactDet::where('idfact', $factura->id)
-                    ->where('cod_prod', $relacion->cod_prod)
-                    ->update([
-                        'prod_id' => $relacion->prod_id,
-                        'prod_unidad_id' => $relacion->prod_unidad_id,
-                        'precio' => DB::raw('(total_sist / NULLIF(cantidad_ini, 0)) / NULLIF(' . $relacion->factor . ', 0)'),
-                        'cantidad' => DB::raw('cantidad_ini * ' . $relacion->factor)
-                    ]);
-            }
-        }
-
-        return $actualizadas;
+    private function actualizar_relaciones_import_fact(?string $prov_id = null)
+{
+    // Optimización: UPDATE con JOIN en una sola query
+    // Solo actualizar facturas con estado=1 (con detalle)
+    $sql = "
+        UPDATE import_fact_det AS det
+        INNER JOIN import_fact AS fact ON det.idfact = fact.id
+        INNER JOIN import_art AS art ON det.cod_prod = art.cod_prod AND fact.prov_id = art.prov_id
+        SET 
+            det.prod_id = art.prod_id,
+            det.prod_unidad_id = art.prod_unidad_id,
+            det.precio = (det.total_sist / NULLIF(det.cantidad_ini, 0)) / NULLIF(art.factor, 0),
+            det.cantidad = det.cantidad_ini * art.factor
+        WHERE fact.estado = 1
+    ";
+    
+    // Si se especifica proveedor, solo actualizar ese proveedor
+    if ($prov_id !== null) {
+        $sql .= " AND fact.prov_id = ?";
+        $actualizadas = DB::update($sql, [$prov_id]);
+    } else {
+        $actualizadas = DB::update($sql);
     }
+    
+    return $actualizadas;
+}
 
 
 
@@ -960,46 +956,57 @@ class ImportarController extends Controller
         }
     }
     public function eliminaItems(Request $request)
-    {
-        try {
-            // Validar los datos de entrada (solo necesitamos el ID)
-            $validated = $request->validate([
-                'idfact' => 'required|integer|exists:import_fact,id'
-            ]);
+{
+    try {
+        // Validar los datos de entrada (solo necesitamos el ID)
+        $validated = $request->validate([
+            'idfact' => 'required|integer|exists:import_fact,id'
+        ]);
 
-            // Eliminar el registro
-            $deleted = DB::table('import_fact_det')
-                ->where('idfact', $validated['idfact'])
-                ->delete();
-
-            if ($deleted === 0) {
-                throw new \Exception('No se encontró el registro para eliminar');
-            } else {
-                DB::table('import_fact')
-                    ->where('id', $validated['idfact'])
-                    ->update(['estado' => 10]);
-            }
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Producto eliminado correctamente',
-                'data' => [
-                    'idfact' => $validated['idfact']
-                ]
-            ]);
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        // Verificar que no tenga guía (estado != 2)
+        $factura = \App\Models\ImportFact::find($validated['idfact']);
+        
+        if ($factura->estado == 2 || $factura->nro_guia !== null) {
             return response()->json([
                 'success' => false,
-                'message' => 'Error de validación',
-                'errors' => $e->errors()
+                'message' => 'No se puede eliminar items de una factura ya ingresada (con guía)'
             ], 422);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al eliminar: ' . $e->getMessage()
-            ], 500);
         }
+
+        // Eliminar el registro
+        $deleted = DB::table('import_fact_det')
+            ->where('idfact', $validated['idfact'])
+            ->delete();
+
+        if ($deleted === 0) {
+            throw new \Exception('No se encontraron items para eliminar');
+        }
+
+        // Volver a estado 0 (sin detalle) para permitir re-descarga
+        DB::table('import_fact')
+            ->where('id', $validated['idfact'])
+            ->update(['estado' => 0]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Items eliminados correctamente. Puede volver a descargar el detalle.',
+            'data' => [
+                'idfact' => $validated['idfact']
+            ]
+        ]);
+    } catch (\Illuminate\Validation\ValidationException $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Error de validación',
+            'errors' => $e->errors()
+        ], 422);
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Error al eliminar: ' . $e->getMessage()
+        ], 500);
     }
+}
     public function aplicar_bonificacion(Request $request)
     {
         try {

@@ -3,15 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Cache;
+use App\Models\EntidadComercial;
 use App\Models\ImportFact;
 use App\Models\ImportFactDet;
-use App\Models\EntidadComercial;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class SireSunatController extends Controller
@@ -29,12 +27,12 @@ class SireSunatController extends Controller
             $url = str_replace('{client_id}', $clientId, $baseUrl);
 
             $response = Http::asForm()->post($url, [
-                'grant_type'    => 'password',
-                'scope'         => config('services.sunat.scope'),
-                'client_id'     => $clientId,
+                'grant_type' => 'password',
+                'scope' => config('services.sunat.scope'),
+                'client_id' => $clientId,
                 'client_secret' => config('services.sunat.client_secret'),
-                'username'      => config('services.sunat.username'),
-                'password'      => config('services.sunat.password'),
+                'username' => config('services.sunat.username'),
+                'password' => config('services.sunat.password'),
             ]);
 
             $tokenData = $response->json();
@@ -46,11 +44,11 @@ class SireSunatController extends Controller
 
             return $tokenData;
         } catch (\Exception $e) {
-            Log::error('Error obteniendo token de SUNAT: ' . $e->getMessage());
+            Log::error('Error obteniendo token de SUNAT: '.$e->getMessage());
+
             return response()->json(['error' => 'No se pudo obtener el token.'], 500);
         }
     }
-
 
     private function getApiResponse($url)
     {
@@ -58,8 +56,8 @@ class SireSunatController extends Controller
         if ($tokenData instanceof \Illuminate\Http\JsonResponse) {
             return $tokenData;
         }
-
-        if (!isset($tokenData['access_token'])) {
+        Log::info($tokenData);
+        if (! isset($tokenData['access_token'])) {
             return response()->json(['error' => 'No se pudo obtener token.'], 401);
         }
 
@@ -83,30 +81,32 @@ class SireSunatController extends Controller
                 'Sec-Fetch-Mode' => 'cors',
                 'Sec-Fetch-Dest' => 'empty',
             ])
-            ->timeout(30)
-            ->withOptions([
-                'http_errors' => false,
-                'allow_redirects' => true,
-                'verify' => true,
-            ])
-            ->get($url);
+                ->timeout(30)
+                ->withOptions([
+                    'http_errors' => false,
+                    'allow_redirects' => true,
+                    'verify' => true,
+                ])
+                ->get($url);
 
             return response()->json($response->json());
         } catch (\Exception $e) {
-            Log::error('Error en la solicitud a SUNAT: ' . $e->getMessage());
+            Log::error('Error en la solicitud a SUNAT: '.$e->getMessage());
+
             return response()->json(['error' => 'Error en la conexión con SUNAT.'], 500);
         }
     }
+
     /**
      * Procesa la respuesta de la API SUNAT y guarda los comprobantes en la base de datos
-     * 
-     * @param \stdClass $data Objeto con la respuesta de la API SUNAT
+     *
+     * @param  \stdClass  $data  Objeto con la respuesta de la API SUNAT
      * @return \Illuminate\Http\JsonResponse Respuesta JSON con el resultado del procesamiento
      */
     private function procesarRespuestaYGuardar($data)
     {
         // Verificamos que sea un objeto con la propiedad comprobantes
-        if (!is_object($data) || !property_exists($data, 'comprobantes')) {
+        if (! is_object($data) || ! property_exists($data, 'comprobantes')) {
             return response()->json(['status' => 400, 'message' => 'Formato de respuesta inválido.'], 400);
         }
 
@@ -142,12 +142,11 @@ class SireSunatController extends Controller
             $factura = ImportFact::updateOrCreate(
                 [
                     'ruc' => $comprobante->datosEmisor->numRuc,
-                    'nro_factura' => "{$comprobante->numSerie}-{$comprobante->numCpe}"
+                    'nro_factura' => "{$comprobante->numSerie}-{$comprobante->numCpe}",
                 ],
                 [
                     'fecha' => Carbon::createFromFormat('d/m/Y', $comprobante->fecEmision)->format('Y-m-d'),
                     'total' => $comprobante->procedenciaMasiva?->mtoImporteTotal ?? $comprobante->procedenciaIndivual?->mtoImporteTotal,
-                    'estado' => 0,
                     'prov_id' => $entidad_comercial_id,
                     'desRazonSocialEmis' => substr($comprobante->datosEmisor->desRazonSocialEmis ?? '', 0, 50),
                     'codCpe' => $comprobante->codCpe ?? null,
@@ -155,55 +154,72 @@ class SireSunatController extends Controller
             );
 
             // Procesamos los items si existen
-            if (!empty($comprobante->informacionItems)) {
-                $i = 0;
-                $productos = array_map(function ($item) use ($factura, &$i) {
-                    return [
-                        'id' => ++$i,
-                        'idfact' => $factura->id,
-                        'cod_prod' => $item->desCodigo ?: substr(md5($item->desItem), 0, 30),
-                        'des_prod' => substr($item->desItem, 0, 99),
-                        'cantidad_ini' => $item->cntItems,
-                        'precio' => $item->mtoValUnitario,
-                        'total' => round($item->mtoValUnitario * $item->cntItems, 4),
-                        'total_sist' => round($item->mtoImpTotal, 4),
-                        'total_igv' => round($item->mtoImpTotal - ($item->mtoValUnitario * $item->cntItems), 4),
-                        'igv' => 1
-                    ];
-                }, $comprobante->informacionItems);
+            if (! empty($comprobante->informacionItems)) {
+                // Solo insertar items si no existen ya
+                $tieneItems = ImportFactDet::where('idfact', $factura->id)->exists();
 
-                ImportFactDet::insert($productos);
+                if (! $tieneItems) {
+                    $i = 0;
+                    $productos = array_map(function ($item) use ($factura, &$i) {
+                        // Copiar valores tal cual vienen de SUNAT, sin recalcular
+                        $subtotal = $item->mtoValUnitario * $item->cntItems;
+
+                        return [
+                            'id' => ++$i,
+                            'idfact' => $factura->id,
+                            'cod_prod' => $item->desCodigo ?: substr(md5($item->desItem), 0, 30),
+                            'des_prod' => substr($item->desItem, 0, 99),
+                            'cantidad_ini' => $item->cntItems,
+                            'precio' => $item->mtoValUnitario,
+                            'total' => $subtotal,  // Subtotal sin IGV
+                            'total_sist' => $item->mtoImpTotal,  // Total con IGV (tal cual viene de SUNAT)
+                            'total_igv' => $item->mtoImpTotal - $subtotal,  // IGV = Total - Subtotal
+                            'igv' => 1,
+                        ];
+                    }, $comprobante->informacionItems);
+
+                    ImportFactDet::insert($productos);
+
+                    // Solo establecer estado=1 cuando insertamos items por primera vez
+                    // Si ya existía la factura (aunque sea en estado 0), no tocar el estado
+                    if ($factura->wasRecentlyCreated) {
+                        $factura->update(['estado' => 1]);  // Estado 1 = Con detalle descargado
+                    }
+                }
             }
         }
 
         return response()->json(['status' => 200, 'message' => 'Comprobantes importados con éxito.'], 200);
     }
+
     public function getDetalleComprobante($ruc, $tipoDoc, $serie, $numero, $rpta)
     {
-        $url = config('services.sunat.base_url') . "/comprobantes/$ruc-$tipoDoc-$serie-$numero-$rpta";
+        $url = config('services.sunat.base_url')."/comprobantes/$ruc-$tipoDoc-$serie-$numero-$rpta";
         $apiResponse = $this->getApiResponse($url);
 
         if ($apiResponse instanceof \Illuminate\Http\JsonResponse) {
             $apiResponse = $apiResponse->getData(); // Mantenemos como objeto
         }
 
-        if (!isset($apiResponse->comprobantes) || empty($apiResponse->comprobantes)) {
+        if (! isset($apiResponse->comprobantes) || empty($apiResponse->comprobantes)) {
             return response()->json(['status' => 404, 'message' => 'No se encontraron comprobantes.'], 404);
         }
 
         Log::debug('Datos recibidos en getDetalleComprobante', ['apiResponse' => $apiResponse]);
+
         return $this->procesarRespuestaYGuardar($apiResponse);
     }
+
     public function getComprobantesPorFecha($codEstado, $codDocIde, $fecEmisionIni, $fecEmisionFin)
     {
-        $url = config('services.sunat.base_url') . "/comprobantes/-{$codDocIde}-2?codEstado=$codEstado&codDocIde=$codDocIde&fecEmisionIni=$fecEmisionIni&fecEmisionFin=$fecEmisionFin";
+        $url = config('services.sunat.base_url')."/comprobantes/-{$codDocIde}-2?codEstado=$codEstado&codDocIde=$codDocIde&fecEmisionIni=$fecEmisionIni&fecEmisionFin=$fecEmisionFin";
         $apiResponse = $this->getApiResponse($url);
 
         if ($apiResponse instanceof \Illuminate\Http\JsonResponse) {
             $apiResponse = $apiResponse->getData();
         }
 
-        if (!isset($apiResponse->comprobantes) || empty($apiResponse->comprobantes)) {
+        if (! isset($apiResponse->comprobantes) || empty($apiResponse->comprobantes)) {
             return response()->json(['status' => 404, 'message' => 'No se encontraron comprobantes.'], 404);
         }
 
@@ -211,14 +227,14 @@ class SireSunatController extends Controller
             ImportFact::updateOrCreate(
                 [
                     'ruc' => $comprobante->datosEmisor->numRuc,
-                    'nro_factura' => "$comprobante->numSerie-$comprobante->numCpe"
+                    'nro_factura' => "$comprobante->numSerie-$comprobante->numCpe",
                 ],
                 [
                     'desRazonSocialEmis' => substr($comprobante->datosEmisor->desRazonSocialEmis, 0, 50),
                     'fecha' => Carbon::createFromFormat('d/m/Y', $comprobante->fecEmision)->format('Y-m-d'),
                     'indEstadoCpe' => $comprobante->indEstadoCpe,
                     'indProcedencia' => $comprobante->indProcedencia,
-                    'codCpe' => $codDocIde
+                    'codCpe' => $codDocIde,
                 ]
             );
         }
@@ -240,7 +256,7 @@ class SireSunatController extends Controller
 
         $url = "https://api-sire.sunat.gob.pe/v1/contribuyente/migeigv/libros/rce/propuesta/web/propuesta/{$yearMonth}/busqueda";
         $url .= "?codTipoOpe=2&fecEmisionIni={$fecEmisionIniDate->format('Y-m-d')}&fecEmisionFin={$fecEmisionFinDate->format('Y-m-d')}&page=1&perPage=50";
-        
+
         // Agregar filtro por tipo de documento si se especifica
         if ($codDocIde && $codDocIde !== '0') {
             $url .= "&codTipoCDP={$codDocIde}";
@@ -260,63 +276,64 @@ class SireSunatController extends Controller
     {
         $tokenData = $this->getToken(); // Asegúrate de tener este método en tu controlador o moverlo a un servicio
 
-        if (!isset($tokenData['access_token'])) {
-            return (object)[
+        if (! isset($tokenData['access_token'])) {
+            return (object) [
                 'status' => 404,
                 'message' => 'No se pudo obtener token.',
-                'data' => (object)[]
+                'data' => (object) [],
             ];
         }
 
         try {
 
-            $response =  Http::withToken($tokenData['access_token'])
+            $response = Http::withToken($tokenData['access_token'])
                 ->acceptJson()
                 ->timeout(30)
                 ->get($url);
-            //dd($response);
+            // dd($response);
             $data = $response->object();
 
-            if (!$data || !isset($data->paginacion->totalRegistros)) {
-                return (object)[
+            if (! $data || ! isset($data->paginacion->totalRegistros)) {
+                return (object) [
                     'status' => 500,
                     'message' => 'Respuesta inválida del servicio externo.',
-                    'data' => (object)[]
+                    'data' => (object) [],
                 ];
             }
 
             if ($data->paginacion->totalRegistros === 0) {
-                return (object)[
+                return (object) [
                     'status' => 404,
                     'message' => 'No se encontraron comprobantes.',
-                    'data' => (object)[]
+                    'data' => (object) [],
                 ];
             }
 
-            return (object)[
+            return (object) [
                 'status' => 200,
                 'message' => 'Datos obtenidos correctamente.',
-                'data' => $data
+                'data' => $data,
             ];
         } catch (\Exception $e) {
-            return (object)[
+            return (object) [
                 'status' => 500,
-                'message' => 'Error en la conexión: ' . $e->getMessage(),
-                'data' => (object)[]
+                'message' => 'Error en la conexión: '.$e->getMessage(),
+                'data' => (object) [],
             ];
         }
     }
+
     public function procesarRespuestaSireYGuardar(object $apiResponse, $codDocIde = null): bool
     {
         $data = $apiResponse->data ?? null;
 
-        if (!$data || !isset($data->registros) || !is_array($data->registros)) {
+        if (! $data || ! isset($data->registros) || ! is_array($data->registros)) {
             return false;
         }
 
         foreach ($data->registros as $comprobante) {
             if (
-                !isset(
+                ! isset(
                     $comprobante->numDocIdentidadProveedor,
                     $comprobante->numSerieCDP,
                     $comprobante->numCDP,
@@ -370,7 +387,7 @@ class SireSunatController extends Controller
                     'prov_id' => $entidad_comercial_id,
                     'desRazonSocialEmis' => Str::limit(trim($razonSocial), 47),
                     'codCpe' => $codDocIde ?? $comprobante->codTipoCDP ?? null,
-                    'estado' => 0
+                    'estado' => 0,
                 ]
             );
 
@@ -378,10 +395,11 @@ class SireSunatController extends Controller
             if (isset($comprobante->informacionItems) && is_array($comprobante->informacionItems)) {
                 $i = 0;
                 $productos = array_map(function ($item) use (&$i, $factura) {
+                    // Copiar valores tal cual vienen de SUNAT, sin recalcular
                     $cantidad = (float) ($item->cntItems ?? 0);
                     $precio = (float) ($item->mtoValUnitario ?? 0);
-                    $total_sist = (float) ($item->mtoImpTotal ?? 0);
-                    $total = round($cantidad * $precio, 4);
+                    $subtotal = $cantidad * $precio;
+
                     return [
                         'id' => ++$i,
                         'idfact' => $factura->id,
@@ -389,9 +407,9 @@ class SireSunatController extends Controller
                         'des_prod' => Str::limit($item->desItem ?? '', 99),
                         'cantidad_ini' => $cantidad,
                         'precio' => $precio,
-                        'total' => $total,
-                        'total_sist' => round($total_sist, 4),
-                        'total_igv' => round($total_sist - $total, 4),
+                        'total' => $subtotal,  // Subtotal sin IGV
+                        'total_sist' => (float) ($item->mtoImpTotal ?? 0),  // Total con IGV (tal cual viene de SUNAT)
+                        'total_igv' => (float) ($item->mtoImpTotal ?? 0) - $subtotal,  // IGV = Total - Subtotal
                         'igv' => 1,
                     ];
                 }, $comprobante->informacionItems);
@@ -403,7 +421,7 @@ class SireSunatController extends Controller
         return true;
     }
 
-    function apiResponse($status, $message, $data = [])
+    public function apiResponse($status, $message, $data = [])
     {
         return response()->json([
             'status' => $status,
@@ -415,12 +433,12 @@ class SireSunatController extends Controller
     public function getComprobanteHtml($ruc, $tipoDoc, $nroFactura, $tipoData = '2')
     {
         $tokenData = $this->getToken();
-        if ($tokenData instanceof \Illuminate\Http\JsonResponse || !isset($tokenData['access_token'])) {
+        if ($tokenData instanceof \Illuminate\Http\JsonResponse || ! isset($tokenData['access_token'])) {
             return false;
         }
 
         $url = "https://api-cpe.sunat.gob.pe/v1/contribuyente/consultacpe/comprobantes/{$ruc}-{$tipoDoc}-{$nroFactura}-{$tipoData}";
-        
+
         try {
             $response = Http::withHeaders([
                 'Authorization' => "Bearer {$tokenData['access_token']}",
@@ -441,23 +459,24 @@ class SireSunatController extends Controller
                 'Sec-Fetch-Mode' => 'cors',
                 'Sec-Fetch-Dest' => 'empty',
             ])
-            ->timeout(30)
-            ->withOptions([
-                'http_errors' => false,
-                'allow_redirects' => true,
-                'verify' => true,
-            ])
-            ->get($url);
-            
+                ->timeout(30)
+                ->withOptions([
+                    'http_errors' => false,
+                    'allow_redirects' => true,
+                    'verify' => true,
+                ])
+                ->get($url);
+
             $data = $response->object();
-            
-            if (!$data || !isset($data->comprobantes) || empty($data->comprobantes)) {
+
+            if (! $data || ! isset($data->comprobantes) || empty($data->comprobantes)) {
                 return false;
             }
-            
+
             return $this->generarHtmlComprobante($data->comprobantes[0]);
         } catch (\Exception $e) {
-            Log::error('Error obteniendo HTML del comprobante: ' . $e->getMessage());
+            Log::error('Error obteniendo HTML del comprobante: '.$e->getMessage());
+
             return false;
         }
     }
@@ -465,12 +484,12 @@ class SireSunatController extends Controller
     private function generarHtmlComprobante($comprobante)
     {
         $tipoDoc = $comprobante->codCpe === '01' ? 'FACTURA' : 'NOTA DE CRÉDITO';
-        
+
         $html = '<!DOCTYPE html>
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>' . $tipoDoc . ' ' . $comprobante->numSerie . '-' . $comprobante->numCpe . '</title>
+    <title>'.$tipoDoc.' '.$comprobante->numSerie.'-'.$comprobante->numCpe.'</title>
     <style>
         body { font-family: Arial, sans-serif; margin: 20px; }
         .header { text-align: center; margin-bottom: 20px; }
@@ -486,28 +505,28 @@ class SireSunatController extends Controller
 </head>
 <body>
     <div class="header">
-        <h1>' . $tipoDoc . ' ELECTRÓNICA</h1>
+        <h1>'.$tipoDoc.' ELECTRÓNICA</h1>
     </div>
     
     <div class="company-info">
         <strong>EMISOR:</strong><br>
-        RUC: ' . $comprobante->datosEmisor->numRuc . '<br>
-        ' . $comprobante->datosEmisor->desRazonSocialEmis . '<br>
-        ' . ($comprobante->datosEmisor->desNomComercialEmis ?? '') . '<br>
-        ' . $comprobante->datosEmisor->desDirEmis . '<br>
+        RUC: '.$comprobante->datosEmisor->numRuc.'<br>
+        '.$comprobante->datosEmisor->desRazonSocialEmis.'<br>
+        '.($comprobante->datosEmisor->desNomComercialEmis ?? '').'<br>
+        '.$comprobante->datosEmisor->desDirEmis.'<br>
     </div>
     
     <div class="doc-info">
-        <strong>' . $comprobante->numSerie . '-' . str_pad($comprobante->numCpe, 8, '0', STR_PAD_LEFT) . '</strong><br>
-        Fecha de Emisión: ' . $comprobante->fecEmision . '<br>
-        Moneda: ' . $comprobante->codMoneda . '
+        <strong>'.$comprobante->numSerie.'-'.str_pad($comprobante->numCpe, 8, '0', STR_PAD_LEFT).'</strong><br>
+        Fecha de Emisión: '.$comprobante->fecEmision.'<br>
+        Moneda: '.$comprobante->codMoneda.'
     </div>
     
     <div class="client-info">
         <strong>CLIENTE:</strong><br>
-        RUC: ' . $comprobante->datosReceptor->numDocIdeRecep . '<br>
-        ' . $comprobante->datosReceptor->desRazonSocialRecep . '<br>
-        ' . $comprobante->datosReceptor->dirDetCliente . '
+        RUC: '.$comprobante->datosReceptor->numDocIdeRecep.'<br>
+        '.$comprobante->datosReceptor->desRazonSocialRecep.'<br>
+        '.$comprobante->datosReceptor->dirDetCliente.'
     </div>
     
     <table class="items-table">
@@ -522,31 +541,31 @@ class SireSunatController extends Controller
             </tr>
         </thead>
         <tbody>';
-        
+
         foreach ($comprobante->informacionItems as $item) {
             $html .= '<tr>
-                <td>' . number_format($item->cntItems, 2) . '</td>
-                <td>' . $item->desUnidadMedida . '</td>
-                <td>' . $item->desCodigo . '</td>
-                <td>' . $item->desItem . '</td>
-                <td>S/ ' . number_format($item->mtoValUnitario, 2) . '</td>
-                <td>S/ ' . number_format($item->mtoImpTotal, 2) . '</td>
+                <td>'.number_format($item->cntItems, 2).'</td>
+                <td>'.$item->desUnidadMedida.'</td>
+                <td>'.$item->desCodigo.'</td>
+                <td>'.$item->desItem.'</td>
+                <td>S/ '.number_format($item->mtoValUnitario, 2).'</td>
+                <td>S/ '.number_format($item->mtoImpTotal, 2).'</td>
             </tr>';
         }
-        
+
         $html .= '</tbody>
     </table>
     
     <div class="totals">
-        <p><strong>Total Exonerado: S/ ' . number_format($comprobante->procedenciaMasiva->mtoTotalValVentaExonerado, 2) . '</strong></p>
-        <p><strong>IGV: S/ ' . number_format($comprobante->procedenciaMasiva->mtoSumIGV, 2) . '</strong></p>
-        <p class="total-amount"><strong>TOTAL: S/ ' . number_format($comprobante->procedenciaMasiva->mtoImporteTotal, 2) . '</strong></p>
-        <p><em>' . $comprobante->desMtoTotalLetras . '</em></p>
+        <p><strong>Total Exonerado: S/ '.number_format($comprobante->procedenciaMasiva->mtoTotalValVentaExonerado, 2).'</strong></p>
+        <p><strong>IGV: S/ '.number_format($comprobante->procedenciaMasiva->mtoSumIGV, 2).'</strong></p>
+        <p class="total-amount"><strong>TOTAL: S/ '.number_format($comprobante->procedenciaMasiva->mtoImporteTotal, 2).'</strong></p>
+        <p><em>'.$comprobante->desMtoTotalLetras.'</em></p>
     </div>
     
 </body>
 </html>';
-        
+
         return $html;
     }
 }

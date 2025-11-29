@@ -27,6 +27,7 @@ class ImportFactDet extends Model
         'cantidad_ini',
         'cantidad',
         'prod_unidad_id',
+        'tipo_unidad_proveedor',
         'precio',
         'total',
         'total_igv',
@@ -86,4 +87,57 @@ class ImportFactDet extends Model
                     ->where('import_fact.id', $this->idfact);
             });
     }
+
+    /**
+     * Calcula la cantidad en unidad base según el tipo de unidad del proveedor
+     * 
+     * @return int Cantidad en unidades base (siempre entero)
+     */
+    public function getCantidadEnUnidadBase(): int
+    {
+        $tipo = $this->tipo_unidad_proveedor ?? 'U';
+        $factor = $this->importArt ? $this->importArt->factor : 1;
+
+        switch ($tipo) {
+            case 'P': // Paquete
+                // Cantidad en paquetes * factor = unidades
+                return (int) round($this->cantidad * $factor);
+                
+            case 'B': // Bonificación (decimal que representa fracción de paquete)
+                // Cantidad_ini decimal * factor = unidades enteras
+                return (int) round($this->cantidad_ini * $factor);
+                
+            case 'U': // Unidad
+            default:
+                // Ya está en unidades
+                return (int) round($this->cantidad);
+        }
+    }
+
+    /**
+     * Calcula el precio por unidad base
+     * 
+     * @return float Precio por unidad base
+     */
+    public function getPrecioEnUnidadBase(): float
+    {
+        $cantidadBase = $this->getCantidadEnUnidadBase();
+        
+        if ($cantidadBase == 0) {
+            return 0.0;
+        }
+
+        return round($this->total_sist / $cantidadBase, 4);
+    }
+
+    /**
+     * Obtiene el factor de conversión desde import_art
+     * 
+     * @return int Factor de conversión
+     */
+    public function getFactorConversion(): int
+    {
+        return $this->importArt ? (int) $this->importArt->factor : 1;
+    }
 }
+

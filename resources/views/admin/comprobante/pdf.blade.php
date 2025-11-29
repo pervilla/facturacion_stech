@@ -329,6 +329,14 @@ $base64Logo = 'data:image/svg+xml;base64,' . base64_encode($svgLogo);
             </tr>
         </table>
     </div>
+	<div class="row mb-1 m-0 ">
+		<table cellpadding="0" cellspacing="0" width='100%'>
+			<tr>
+				<td class="tr-inicio col1 color-gris">OBSERVACION</td>
+				<td class="tr-fin col9 color-blanco">{!!trim($comprobante->observaciones)!!}</td>
+			</tr>
+		</table>
+	</div>
     <div class="row mb-1 m-0">
 
         <div class="table-responsive">
