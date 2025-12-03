@@ -223,7 +223,7 @@ class FactilizaBackupService
             'TOTAL' => $comprobante->mtoImporteTotal,
             'TOTAL_GRAVADA' => $comprobante->mtoTotalValVenta,
             'TOTAL_IGV' => $comprobante->mtoSumIGV,
-            'ESTADO' => 0,
+            // NO incluir ESTADO aquí para no sobrescribir el estado existente
             'PROV_ID' => $cliente->id,
             'desRazonSocialEmis' => $comprobante->desRazonSocialEmis,
             'MONEDA' => $comprobante->codMoneda,
@@ -235,31 +235,36 @@ class FactilizaBackupService
             ->first();
 
         $esActualizacion = false;
+        $esNuevo = false;
 
         if ($comprobanteExistente) {
-            // Si ya existe y tiene estado diferente de 10 o 0 (ya fue procesado), no permitir re-importar
-            if ($comprobanteExistente->estado != 10 && $comprobanteExistente->estado != 0) {
-                Log::warning("Comprobante {$factura['NRO_FACTURA']} ya fue importado y procesado (Estado: {$comprobanteExistente->estado})");
-
+            // Si existe, actualizar datos básicos SIN tocar el estado
+            Log::info("Comprobante {$factura['NRO_FACTURA']} ya existe (ID: {$comprobanteExistente->id}), actualizando datos...");
+            
+            // Solo eliminar items si no tiene items o si está en estado 0
+            $tieneItems = ImportFactDet::where('idfact', $comprobanteExistente->id)->exists();
+            
+            if (!$tieneItems || $comprobanteExistente->estado == 0) {
+                ImportFactDet::where('idfact', $comprobanteExistente->id)->delete();
+                $idImport = $comprobanteExistente->id;
+                $esActualizacion = true;
+                
+                // Actualizar la factura existente SIN cambiar el estado
+                $comprobanteExistente->update($factura);
+            } else {
+                // Si ya tiene items y no está en estado 0, no hacer nada
+                Log::warning("Comprobante {$factura['NRO_FACTURA']} ya tiene items (Estado: {$comprobanteExistente->estado}). No se reimporta.");
+                
                 return [
-                    'status' => 409,
-                    'message' => 'El comprobante ya fue importado anteriormente y está en proceso o completado. No se puede re-importar.',
+                    'status' => 200,
+                    'message' => 'El comprobante ya fue importado anteriormente.',
                 ];
             }
-
-            // Si existe con estado 10 o 0 (pendiente), eliminar los detalles antiguos
-            Log::info("Comprobante {$factura['NRO_FACTURA']} ya existe (ID: {$comprobanteExistente->id}), actualizando...");
-            ImportFactDet::where('idfact', $comprobanteExistente->id)->delete();
-
-            $idImport = $comprobanteExistente->id;
-            $esActualizacion = true;
-
-            // Actualizar la factura existente
-            $comprobanteExistente->update($factura);
         } else {
             // Crear la factura en la base de datos
             $nuevaFactura = ImportFact::create($factura);
             $idImport = $nuevaFactura->id;
+            $esNuevo = true;
         }
 
         // Procesar items
@@ -289,12 +294,19 @@ class FactilizaBackupService
                     'des_prod' => substr($descripcion, 0, 99),
                     'cantidad_ini' => floatval($item->cantidad ?? 0),  // Mantener decimales
                     'cantidad' => floatval($item->cantidad ?? 0),      // Mantener decimales
-                    'precio' => floatval($item->mtoValorUnitario ?? 0),
+                    'precio' => floatval($item->mtoValUnitario ?? 0),
                     'total' => $totalBruto,
                     'total_sist' => $totalNeto,
                     'total_igv' => $igv,
                     'igv' => 1,
                 ]);
+            }
+            
+            // Establecer estado=1 cuando se importan items por primera vez
+            // Esto aplica tanto para comprobantes nuevos como para existentes en estado=0
+            if ($esNuevo || $esActualizacion) {
+                ImportFact::where('id', $idImport)->update(['estado' => 1]);
+                Log::info("Comprobante {$factura['NRO_FACTURA']} actualizado a estado=1 (con items)");
             }
         }
 

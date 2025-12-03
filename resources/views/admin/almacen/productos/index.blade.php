@@ -201,7 +201,7 @@
             });
 
             // Configuración de DataTable
-            var dtable = $('#lista_productos').DataTable({
+            window.dtable = $('#lista_productos').DataTable({
                 processing: true,
                 serverSide: true,
                 ajax: {
@@ -517,7 +517,8 @@
                     success: function(response) {
                         if (response.success) {
                             toastr.success('Producto guardado correctamente');
-                            dtable.ajax.reload();
+                            dtable.ajax.reload(null,
+                                false); // false = mantener la página actual
                             $('#nuevo').click(); // Limpiar formulario
                         } else {
                             toastr.error(response.message || 'Error al guardar el producto');
@@ -565,7 +566,8 @@
                             success: function(response) {
                                 if (response.success) {
                                     toastr.success('Producto eliminado correctamente');
-                                    dtable.ajax.reload();
+                                    dtable.ajax.reload(null,
+                                        false); // false = mantener la página actual
                                 } else {
                                     toastr.error(response.message ||
                                         'Error al eliminar el producto');
@@ -596,7 +598,10 @@
             $('#secondary-products-list').html(
                 '<p class="text-muted text-center">No hay productos seleccionados</p>');
             $('#merge-preview').hide();
-            $('#btn-confirm-merge').hide();
+            $('#btn-confirm-merge').hide().prop('disabled', false)
+                .html('<i class="fas fa-check"></i> Confirmar Unión');
+            $('#btn-preview-merge').prop('disabled', false)
+                .html('<i class="fas fa-eye"></i> Ver Preview');
             $('#search-main-product').val('');
             $('#search-secondary-product').val('');
             $('#modal-merge-products').modal('show');
@@ -940,7 +945,7 @@
 
                         // Cerrar modal y recargar tabla
                         $('#modal-merge-products').modal('hide');
-                        dtable.ajax.reload();
+                        window.dtable.ajax.reload(null, false); // false = mantener la página actual
 
                         // Resetear variables
                         mainProductId = null;
