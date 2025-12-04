@@ -306,6 +306,7 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
         Route::post('productos/list', 'list');
         Route::post('productos/store', 'store')->name('productos.store');
         Route::post('productos/get', 'getProducto')->name('productos.get');
+        Route::post('productos/categoria/store', 'storeCategoria')->name('productos.categoria.store');
         Route::get('productos/listaPreciosPdf', 'listaPreciosPdf')->name('productos.listaPrecios');
         Route::get('productos/search-for-merge', 'searchForMerge')->name('productos.search-for-merge');
         Route::post('productos/merge-preview', 'getProductMergePreview')->name('productos.merge-preview');

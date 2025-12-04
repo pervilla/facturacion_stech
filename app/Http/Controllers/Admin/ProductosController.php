@@ -7,12 +7,12 @@ use App\Models\Categorium;
 use App\Models\Medida;
 use App\Models\Producto;
 use App\Models\ProductoUnidad;
-use Yajra\DataTables\Datatables;
-use Illuminate\Http\Request;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\DB;
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Yajra\DataTables\Datatables;
 
 class ProductosController extends Controller
 {
@@ -20,14 +20,16 @@ class ProductosController extends Controller
     {
         $data['categorias'] = Categorium::all();
         $data['medidas'] = Medida::active()->get();
+
         return view('admin.almacen.productos.index', $data);
     }
-    public function list()
+
+    public function list(Request $request)
     {
-        $productos = Producto::with([
+        $query = Producto::with([
             'categoria',
             'unidades.medida',
-            'productoAlmacen.almacene'
+            'productoAlmacen.almacene',
         ])
             ->select([
                 'productos.prod_id',
@@ -36,9 +38,56 @@ class ProductosController extends Controller
                 'productos.prod_estado',
                 'productos.prod_categoria_id',
                 'productos.prod_es_insumo',
-                'productos.prod_venta_rapida'
-            ])
-            ->get()
+                'productos.prod_venta_rapida',
+                'productos.prod_cantidad_minima',
+            ]);
+
+        // Aplicar filtros
+        $filter = $request->input('filter');
+
+        if ($filter) {
+            switch ($filter) {
+                case 'zero_price':
+                    // Productos con precio = 0
+                    $query->whereHas('unidades', function ($q) {
+                        $q->where('precio', '=', 0);
+                    });
+                    break;
+
+                case 'price_below_cost':
+                    // Productos con precio < costo
+                    $query->whereHas('unidades', function ($q) {
+                        $q->whereRaw('precio < costo');
+                    });
+                    break;
+
+                case 'no_stock':
+                    // Productos sin stock
+                    $query->whereDoesntHave('productoAlmacen', function ($q) {
+                        $q->where('saldo', '>', 0);
+                    });
+                    break;
+
+                case 'low_stock':
+                    // Productos con stock bajo (menor al mínimo)
+                    $query->whereHas('productoAlmacen', function ($q) {
+                        $q->whereRaw('saldo < productos.prod_cantidad_minima');
+                    });
+                    break;
+
+                case 'inactive':
+                    // Productos inactivos
+                    $query->where('prod_estado', 0);
+                    break;
+
+                case 'no_units':
+                    // Productos sin unidades de medida
+                    $query->doesntHave('unidades');
+                    break;
+            }
+        }
+
+        $productos = $query->get()
             ->map(function ($producto) {
                 // Procesamiento de unidades
                 $unidades = $producto->unidades->map(function ($unidad) {
@@ -47,7 +96,8 @@ class ProductosController extends Controller
                         'medida_id' => $unidad->medida_id,
                         'medida_nombre' => optional($unidad->medida)->medida_nombre ?? 'Sin medida',
                         'precio' => $unidad->precio,
-                        'factor' => $unidad->factor_conversion
+                        'costo' => $unidad->costo,
+                        'factor' => $unidad->factor_conversion,
                     ];
                 });
 
@@ -55,37 +105,57 @@ class ProductosController extends Controller
                 $stock = $producto->productoAlmacen->map(function ($almacen) {
                     return [
                         'almacen' => optional($almacen->almacene)->alm_nombre ?? 'Sin almacén',
-                        'saldo' => $almacen->saldo
+                        'saldo' => $almacen->saldo,
                     ];
                 });
 
+                // Calcular stock total
+                $stockTotal = $producto->productoAlmacen->sum('saldo');
+
                 return [
-                    'DT_RowId' => 'row_' . $producto->prod_id, // Para DataTables
+                    'DT_RowId' => 'row_'.$producto->prod_id,
                     'prod_id' => $producto->prod_id,
                     'prod_nombre' => $producto->prod_nombre,
                     'prod_codigo' => $producto->prod_codigo,
                     'prod_estado' => $producto->prod_estado,
                     'prod_categoria_id' => $producto->prod_categoria_id,
+                    'prod_cantidad_minima' => $producto->prod_cantidad_minima,
                     'categoria' => optional($producto->categoria)->cat_nombre ?? 'Sin categoría',
                     'unidades' => $unidades,
                     'stock' => $stock,
+                    'stock_total' => $stockTotal,
                     'prod_es_insumo' => $producto->prod_es_insumo,
-                    'prod_venta_rapida' => $producto->prod_venta_rapida
+                    'prod_venta_rapida' => $producto->prod_venta_rapida,
                 ];
             });
 
         return DataTables::of($productos)
             ->addColumn('unidades_formateadas', function ($producto) {
-
                 return $producto['unidades']->map(function ($unidad) {
                     $unidadCorto = substr($unidad['medida_nombre'], 0, 4);
-                    return "{$unidadCorto} - S/.{$unidad['precio']}";
+                    $margen = '';
+                    if ($unidad['costo'] > 0) {
+                        $margenPct = (($unidad['precio'] - $unidad['costo']) / $unidad['costo']) * 100;
+                        $color = $margenPct < 0 ? 'text-danger' : ($margenPct < 20 ? 'text-warning' : 'text-success');
+                        $margen = " <small class='$color'>(".number_format($margenPct, 0).'%)</small>';
+                    }
+
+                    return "{$unidadCorto} - S/.{$unidad['precio']}{$margen}";
                 })->implode('<br>');
             })
             ->addColumn('stock_formateado', function ($producto) {
-                return $producto['stock']->map(function ($item) {
+                $stockHtml = $producto['stock']->map(function ($item) {
                     return "{$item['almacen']}: {$item['saldo']}";
                 })->implode('<br>');
+
+                // Agregar alerta si stock bajo
+                if ($producto['stock_total'] < $producto['prod_cantidad_minima'] && $producto['stock_total'] > 0) {
+                    $stockHtml .= '<br><small class="badge badge-warning">Stock Bajo</small>';
+                } elseif ($producto['stock_total'] == 0) {
+                    $stockHtml .= '<br><small class="badge badge-danger">Sin Stock</small>';
+                }
+
+                return $stockHtml;
             })
             ->addColumn('estado_formateado', function ($producto) {
                 return $producto['prod_estado'] ?
@@ -94,10 +164,10 @@ class ProductosController extends Controller
             })
             ->addColumn('action', function ($producto) {
                 return '<div class="btn-group btn-group-sm">
-                <button class="btn btn-sm btn-primary btn-edit" data-id="' . $producto['prod_id'] . '">
+                <button class="btn btn-sm btn-primary btn-edit" data-id="'.$producto['prod_id'].'">
                     <i class="fas fa-edit"></i>
                 </button>
-                <button class="btn btn-sm btn-danger btn-delete" data-id="' . $producto['prod_id'] . '">
+                <button class="btn btn-sm btn-danger btn-delete" data-id="'.$producto['prod_id'].'">
                     <i class="fas fa-trash"></i>
                 </button></div>
             ';
@@ -119,14 +189,14 @@ class ProductosController extends Controller
             'es_insumo' => 'nullable|string', // Cambiado a string para manejar "on"
             'venta_rapida' => 'nullable|string', // Cambiado a string para manejar "on"
         ]);
-    
+
         // Generate a product code if not provided (for new products)
-        $codigo = $request->prod_codigo ?: 'PROD-' . strtoupper(Str::random(6));
-    
+        $codigo = $request->prod_codigo ?: 'PROD-'.strtoupper(Str::random(6));
+
         // Procesar checkboxes - "on" se convierte a 1, ausencia a 0
         $esInsumo = $request->filled('es_insumo') ? 1 : 0;
         $ventaRapida = $request->filled('venta_rapida') ? 1 : 0;
-    
+
         // Guardar o actualizar el producto
         $producto = Producto::updateOrCreate(
             ['prod_id' => $request->prod_id],
@@ -138,7 +208,7 @@ class ProductosController extends Controller
                 'prod_cantidad_minima' => $request->minimo,
                 'prod_estado' => $request->estado,
                 'prod_es_insumo' => $esInsumo,
-                'prod_venta_rapida' => $ventaRapida
+                'prod_venta_rapida' => $ventaRapida,
             ]
         );
 
@@ -175,9 +245,10 @@ class ProductosController extends Controller
         return response()->json([
             'success' => true,
             'product' => $producto,
-            'unidades' => $producto->unidades
+            'unidades' => $producto->unidades,
         ]);
     }
+
     public function obtenerUnidades(Request $request)
     {
         // Validar que se reciba el ID del producto
@@ -199,6 +270,7 @@ class ProductosController extends Controller
 
         return response()->json($unidades);
     }
+
     public function buscador(Request $request)
     {
         // Obtener el término de búsqueda
@@ -237,29 +309,33 @@ class ProductosController extends Controller
                 $unidades = $producto->unidades->map(function ($unidad) {
                     return "S/.{$unidad->precio}";
                 });
+
                 return $unidades->implode('|');
             })
             ->addColumn('stock', function ($producto) {
                 // Mostrar el stock por almacén
                 $stock = $producto->productoAlmacen->map(function ($almacen) {
                     $nombreCorto = substr($almacen->almacene->alm_nombre, 0, 3);
+
                     return "{$nombreCorto}: {$almacen->saldo}";
                 });
+
                 return $stock->implode('<br>');
             })
             ->addColumn('action', function ($producto) {
                 return "<button class='btn btn-primary btn-select' data-id='{$producto->prod_id}'><i class='fas fa-check'></i> Seleccionar</button>";
             })
             ->rawColumns(['unidades', 'stock', 'action']) // Permitir HTML en las columnas
-            ->toJson(); //Para ver queries en dev   ->make(true);
+            ->toJson(); // Para ver queries en dev   ->make(true);
     }
+
     /**
      * Obtener los datos de un producto para edición
      */
     public function getProducto(Request $request)
     {
         $request->validate([
-            'prod_id' => 'required|integer|exists:productos,prod_id'
+            'prod_id' => 'required|integer|exists:productos,prod_id',
         ]);
 
         $producto = Producto::with(['unidades', 'categoria'])
@@ -267,21 +343,21 @@ class ProductosController extends Controller
 
         return response()->json([
             'success' => true,
-            'product' => $producto
+            'product' => $producto,
         ]);
     }
-    
+
     /**
      * Buscar productos para el modal de unión (sin DataTables)
      */
     public function searchForMerge(Request $request)
     {
         $searchTerm = $request->input('q', '');
-        
+
         if (strlen($searchTerm) < 2) {
             return response()->json([
                 'success' => false,
-                'message' => 'Ingrese al menos 2 caracteres'
+                'message' => 'Ingrese al menos 2 caracteres',
             ]);
         }
 
@@ -310,24 +386,24 @@ class ProductosController extends Controller
                     'unidades' => $producto->unidades->map(function ($unidad) {
                         return [
                             'medida_nombre' => $unidad->medida->medida_nombre ?? 'Sin medida',
-                            'precio' => $unidad->precio
+                            'precio' => $unidad->precio,
                         ];
                     }),
                     'stock' => $producto->productoAlmacen->map(function ($almacen) {
                         return [
                             'almacen' => $almacen->almacene->alm_nombre ?? 'Sin almacén',
-                            'saldo' => $almacen->saldo
+                            'saldo' => $almacen->saldo,
                         ];
-                    })
+                    }),
                 ];
             });
 
         return response()->json([
             'success' => true,
-            'data' => $productos
+            'data' => $productos,
         ]);
     }
-    
+
     /**
      * Obtener preview de la unión de productos
      */
@@ -336,7 +412,7 @@ class ProductosController extends Controller
         $request->validate([
             'main_product_id' => 'required|integer|exists:productos,prod_id',
             'secondary_product_ids' => 'required|array|min:1',
-            'secondary_product_ids.*' => 'required|integer|exists:productos,prod_id'
+            'secondary_product_ids.*' => 'required|integer|exists:productos,prod_id',
         ]);
 
         $mainProductId = $request->main_product_id;
@@ -346,21 +422,21 @@ class ProductosController extends Controller
         if (in_array($mainProductId, $secondaryProductIds)) {
             return response()->json([
                 'success' => false,
-                'message' => 'El producto principal no puede estar en la lista de productos secundarios'
+                'message' => 'El producto principal no puede estar en la lista de productos secundarios',
             ], 400);
         }
 
         // Obtener productos
         $mainProduct = Producto::with(['unidades.medida', 'productoAlmacen.almacene'])
             ->find($mainProductId);
-        
+
         $secondaryProducts = Producto::with(['unidades.medida', 'productoAlmacen.almacene'])
             ->whereIn('prod_id', $secondaryProductIds)
             ->get();
 
         // Preview de unidades consolidadas
         $unidadesPreview = $this->previewConsolidatedUnits($mainProduct, $secondaryProducts);
-        
+
         // Preview de stock consolidado
         $stockPreview = $this->previewConsolidatedStock($mainProduct, $secondaryProducts);
 
@@ -369,17 +445,17 @@ class ProductosController extends Controller
             'main_product' => [
                 'id' => $mainProduct->prod_id,
                 'nombre' => $mainProduct->prod_nombre,
-                'codigo' => $mainProduct->prod_codigo
+                'codigo' => $mainProduct->prod_codigo,
             ],
-            'secondary_products' => $secondaryProducts->map(function($p) {
+            'secondary_products' => $secondaryProducts->map(function ($p) {
                 return [
                     'id' => $p->prod_id,
                     'nombre' => $p->prod_nombre,
-                    'codigo' => $p->prod_codigo
+                    'codigo' => $p->prod_codigo,
                 ];
             }),
             'unidades_preview' => $unidadesPreview,
-            'stock_preview' => $stockPreview
+            'stock_preview' => $stockPreview,
         ]);
     }
 
@@ -392,7 +468,7 @@ class ProductosController extends Controller
 
         // Agregar unidades del producto principal
         foreach ($mainProduct->unidades as $unidad) {
-            $key = $unidad->medida_id . '_' . $unidad->factor_conversion;
+            $key = $unidad->medida_id.'_'.$unidad->factor_conversion;
             $unidadesMap[$key] = [
                 'medida_id' => $unidad->medida_id,
                 'medida_nombre' => $unidad->medida->medida_nombre ?? 'Sin medida',
@@ -400,15 +476,15 @@ class ProductosController extends Controller
                 'precio' => $unidad->precio,
                 'costo' => $unidad->costo,
                 'origen' => 'Principal',
-                'count' => 1
+                'count' => 1,
             ];
         }
 
         // Agregar unidades de productos secundarios
         foreach ($secondaryProducts as $product) {
             foreach ($product->unidades as $unidad) {
-                $key = $unidad->medida_id . '_' . $unidad->factor_conversion;
-                
+                $key = $unidad->medida_id.'_'.$unidad->factor_conversion;
+
                 if (isset($unidadesMap[$key])) {
                     // Ya existe, calcular promedio ponderado
                     $count = $unidadesMap[$key]['count'] + 1;
@@ -425,7 +501,7 @@ class ProductosController extends Controller
                         'precio' => $unidad->precio,
                         'costo' => $unidad->costo,
                         'origen' => 'Secundario',
-                        'count' => 1
+                        'count' => 1,
                     ];
                 }
             }
@@ -446,7 +522,7 @@ class ProductosController extends Controller
             $stockMap[$almacen->alm_id] = [
                 'alm_id' => $almacen->alm_id,
                 'almacen_nombre' => $almacen->almacene->alm_nombre ?? 'Sin almacén',
-                'saldo' => $almacen->saldo ?? 0
+                'saldo' => $almacen->saldo ?? 0,
             ];
         }
 
@@ -459,7 +535,7 @@ class ProductosController extends Controller
                     $stockMap[$almacen->alm_id] = [
                         'alm_id' => $almacen->alm_id,
                         'almacen_nombre' => $almacen->almacene->alm_nombre ?? 'Sin almacén',
-                        'saldo' => $almacen->saldo ?? 0
+                        'saldo' => $almacen->saldo ?? 0,
                     ];
                 }
             }
@@ -476,7 +552,7 @@ class ProductosController extends Controller
         $request->validate([
             'main_product_id' => 'required|integer|exists:productos,prod_id',
             'secondary_product_ids' => 'required|array|min:1',
-            'secondary_product_ids.*' => 'required|integer|exists:productos,prod_id'
+            'secondary_product_ids.*' => 'required|integer|exists:productos,prod_id',
         ]);
 
         $mainProductId = $request->main_product_id;
@@ -486,7 +562,7 @@ class ProductosController extends Controller
         if (in_array($mainProductId, $secondaryProductIds)) {
             return response()->json([
                 'success' => false,
-                'message' => 'El producto principal no puede estar en la lista de productos secundarios'
+                'message' => 'El producto principal no puede estar en la lista de productos secundarios',
             ], 400);
         }
 
@@ -509,15 +585,15 @@ class ProductosController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Productos unidos exitosamente'
+                'message' => 'Productos unidos exitosamente',
             ]);
 
         } catch (\Exception $e) {
             DB::rollBack();
-            
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al unir productos: ' . $e->getMessage()
+                'message' => 'Error al unir productos: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -534,35 +610,35 @@ class ProductosController extends Controller
 
         // Mapear unidades existentes del producto principal
         foreach ($mainProduct->unidades as $unidad) {
-            $key = $unidad->medida_id . '_' . $unidad->factor_conversion;
+            $key = $unidad->medida_id.'_'.$unidad->factor_conversion;
             $unidadesMap[$key] = [
                 'prod_unidad_id' => $unidad->prod_unidad_id,
                 'medida_id' => $unidad->medida_id,
                 'factor_conversion' => $unidad->factor_conversion,
                 'precio' => $unidad->precio,
                 'costo' => $unidad->costo,
-                'count' => 1
+                'count' => 1,
             ];
         }
 
         // Procesar unidades de productos secundarios
         foreach ($secondaryProducts as $product) {
             foreach ($product->unidades as $unidad) {
-                $key = $unidad->medida_id . '_' . $unidad->factor_conversion;
-                
+                $key = $unidad->medida_id.'_'.$unidad->factor_conversion;
+
                 if (isset($unidadesMap[$key])) {
                     // Ya existe, calcular promedio ponderado
                     $count = $unidadesMap[$key]['count'] + 1;
                     $nuevoPrecio = (($unidadesMap[$key]['precio'] * $unidadesMap[$key]['count']) + $unidad->precio) / $count;
                     $nuevoCosto = (($unidadesMap[$key]['costo'] * $unidadesMap[$key]['count']) + $unidad->costo) / $count;
-                    
+
                     // Actualizar la unidad existente
                     ProductoUnidad::where('prod_unidad_id', $unidadesMap[$key]['prod_unidad_id'])
                         ->update([
                             'precio' => $nuevoPrecio,
-                            'costo' => $nuevoCosto
+                            'costo' => $nuevoCosto,
                         ]);
-                    
+
                     $unidadesMap[$key]['precio'] = $nuevoPrecio;
                     $unidadesMap[$key]['costo'] = $nuevoCosto;
                     $unidadesMap[$key]['count'] = $count;
@@ -573,16 +649,16 @@ class ProductosController extends Controller
                         'medida_id' => $unidad->medida_id,
                         'factor_conversion' => $unidad->factor_conversion,
                         'precio' => $unidad->precio,
-                        'costo' => $unidad->costo
+                        'costo' => $unidad->costo,
                     ]);
-                    
+
                     $unidadesMap[$key] = [
                         'prod_unidad_id' => $nuevaUnidad->prod_unidad_id,
                         'medida_id' => $unidad->medida_id,
                         'factor_conversion' => $unidad->factor_conversion,
                         'precio' => $unidad->precio,
                         'costo' => $unidad->costo,
-                        'count' => 1
+                        'count' => 1,
                     ];
                 }
             }
@@ -620,11 +696,11 @@ class ProductosController extends Controller
             DB::table('producto_almacen')->updateOrInsert(
                 [
                     'prod_id' => $mainProductId,
-                    'alm_id' => $almId
+                    'alm_id' => $almId,
                 ],
                 [
                     'saldo' => $saldo,
-                    'modification_time' => now()
+                    'modification_time' => now(),
                 ]
             );
         }
@@ -649,30 +725,61 @@ class ProductosController extends Controller
         // Por ejemplo, si tienes tablas de ventas, compras, etc.
     }
 
+    /**
+     * Guardar nueva categoría
+     */
+    public function storeCategoria(Request $request)
+    {
+        $request->validate([
+            'cat_nombre' => 'required|string|max:255|unique:categoria,cat_nombre',
+        ], [
+            'cat_nombre.required' => 'El nombre de la categoría es requerido',
+            'cat_nombre.unique' => 'Ya existe una categoría con ese nombre',
+        ]);
+
+        try {
+            $categoria = Categorium::create([
+                'cat_nombre' => $request->cat_nombre,
+                'cat_estado' => 1, // Activo por defecto
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Categoría creada exitosamente',
+                'categoria' => $categoria,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al crear la categoría: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
     public function listaPreciosPdf()
     {
         // Obtener los productos con sus relaciones
         $productos = Producto::with([
             'categoria',
             'unidades.medida',
-            'productoAlmacen.almacene'
+            'productoAlmacen.almacene',
         ])
-        ->where('prod_estado', true) // Solo productos activos
-        ->orderBy('prod_nombre')
-        ->get();
+            ->where('prod_estado', true) // Solo productos activos
+            ->orderBy('prod_nombre')
+            ->get();
 
         // Procesar los datos para el PDF
         $data = [
             'productos' => $productos,
             'local' => 'BOTICA DRMEDINA', // Puedes cambiar esto según necesites
-            'fecha' => now()->format('d-m-Y h:i a')
+            'fecha' => now()->format('d-m-Y h:i a'),
         ];
 
         // Cargar la vista
         $html = view('admin.reportes.listaPrecios', $data)->render();
 
         // Configurar DomPDF
-        $options = new Options();
+        $options = new Options;
         $options->set('isPhpEnabled', true);
         $options->set('isHtml5ParserEnabled', true);
         $options->set('isRemoteEnabled', true);

@@ -60,7 +60,36 @@
                         <button class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-minus"></i></button>
                     </div>
                 </div>
-                <div class="card-body p-0">
+                <div class="card-body">
+                    <!-- Barra de Filtros -->
+                    <div class="mb-3">
+                        <div class="btn-group btn-group-sm flex-wrap" role="group">
+                            <button type="button" class="btn btn-outline-secondary filter-btn active" data-filter="">
+                                <i class="fas fa-list"></i> Todos
+                            </button>
+                            <button type="button" class="btn btn-outline-danger filter-btn" data-filter="zero_price">
+                                <i class="fas fa-dollar-sign"></i> Precio = 0
+                            </button>
+                            <button type="button" class="btn btn-outline-warning filter-btn"
+                                data-filter="price_below_cost">
+                                <i class="fas fa-exclamation-triangle"></i> Precio < Costo </button>
+                                    <button type="button" class="btn btn-outline-info filter-btn" data-filter="no_stock">
+                                        <i class="fas fa-box-open"></i> Sin Stock
+                                    </button>
+                                    <button type="button" class="btn btn-outline-primary filter-btn"
+                                        data-filter="low_stock">
+                                        <i class="fas fa-battery-quarter"></i> Stock Bajo
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary filter-btn"
+                                        data-filter="inactive">
+                                        <i class="fas fa-ban"></i> Inactivos
+                                    </button>
+                                    <button type="button" class="btn btn-outline-dark filter-btn" data-filter="no_units">
+                                        <i class="fas fa-ruler"></i> Sin Unidades
+                                    </button>
+                        </div>
+                    </div>
+
                     <div class="table-responsive">
                         <table id="lista_productos" class="table table-hover table-striped">
                             <thead class="bg-lightblue">
@@ -106,27 +135,36 @@
 
                         <div class="form-group">
                             <label for="categoria">Categoría</label>
-                            <select class="form-control form-control-sm select2" name="categoria" id="categoria" required>
-                                <option value="">Seleccione una categoría...</option>
-                                @foreach ($categorias as $categoria)
-                                    <option value="{{ $categoria->cat_id }}">{{ $categoria->cat_nombre }}</option>
-                                @endforeach
-                            </select>
+                            <div class="input-group input-group-sm">
+                                <select class="form-control form-control-sm select2" name="categoria" id="categoria"
+                                    required style="width: calc(100% - 40px);">
+                                    <option value="">Seleccione una categoría...</option>
+                                    @foreach ($categorias as $categoria)
+                                        <option value="{{ $categoria->cat_id }}">{{ $categoria->cat_nombre }}</option>
+                                    @endforeach
+                                </select>
+                                <div class="input-group-append">
+                                    <button type="button" class="btn btn-success btn-sm" id="btn-nueva-categoria"
+                                        title="Nueva Categoría">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label for="stock">Stock</label>
-                                    <input type="number" class="form-control form-control-sm" name="stock" id="stock"
-                                        min="0" value="0" required>
+                                    <input type="number" class="form-control form-control-sm" name="stock"
+                                        id="stock" min="0" value="0" required>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label for="minimo">Mínimo</label>
-                                    <input type="number" class="form-control form-control-sm" name="minimo" id="minimo"
-                                        min="0" value="0" required>
+                                    <input type="number" class="form-control form-control-sm" name="minimo"
+                                        id="minimo" min="0" value="0" required>
                                 </div>
                             </div>
                         </div>
@@ -200,13 +238,19 @@
                 allowClear: true
             });
 
+            // Variable para almacenar el filtro actual
+            let currentFilter = '';
+
             // Configuración de DataTable
             window.dtable = $('#lista_productos').DataTable({
                 processing: true,
                 serverSide: true,
                 ajax: {
                     url: "{{ url('admin/productos/list') }}",
-                    type: "POST"
+                    type: "POST",
+                    data: function(d) {
+                        d.filter = currentFilter;
+                    }
                 },
                 columns: [{
                         data: 'prod_codigo',
@@ -257,6 +301,14 @@
                     // Inicializar tooltips
                     $('[data-toggle="tooltip"]').tooltip();
                 }
+            });
+
+            // Manejador de filtros
+            $('.filter-btn').click(function() {
+                $('.filter-btn').removeClass('active');
+                $(this).addClass('active');
+                currentFilter = $(this).data('filter');
+                dtable.ajax.reload();
             });
 
             // Contador para unidades
@@ -974,7 +1026,100 @@
                 }
             });
         }
+
+        // ============================================
+        // FUNCIONALIDAD DE CREACIÓN DE CATEGORÍA
+        // ============================================
+
+        // Botón Nueva Categoría
+        $('#btn-nueva-categoria').click(function() {
+            $('#modal-nueva-categoria').modal('show');
+            $('#nueva_categoria_nombre').val('');
+        });
+
+        // Guardar nueva categoría
+        $('#guardar-categoria').click(function() {
+            const nombreCategoria = $('#nueva_categoria_nombre').val().trim();
+
+            if (!nombreCategoria) {
+                toastr.error('El nombre de la categoría es requerido');
+                return;
+            }
+
+            $.ajax({
+                url: "{{ url('admin/productos/categoria/store') }}",
+                method: 'POST',
+                data: {
+                    cat_nombre: nombreCategoria
+                },
+                beforeSend: function() {
+                    $('#guardar-categoria').prop('disabled', true)
+                        .html('<i class="fas fa-spinner fa-spin"></i> Guardando...');
+                },
+                success: function(response) {
+                    if (response.success) {
+                        toastr.success('Categoría creada exitosamente');
+
+                        // Agregar la nueva categoría al select
+                        const newOption = new Option(
+                            response.categoria.cat_nombre,
+                            response.categoria.cat_id,
+                            true,
+                            true
+                        );
+                        $('#categoria').append(newOption).trigger('change');
+
+                        // Cerrar modal
+                        $('#modal-nueva-categoria').modal('hide');
+                    } else {
+                        toastr.error(response.message || 'Error al crear la categoría');
+                    }
+                },
+                error: function(xhr) {
+                    let errorMsg = 'Error al crear la categoría';
+                    if (xhr.responseJSON && xhr.responseJSON.errors) {
+                        errorMsg = Object.values(xhr.responseJSON.errors).join('<br>');
+                    } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                        errorMsg = xhr.responseJSON.message;
+                    }
+                    toastr.error(errorMsg);
+                },
+                complete: function() {
+                    $('#guardar-categoria').prop('disabled', false)
+                        .html('<i class="fas fa-save"></i> Guardar');
+                }
+            });
+        });
     </script>
+
+    <!-- Modal de Nueva Categoría -->
+    <div class="modal fade" id="modal-nueva-categoria">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header bg-success">
+                    <h4 class="modal-title">
+                        <i class="fas fa-plus-circle"></i> Nueva Categoría
+                    </h4>
+                    <button type="button" class="close" data-dismiss="modal">
+                        <span>&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="nueva_categoria_nombre">Nombre de la Categoría</label>
+                        <input type="text" class="form-control" id="nueva_categoria_nombre"
+                            placeholder="Ej: Electrónicos" maxlength="255">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-success" id="guardar-categoria">
+                        <i class="fas fa-save"></i> Guardar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Modal de Unión de Productos -->
     <div class="modal fade" id="modal-merge-products" data-backdrop="static" data-keyboard="false">
