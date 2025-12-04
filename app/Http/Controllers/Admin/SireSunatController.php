@@ -180,6 +180,13 @@ class SireSunatController extends Controller
 
                     ImportFactDet::insert($productos);
 
+                    // Auto-corregir códigos problemáticos inmediatamente después de importar
+                    $importarController = new \App\Http\Controllers\Admin\ImportarController();
+                    $importarController->autoCorregirCodigos($factura->id);
+                    
+                    // Actualizar relaciones automáticas con productos existentes
+                    $importarController->actualizar_relaciones_import_fact($factura->prov_id);
+
                     // Solo establecer estado=1 cuando insertamos items por primera vez
                     // Si ya existía la factura (aunque sea en estado 0), no tocar el estado
                     if ($factura->wasRecentlyCreated) {
@@ -425,6 +432,13 @@ class SireSunatController extends Controller
                     }, $comprobante->informacionItems);
 
                     ImportFactDet::insert($productos);
+
+                    // Auto-corregir códigos problemáticos inmediatamente después de importar
+                    $importarController = new \App\Http\Controllers\Admin\ImportarController();
+                    $importarController->autoCorregirCodigos($factura->id);
+                    
+                    // Actualizar relaciones automáticas con productos existentes
+                    $importarController->actualizar_relaciones_import_fact($factura->prov_id);
 
                     // Si insertamos items, actualizar a estado=1
                     if ($factura->wasRecentlyCreated) {

@@ -179,6 +179,52 @@
             productModal: null
         };
 
+        // ============================================
+        // Funciones Helper Globales para Validación de Códigos
+        // ============================================
+
+        // Función para validar código de proveedor
+        function esCodigoValido(codigo) {
+            if (!codigo || codigo === 'null' || codigo === '' || codigo === '-') {
+                return false;
+            }
+
+            // Si es numérico, debe ser mayor que 0
+            if (!isNaN(codigo)) {
+                return parseFloat(codigo) > 0;
+            }
+
+            // Si contiene letras, debe tener al menos una letra (no solo símbolos)
+            const tieneLetras = /[a-zA-Z]/.test(codigo);
+            const soloSimbolos = /^[^a-zA-Z0-9]+$/.test(codigo);
+
+            return tieneLetras && !soloSimbolos;
+        }
+
+        // Función para detectar códigos duplicados
+        function detectarCodigosDuplicados(detalles) {
+            const codigosCont = {};
+            const duplicados = [];
+
+            detalles.forEach(item => {
+                const codigo = item.cod_prod;
+                if (codigo && codigo !== 'null' && codigo !== '') {
+                    codigosCont[codigo] = (codigosCont[codigo] || 0) + 1;
+                }
+            });
+
+            Object.keys(codigosCont).forEach(codigo => {
+                if (codigosCont[codigo] > 1) {
+                    duplicados.push({
+                        codigo: codigo,
+                        cantidad: codigosCont[codigo]
+                    });
+                }
+            });
+
+            return duplicados;
+        }
+
         // Document Ready
         $(document).ready(function() {
             // Initialize CSRF token for AJAX requests
@@ -457,7 +503,29 @@
                     },
                     {
                         data: 'cod_prod',
-                        width: '10%'
+                        width: '10%',
+                        render: function(data, type, row) {
+                            // Validar el código
+                            const esValido = data && data !== 'null' && data !== '' && data !== '-';
+                            let badge = '';
+                            let title = '';
+
+                            if (!esValido) {
+                                badge =
+                                    '<span class="badge badge-danger ml-1" title="Código inválido - Regenerar códigos"><i class="fas fa-exclamation-triangle"></i></span>';
+                                title = 'title="⚠️ Código inválido"';
+                            } else if (!isNaN(data) && parseFloat(data) <= 0) {
+                                badge =
+                                    '<span class="badge badge-warning ml-1" title="Código numérico debe ser mayor a 0"><i class="fas fa-exclamation"></i></span>';
+                                title = 'title="⚠️ Código debe ser > 0"';
+                            } else if (/^[^a-zA-Z0-9]+$/.test(data)) {
+                                badge =
+                                    '<span class="badge badge-warning ml-1" title="Solo símbolos - Regenerar códigos"><i class="fas fa-exclamation"></i></span>';
+                                title = 'title="⚠️ Solo símbolos"';
+                            }
+
+                            return `<span ${title}>${data || '<em class="text-muted">Sin código</em>'}${badge}</span>`;
+                        }
                     },
                     {
                         data: 'des_prod',
@@ -484,36 +552,48 @@
                         data: 'producto_unidad.medida.medida_codigo_unidad',
                         render: function(data, type, row) {
                             const factorActual = row.factor_import_art || 1;
+                            const tieneUnidad = data && data !== 'null' && data !== '';
+
+                            // Determinar el estilo del botón según si tiene unidad asignada
+                            const btnClass = tieneUnidad ? 'btn-success' : 'btn-warning';
+                            const iconoEstado = tieneUnidad ? 'fa-check-circle' : 'fa-exclamation-triangle';
+                            const textoUnidad = tieneUnidad ? data : 'SIN UNIDAD';
+
                             return `
                                 <div class="dropdown">
-                                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" 
+                                    <button class="btn btn-sm ${btnClass} dropdown-toggle" 
                                             type="button" 
                                             data-toggle="dropdown"
                                             aria-haspopup="true" 
-                                            aria-expanded="false">
-                                        <i class="${row.producto_unidad?.medida?.icono || 'fa-ruler'}"></i> 
-                                        ${data} ${factorActual !== 1 ? `(Factor: ${factorActual})` : ''}
+                                            aria-expanded="false"
+                                            title="${tieneUnidad ? 'Unidad asignada - Click para cambiar' : 'REQUERIDO: Asignar unidad'}">
+                                        <i class="fas ${iconoEstado} mr-1"></i>
+                                        <i class="${row.producto_unidad?.medida?.icono || 'fas fa-ruler'}"></i> 
+                                        ${textoUnidad} ${factorActual !== 1 ? `(x${factorActual})` : ''}
                                     </button>
                                     <div class="dropdown-menu dropdown-menu-right p-0" 
                                         aria-labelledby="dropdownUnidad">
                                         <div class="list-group" style="min-width: 250px;">
-                                            <div class="list-group-item bg-light">
-                                                <small>Unidades disponibles:</small>
+                                            <div class="list-group-item ${tieneUnidad ? 'bg-success' : 'bg-warning'} text-white">
+                                                <small><strong>${tieneUnidad ? '✓ Unidades disponibles:' : '⚠ Seleccione una unidad (REQUERIDO):'}</strong></small>
                                             </div>
                                             ${row.producto?.unidades?.map(unidad => {
                                                 const factorParaMostrar = (unidad.factor_conversion / factorActual).toFixed(2);
+                                                const esActual = unidad.prod_unidad_id === row.prod_unidad_id;
                                                 return `
-                                                                <a href="#" class="list-group-item list-group-item-action cambiar-unidad"
-                                                                data-prod-unidad-id="${unidad.prod_unidad_id}"
-                                                                data-factor="${factorParaMostrar}">
-                                                                    <i class="${unidad.medida.icono} mr-2"></i>
-                                                                    ${unidad.medida.medida_codigo_unidad} 
-                                                                    <small class="text-muted">
-                                                                        (1 ${unidad.medida.medida_codigo_unidad} = ${factorParaMostrar} ${data})
-                                                                    </small>
-                                                                </a>
-                                                            `;
-                                            }).join('')}
+                                                                                            <a href="#" class="list-group-item list-group-item-action cambiar-unidad ${esActual ? 'active' : ''}"
+                                                                                            data-prod-unidad-id="${unidad.prod_unidad_id}"
+                                                                                            data-factor="${factorParaMostrar}">
+                                                                                                <i class="${unidad.medida.icono} mr-2"></i>
+                                                                                                ${unidad.medida.medida_codigo_unidad} 
+                                                                                                ${esActual ? '<i class="fas fa-check float-right text-success"></i>' : ''}
+                                                                                                <br>
+                                                                                                <small class="text-muted">
+                                                                                                    1 ${unidad.medida.medida_codigo_unidad} = ${factorParaMostrar} ${textoUnidad !== 'SIN UNIDAD' ? textoUnidad : 'unidades'}
+                                                                                                </small>
+                                                                                            </a>
+                                                                                        `;
+                                            }).join('') || '<div class="list-group-item text-danger"><small>No hay unidades configuradas para este producto</small></div>'}
                                         </div>
                                     </div>
                                 </div>`;
@@ -584,6 +664,79 @@
                         $(nRow).addClass('bg-danger');
                     }
                     return nRow;
+                },
+                initComplete: function() {
+                    // Verificar códigos problemáticos al cargar los datos
+                    const detalles = this.api().rows().data().toArray();
+
+                    if (detalles.length === 0) return;
+
+                    const codigosInvalidos = detalles.filter(item => !esCodigoValido(item.cod_prod));
+                    const duplicados = detectarCodigosDuplicados(detalles);
+
+                    if (codigosInvalidos.length > 0 || duplicados.length > 0) {
+                        let mensajeHtml = '<div class="text-left">';
+
+                        if (codigosInvalidos.length > 0) {
+                            const listaInvalidos = codigosInvalidos
+                                .slice(0, 10)
+                                .map(item =>
+                                    `• ${item.des_prod || 'Sin descripción'} <span class="text-muted">(${item.cod_prod || 'vacío'})</span>`
+                                    )
+                                .join('<br>');
+
+                            mensajeHtml += `
+                                <p><strong class="text-danger"><i class="fas fa-exclamation-triangle"></i> ${codigosInvalidos.length} producto(s) con código inválido:</strong></p>
+                                <div class="alert alert-danger" style="max-height: 150px; overflow-y: auto; font-size: 0.9em;">
+                                    ${listaInvalidos}
+                                    ${codigosInvalidos.length > 10 ? '<br><em>... y ' + (codigosInvalidos.length - 10) + ' más</em>' : ''}
+                                </div>
+                            `;
+                        }
+
+                        if (duplicados.length > 0) {
+                            const totalDuplicados = duplicados.reduce((sum, dup) => sum + dup.cantidad, 0);
+                            const listaDuplicados = duplicados
+                                .slice(0, 5)
+                                .map(dup =>
+                                    `• Código "<strong>${dup.codigo}</strong>" (${dup.cantidad} productos)`)
+                                .join('<br>');
+
+                            mensajeHtml += `
+                                <p><strong class="text-warning"><i class="fas fa-exclamation-triangle"></i> ${totalDuplicados} producto(s) con código duplicado:</strong></p>
+                                <div class="alert alert-warning" style="max-height: 100px; overflow-y: auto; font-size: 0.9em;">
+                                    ${listaDuplicados}
+                                    ${duplicados.length > 5 ? '<br><em>... y ' + (duplicados.length - 5) + ' más</em>' : ''}
+                                </div>
+                            `;
+                        }
+
+                        mensajeHtml += `
+                            <div class="alert alert-info mt-2">
+                                <strong><i class="fas fa-info-circle"></i> Acción Requerida:</strong><br>
+                                <small>
+                                    • Los códigos vacíos/duplicados causan que múltiples productos se asocien incorrectamente<br>
+                                    • Debes usar <strong>"Regenerar Códigos"</strong> antes de relacionar productos
+                                </small>
+                            </div>
+                        </div>`;
+
+                        Swal.fire({
+                            title: '⚠️ Códigos de Proveedor Problemáticos',
+                            html: mensajeHtml,
+                            icon: 'warning',
+                            showCancelButton: true,
+                            confirmButtonText: '<i class="fas fa-sync-alt"></i> Regenerar Códigos Ahora',
+                            cancelButtonText: 'Entendido (revisar después)',
+                            confirmButtonColor: '#17a2b8',
+                            cancelButtonColor: '#6c757d',
+                            allowOutsideClick: false
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                $('#btn_regenerar_codigos').click();
+                            }
+                        });
+                    }
                 }
             });
 
@@ -1015,10 +1168,195 @@
 
         // Handle Crear Compra
         function handleCrearCompra() {
+            // Validación 1: Verificar que todos los productos tengan unidad asignada
+            const detalles = App.tables.detalle.rows().data().toArray();
+
+            if (detalles.length === 0) {
+                showAlert('Error', 'No hay productos en el detalle para generar la guía de ingreso', 'error');
+                return;
+            }
+
+            // Validación de códigos de proveedor inválidos
+            const productosCodigoInvalido = detalles.filter(item => !esCodigoValido(item.cod_prod));
+
+            if (productosCodigoInvalido.length > 0) {
+                const listaInvalidos = productosCodigoInvalido
+                    .map(item =>
+                        `• ${item.des_prod || 'Sin descripción'} <span class="text-danger">(Código: ${item.cod_prod || 'vacío'})</span>`
+                    )
+                    .join('<br>');
+
+                Swal.fire({
+                    title: 'Códigos de Proveedor Inválidos',
+                    html: `<div class="text-left">
+                        <p><strong>Los siguientes productos tienen códigos inválidos:</strong></p>
+                        <div class="alert alert-danger mt-2 mb-2" style="max-height: 200px; overflow-y: auto;">
+                            ${listaInvalidos}
+                        </div>
+                        <p class="text-warning">
+                            <i class="fas fa-exclamation-triangle"></i> 
+                            Los códigos no pueden estar vacíos, ser guiones, o contener solo símbolos.
+                        </p>
+                        <p class="text-info">
+                            <i class="fas fa-info-circle"></i> 
+                            Usa el botón <strong>"Regenerar Códigos"</strong> para generar códigos automáticamente.
+                        </p>
+                    </div>`,
+                    icon: 'error',
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="fas fa-sync-alt"></i> Regenerar Códigos',
+                    cancelButtonText: 'Cancelar',
+                    confirmButtonColor: '#17a2b8',
+                    cancelButtonColor: '#6c757d'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        $('#btn_regenerar_codigos').click();
+                    }
+                });
+                return;
+            }
+
+            // Validación de códigos duplicados
+            const duplicados = detectarCodigosDuplicados(detalles);
+
+            if (duplicados.length > 0) {
+                const listaDuplicados = duplicados
+                    .map(dup => {
+                        const productos = detalles
+                            .filter(item => item.cod_prod === dup.codigo)
+                            .map(item => `&nbsp;&nbsp;&nbsp;→ ${item.des_prod || 'Sin descripción'}`)
+                            .join('<br>');
+                        return `• Código <strong>"${dup.codigo}"</strong> (${dup.cantidad} productos):<br>${productos}`;
+                    })
+                    .join('<br><br>');
+
+                Swal.fire({
+                    title: 'Códigos Duplicados Detectados',
+                    html: `<div class="text-left">
+                        <p><strong>Los siguientes códigos están duplicados:</strong></p>
+                        <div class="alert alert-warning mt-2 mb-2" style="max-height: 250px; overflow-y: auto;">
+                            ${listaDuplicados}
+                        </div>
+                        <p class="text-danger">
+                            <i class="fas fa-exclamation-triangle"></i> 
+                            Cada producto debe tener un código único del proveedor.
+                        </p>
+                        <p class="text-info">
+                            <i class="fas fa-question-circle"></i> 
+                            ¿Deseas continuar de todas formas o prefieres regenerar los códigos?
+                        </p>
+                    </div>`,
+                    icon: 'warning',
+                    showDenyButton: true,
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="fas fa-sync-alt"></i> Regenerar Códigos',
+                    denyButtonText: '<i class="fas fa-exclamation-triangle"></i> Continuar de todas formas',
+                    cancelButtonText: 'Cancelar',
+                    confirmButtonColor: '#17a2b8',
+                    denyButtonColor: '#ffc107',
+                    cancelButtonColor: '#6c757d'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        $('#btn_regenerar_codigos').click();
+                        return;
+                    } else if (!result.isDenied) {
+                        return; // Canceló
+                    }
+                    // Si eligió "Continuar de todas formas", sigue con las demás validaciones
+                });
+
+                // Si no eligió continuar, salir
+                if (duplicados.length > 0) {
+                    return;
+                }
+            }
+
+            // Buscar productos sin unidad asignada
+            const productosSinUnidad = detalles.filter(item => {
+                const unidad = item.producto_unidad?.medida?.medida_codigo_unidad;
+                return !unidad || unidad === 'null' || unidad === '';
+            });
+
+            if (productosSinUnidad.length > 0) {
+                const listaProductos = productosSinUnidad
+                    .map(item => `• ${item.des_prod || 'Producto sin nombre'}`)
+                    .join('<br>');
+
+                Swal.fire({
+                    title: 'Unidades Requeridas',
+                    html: `<div class="text-left">
+                        <p><strong>Los siguientes productos NO tienen unidad asignada:</strong></p>
+                        <div class="alert alert-warning mt-2 mb-2" style="max-height: 200px; overflow-y: auto;">
+                            ${listaProductos}
+                        </div>
+                        <p class="text-danger">
+                            <i class="fas fa-exclamation-triangle"></i> 
+                            Debes asignar una unidad a todos los productos antes de crear la guía de ingreso.
+                        </p>
+                    </div>`,
+                    icon: 'warning',
+                    confirmButtonText: 'Entendido',
+                    confirmButtonColor: '#f39c12'
+                });
+                return;
+            }
+
+            // Validación 2: Verificar que fac_tot y table_total sean iguales (redondeados a 2 decimales)
+            const facTot = parseFloat($('#fac_tot').val()) || 0;
+            const tableTotal = parseFloat($('#table_total').val()) || 0;
+
+            const facTotRedondeado = Math.round(facTot * 100) / 100;
+            const tableTotalRedondeado = Math.round(tableTotal * 100) / 100;
+
+            if (facTotRedondeado !== tableTotalRedondeado) {
+                const diferencia = (facTotRedondeado - tableTotalRedondeado).toFixed(2);
+                const signo = diferencia > 0 ? '+' : '';
+
+                Swal.fire({
+                    title: 'Totales No Coinciden',
+                    html: `<div class="text-left">
+                        <p><strong>Los totales de la factura no coinciden:</strong></p>
+                        <table class="table table-sm table-bordered mt-2 mb-2">
+                            <tr>
+                                <td><strong>Total Factura:</strong></td>
+                                <td class="text-right">S/. ${facTotRedondeado.toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Total Productos:</strong></td>
+                                <td class="text-right">S/. ${tableTotalRedondeado.toFixed(2)}</td>
+                            </tr>
+                            <tr class="table-${diferencia > 0 ? 'warning' : 'danger'}">
+                                <td><strong>Diferencia:</strong></td>
+                                <td class="text-right"><strong>S/. ${signo}${diferencia}</strong></td>
+                            </tr>
+                        </table>
+                        <p class="text-info">
+                            <i class="fas fa-info-circle"></i> 
+                            ${diferencia > 0 
+                                ? 'Usa el botón <strong>"A.Flete"</strong> para distribuir la diferencia.' 
+                                : 'Verifica los precios de los productos o aplica un ajuste.'}
+                        </p>
+                    </div>`,
+                    icon: 'warning',
+                    confirmButtonText: 'Entendido',
+                    confirmButtonColor: '#f39c12'
+                });
+                return;
+            }
+
+            // Si pasa todas las validaciones, mostrar confirmación
             Swal.fire({
                 title: 'Generar Guía de Ingreso',
                 icon: 'question',
-                html: '<b>¿Confirmas generar la guía de ingreso para esta compra?</b>',
+                html: `<div class="text-left">
+                    <p><b>¿Confirmas generar la guía de ingreso para esta compra?</b></p>
+                    <div class="alert alert-info mt-2">
+                        <small>
+                            <i class="fas fa-check-circle text-success"></i> ${detalles.length} producto(s) con unidades asignadas<br>
+                            <i class="fas fa-check-circle text-success"></i> Total: S/. ${facTotRedondeado.toFixed(2)}
+                        </small>
+                    </div>
+                </div>`,
                 showCancelButton: true,
                 confirmButtonText: 'Sí, generar',
                 cancelButtonText: 'Cancelar',
@@ -1221,13 +1559,22 @@
                 return;
             }
 
+            // Calcular la diferencia entre fac_tot y table_total
+            const facTot = parseFloat($('#fac_tot').val()) || 0;
+            const tableTotal = parseFloat($('#table_total').val()) || 0;
+            const diferencia = (facTot - tableTotal).toFixed(2);
+
             // Mostrar diálogo para ingresar el monto del flete
             Swal.fire({
                 title: 'Aplicar Flete/Adicional',
                 html: `
                     <div class="form-group">
                         <label for="montoAdicional">Monto del flete/adicional:</label>
-                        <input type="number" id="montoAdicional" class="form-control" step="0.01" min="0.01" value="0.00" required>
+                        <input type="number" id="montoAdicional" class="form-control" step="0.01" value="${diferencia}" required>
+                        <small class="form-text text-muted">
+                            Diferencia: ${facTot.toFixed(2)} - ${tableTotal.toFixed(2)} = ${diferencia}
+                            <br>Puede ingresar valores positivos (aumentar) o negativos (disminuir)
+                        </small>
                     </div>
                     <div class="form-group">
                         <label for="aplicarATodos">¿Aplicar a todos los productos?</label>
@@ -1242,6 +1589,12 @@
                 confirmButtonText: 'Aplicar',
                 cancelButtonText: 'Cancelar',
                 focusConfirm: false,
+                didOpen: () => {
+                    // Enfocar el input y seleccionar el valor
+                    const input = document.getElementById('montoAdicional');
+                    input.focus();
+                    input.select();
+                },
                 preConfirm: () => {
                     const monto = parseFloat($('#montoAdicional').val());
                     const aplicarATodos = $('#aplicarATodos').val() === '1';
@@ -1251,8 +1604,8 @@
                         return false;
                     }
 
-                    if (monto <= 0) {
-                        Swal.showValidationMessage('El monto debe ser mayor a cero');
+                    if (monto === 0) {
+                        Swal.showValidationMessage('El monto no puede ser cero');
                         return false;
                     }
 

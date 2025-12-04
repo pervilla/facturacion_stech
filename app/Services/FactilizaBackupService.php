@@ -302,11 +302,16 @@ class FactilizaBackupService
                 ]);
             }
             
+            // Auto-corregir códigos problemáticos y actualizar relaciones
+            $importarController = new \App\Http\Controllers\Admin\ImportarController();
+            $importarController->autoCorregirCodigos($idImport);
+            $importarController->actualizar_relaciones_import_fact($cliente->id);
+            
             // Establecer estado=1 cuando se importan items por primera vez
             // Esto aplica tanto para comprobantes nuevos como para existentes en estado=0
             if ($esNuevo || $esActualizacion) {
                 ImportFact::where('id', $idImport)->update(['estado' => 1]);
-                Log::info("Comprobante {$factura['NRO_FACTURA']} actualizado a estado=1 (con items)");
+                // Log::info("Comprobante {$factura['NRO_FACTURA']} actualizado a estado=1 (con items)");
             }
         }
 

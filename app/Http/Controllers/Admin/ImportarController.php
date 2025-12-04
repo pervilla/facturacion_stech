@@ -3,39 +3,36 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Admin\SireSunatController;
-use Illuminate\Http\Request;
+use App\Libraries\SimpleHtmlDom;
 use App\Models\Categorium;
+use App\Models\Comprobante;
 use App\Models\Empresa;
-use App\Models\Medida;
+use App\Models\EntidadComercial;
+use App\Models\ImportArt;
 use App\Models\ImportFact;
 use App\Models\ImportFactDet;
-use App\Models\ImportArt;
-use App\Models\EntidadComercial;
-use App\Models\ProductoUnidad;
-use App\Models\Comprobante;
 use App\Models\Item;
+use App\Models\Medida;
+use App\Models\ProductoUnidad;
 use Carbon\Carbon;
-use Illuminate\View\View;
 use Illuminate\Http\JsonResponse;
-use Yajra\DataTables\Datatables;
-use App\Libraries\SimpleHtmlDom;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Response;
-
-
+use Illuminate\View\View;
+use Yajra\DataTables\Datatables;
 
 class ImportarController extends Controller
 {
     // En el método index del controlador
     public function index(): View|RedirectResponse
     {
-        if (!Session::has('almacen')) {
+        if (! Session::has('almacen')) {
             Session::put('redireccion', 'importar');
-            return redirect()->route("admin.caja.ingreso.index")
+
+            return redirect()->route('admin.caja.ingreso.index')
                 ->withSuccess('Se asignaron los permisos correctamente');
         }
 
@@ -53,30 +50,32 @@ class ImportarController extends Controller
 
         return view('admin.importar.index', compact('empresa', 'categorias', 'medidas'));
     }
+
     public function list(Request $request)
     {
         $startDate = Carbon::createFromFormat('d/m/Y', $request->startDate)->format('Y-m-d');
         $endDate = Carbon::createFromFormat('d/m/Y', $request->endDate)->format('Y-m-d');
 
-        //Log::info('Fechas:', ['startDate' => $startDate, 'endDate' => $endDate]);
-        //Log::info('RUC:', ['ruc' => $request->ruc]);
+        // Log::info('Fechas:', ['startDate' => $startDate, 'endDate' => $endDate]);
+        // Log::info('RUC:', ['ruc' => $request->ruc]);
 
         $lista = ImportFact::whereBetween('fecha', [$startDate, $endDate])
-            ->when($request->has('ruc') && !is_null($request->ruc), function ($query) use ($request) {
+            ->when($request->has('ruc') && ! is_null($request->ruc), function ($query) use ($request) {
                 return $query->where('ruc', $request->ruc);
             })
             ->withCount('detalles')
             ->get()
             ->map(function ($item) {
                 $item->tiene_detalles = $item->detalles_count > 0;
+
                 return $item;
             });
 
-
-        //Log::info('Resultados:', ['lista' => $lista]);
+        // Log::info('Resultados:', ['lista' => $lista]);
 
         return DataTables::of($lista)->toJson();
     }
+
     public function listaComprasSunat(Request $request): JsonResponse
     {
         $request->validate([
@@ -91,7 +90,7 @@ class ImportarController extends Controller
         $fecEmisionIni = Carbon::createFromFormat('d/m/Y', $request->fecEmisionIni)->format('Y-m-d');
         $fecEmisionFin = Carbon::createFromFormat('d/m/Y', $request->fecEmisionFin)->format('Y-m-d');
         // Crear instancia del controlador SIRE SUNAT
-        $sireSunatController = new SireSunatController();
+        $sireSunatController = new SireSunatController;
 
         // Llamar al método para obtener comprobantes
         return $sireSunatController->getComprobantesPorFechaSire(
@@ -114,12 +113,12 @@ class ImportarController extends Controller
         $nro = $request->input('nro');
         $cod = $request->input('cod');
         $rpta = 2;
-        $doc = explode("-", $nro);
+        $doc = explode('-', $nro);
         $serie = $doc[0];
         $numero = $doc[1];
-        
+
         // PASO 1: Intentar primero con SUNAT
-        $sireSunatController = new SireSunatController();
+        $sireSunatController = new SireSunatController;
         $resultado = $sireSunatController->getDetalleComprobante(
             $ruc,
             $cod,
@@ -127,41 +126,45 @@ class ImportarController extends Controller
             $numero,
             $rpta
         );
-        
+
         // Verificar si SUNAT respondió exitosamente
         $resultadoArray = json_decode(json_encode($resultado), true);
-        
+
         if (isset($resultadoArray['status']) && $resultadoArray['status'] == 200) {
             return response()->json($resultadoArray, 200);
         }
-        
+
         // PASO 2: Si SUNAT falló, intentar con Factiliza (respaldo)
         \Log::warning("SUNAT falló para comprobante {$nro}. Intentando con Factiliza (respaldo)...");
-        
+
         try {
-            $factilizaService = new \App\Services\FactilizaBackupService();
+            $factilizaService = new \App\Services\FactilizaBackupService;
             $resultadoFactiliza = $factilizaService->getDetalleComprobante($ruc, $cod, $serie, $numero);
-            
+
             if (isset($resultadoFactiliza['status']) && $resultadoFactiliza['status'] == 200) {
                 \Log::info("Comprobante {$nro} importado exitosamente desde Factiliza (respaldo)");
+
                 return response()->json($resultadoFactiliza, 200);
             }
-            
+
             // Si Factiliza también falló, devolver el error
             \Log::error("Factiliza también falló para comprobante {$nro}");
+
             return response()->json([
                 'status' => 500,
-                'message' => 'No se pudo importar el comprobante. SUNAT y Factiliza fallaron. Error: ' . ($resultadoFactiliza['message'] ?? 'Error desconocido')
+                'message' => 'No se pudo importar el comprobante. SUNAT y Factiliza fallaron. Error: '.($resultadoFactiliza['message'] ?? 'Error desconocido'),
             ], 500);
-            
+
         } catch (\Exception $e) {
-            \Log::error("Error al intentar con Factiliza para {$nro}: " . $e->getMessage());
+            \Log::error("Error al intentar con Factiliza para {$nro}: ".$e->getMessage());
+
             return response()->json([
                 'status' => 500,
-                'message' => 'No se pudo importar el comprobante. SUNAT falló y hubo un error al intentar con Factiliza: ' . $e->getMessage()
+                'message' => 'No se pudo importar el comprobante. SUNAT falló y hubo un error al intentar con Factiliza: '.$e->getMessage(),
             ], 500);
         }
     }
+
     public function listarDetalleDocumentosbkp(Request $request)
     {
         $request->validate([
@@ -174,12 +177,13 @@ class ImportarController extends Controller
         $lista = $factura->detalles()->with([
             'producto.unidades.medida',
             'productoUnidad.medida',
-            'importArt'
+            'importArt',
         ])
             ->get()
             ->map(function ($detalle) {
                 $detalle->setAttribute('factor_import_art', $detalle->importArt ? $detalle->importArt->factor : 1);
                 $detalle->setAttribute('unidad_proveedor', $detalle->productoUnidad->medida->medida_codigo_unidad ?? '');
+
                 return $detalle;
             });
 
@@ -192,6 +196,7 @@ class ImportarController extends Controller
             })
             ->toJson();
     }
+
     public function listarDetalleDocumentos(Request $request)
     {
         $request->validate([
@@ -203,7 +208,7 @@ class ImportarController extends Controller
                 'producto:prod_id,prod_nombre,prod_codigo',
                 'producto.unidades.medida:medida_id,medida_codigo_unidad,medida_nombre', // Añadir icono
                 'productoUnidad.medida:medida_id,medida_codigo_unidad,medida_nombre',
-                'importArt'
+                'importArt',
             ])
                 ->where('idfact', $request->id)
                 ->get()
@@ -239,21 +244,22 @@ class ImportarController extends Controller
                                         'medida_id' => $unidad->medida->medida_id,
                                         'medida_codigo_unidad' => $unidad->medida->medida_codigo_unidad,
                                         'medida_nombre' => $unidad->medida->medida_nombre,
-                                        'icono' => $unidad->medida->icono
-                                    ]
+                                        'icono' => $unidad->medida->icono,
+                                    ],
                                 ];
-                            })
-                        ] : null
+                            }),
+                        ] : null,
                     ];
                 });
 
             return response()->json(['data' => $detalles]);
         } catch (\Exception $e) {
             return response()->json([
-                'error' => 'Error al cargar detalles: ' . $e->getMessage()
+                'error' => 'Error al cargar detalles: '.$e->getMessage(),
             ], 500);
         }
     }
+
     public function crear_guia_ingreso(Request $request)
     {
         DB::beginTransaction();
@@ -261,7 +267,7 @@ class ImportarController extends Controller
             $request->validate([
                 'idfact' => 'required|integer',
                 'alm_id' => 'required|integer',
-                'empleado_insert' => 'required|integer'
+                'empleado_insert' => 'required|integer',
             ]);
 
             // Obtener factura y detalles
@@ -275,7 +281,7 @@ class ImportarController extends Controller
                 ->where('alm_id', $request->alm_id) // Obtener almacen de la sesión.
                 ->max('numero');
             // Crear comprobante
-            $comprobante = new Comprobante();
+            $comprobante = new Comprobante;
             $comprobante->fill([
                 'alm_id' => $request->alm_id,
                 'cliente_id' => $factura->prov_id,
@@ -287,13 +293,13 @@ class ImportarController extends Controller
                 'total_gravada' => $factura->total_gravada ?? 0,
                 'total_igv' => $factura->total_igv ?? 0,
                 'total_a_pagar' => $factura->total ?? 0,
-                'observaciones' => 'Guía generada automáticamente desde importación Fact. ' . $factura->nro_factura,
+                'observaciones' => 'Guía generada automáticamente desde importación Fact. '.$factura->nro_factura,
                 'empleado_insert' => $request->empleado_insert,
                 'fecha_insert' => now(),
                 'condicion_venta' => 'CONTADO',
                 'incluye_igv' => 1,
                 'comprobante_anticipo' => 0,
-                'comprobante_anticipo_usado' => 0
+                'comprobante_anticipo_usado' => 0,
             ]);
             $comprobante->save();
 
@@ -307,7 +313,7 @@ class ImportarController extends Controller
                 $cantidad_unidades = $detalle->cantidad * $factorConversion;
 
                 // Crear item en el comprobante
-                $item = new Item();
+                $item = new Item;
                 $item->fill([
                     'comprobante_id' => $comprobante->id,
                     'producto_id' => $detalle->prod_id,
@@ -320,31 +326,31 @@ class ImportarController extends Controller
                     'igv' => $detalle->igv,
                     'total' => $detalle->total + $detalle->igv,
                     'descripcion' => $detalle->des_prod,
-                    'descuento' => 0.00
+                    'descuento' => 0.00,
                 ]);
                 $item->save();
                 DB::table('producto_almacen')->updateOrInsert(
                     [
                         'prod_id' => $detalle->prod_id,
-                        'alm_id' => $request->alm_id
+                        'alm_id' => $request->alm_id,
                     ],
                     [
                         'saldo' => DB::raw("COALESCE(saldo, 0) + $cantidad_unidades"),
                         'creation_time' => now(),
-                        'modification_time' => now()
+                        'modification_time' => now(),
                     ]
                 );
-                DB::table('producto_unidades')->updateOrInsert(
-                    [
-                        'prod_id' => $detalle->prod_id,
-                        'prod_unidad_id' => $detalle->prod_unidad_id
-                    ],
-                    [
-                        'costo' => $detalle->precio
-                    ]
+
+                // Actualizar costos de todas las unidades con promedio ponderado
+                $this->actualizarCostosProducto(
+                    $detalle->prod_id,
+                    $request->alm_id,
+                    $detalle->prod_unidad_id,
+                    $detalle->precio,
+                    $detalle->cantidad
                 );
             }
-            $factura->nro_guia = 'GR01-' . $nroDoc;
+            $factura->nro_guia = 'GR01-'.$nroDoc;
             $factura->estado = 2;  // Estado 2 = Ingresada con guía
             $factura->save();
             DB::commit();
@@ -352,16 +358,18 @@ class ImportarController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Guía de ingreso creada correctamente',
-                'comprobante_id' => $comprobante->id
+                'comprobante_id' => $comprobante->id,
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al crear guía: ' . $e->getMessage()
+                'message' => 'Error al crear guía: '.$e->getMessage(),
             ], 500);
         }
     }
+
     public function promediar_costos(Request $request)
     {
         $request->validate([
@@ -392,7 +400,7 @@ class ImportarController extends Controller
                 ->whereIn('id', $request->ids)
                 ->update([
                     'precio' => $precioPromedio,
-                    'total_sist' => DB::raw("ROUND($precioPromedio * cantidad, 2)")
+                    'total_sist' => DB::raw("ROUND($precioPromedio * cantidad, 2)"),
                 ]);
 
             DB::commit();
@@ -403,9 +411,10 @@ class ImportarController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage(),
+                'message' => 'Error: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -432,7 +441,7 @@ class ImportarController extends Controller
                     'prod_id' => $validated['prod_id'],
                     'prod_unidad_id' => $validated['prod_unidad_id'],
                     'factor' => $validated['factor'],
-                    'estado' => 1
+                    'estado' => 1,
                 ]
             );
 
@@ -443,20 +452,21 @@ class ImportarController extends Controller
                 'success' => true,
                 'message' => 'Relación actualizada correctamente',
                 'import_art' => $importArt,
-                'registros_actualizados' => $actualizadas
+                'registros_actualizados' => $actualizadas,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Error al actualizar: ' . $e->getMessage()
+                'message' => 'Error al actualizar: '.$e->getMessage(),
             ], 500);
         }
     }
-    private function actualizar_relaciones_import_fact(?string $prov_id = null)
-{
-    // Optimización: UPDATE con JOIN en una sola query
-    // Solo actualizar facturas con estado=1 (con detalle)
-    $sql = "
+
+    public function actualizar_relaciones_import_fact(?string $prov_id = null)
+    {
+        // Optimización: UPDATE con JOIN en una sola query
+        // Solo actualizar facturas con estado=1 (con detalle)
+        $sql = '
         UPDATE import_fact_det AS det
         INNER JOIN import_fact AS fact ON det.idfact = fact.id
         INNER JOIN import_art AS art ON det.cod_prod = art.cod_prod AND fact.prov_id = art.prov_id
@@ -466,30 +476,28 @@ class ImportarController extends Controller
             det.precio = (det.total_sist / NULLIF(det.cantidad_ini, 0)) / NULLIF(art.factor, 0),
             det.cantidad = det.cantidad_ini * art.factor
         WHERE fact.estado = 1
-    ";
-    
-    // Si se especifica proveedor, solo actualizar ese proveedor
-    if ($prov_id !== null) {
-        $sql .= " AND fact.prov_id = ?";
-        $actualizadas = DB::update($sql, [$prov_id]);
-    } else {
-        $actualizadas = DB::update($sql);
+    ';
+
+        // Si se especifica proveedor, solo actualizar ese proveedor
+        if ($prov_id !== null) {
+            $sql .= ' AND fact.prov_id = ?';
+            $actualizadas = DB::update($sql, [$prov_id]);
+        } else {
+            $actualizadas = DB::update($sql);
+        }
+
+        return $actualizadas;
     }
-    
-    return $actualizadas;
-}
-
-
 
     // METODOS LTERNATIVOS
     public function procesarFactura(Request $request)
     {
-        if (!$request->hasFile('factura_html') || !$request->file('factura_html')->isValid()) {
+        if (! $request->hasFile('factura_html') || ! $request->file('factura_html')->isValid()) {
             return response()->json(['status' => 400, 'message' => 'Error al subir el archivo.']);
         }
 
         // Instanciar la librería personalizada
-        $htmlParser = new SimpleHtmlDom();
+        $htmlParser = new SimpleHtmlDom;
 
         // Leer el archivo HTML
         $htmlContent = file_get_contents($request->file('factura_html')->getRealPath());
@@ -497,7 +505,7 @@ class ImportarController extends Controller
         // Parsear el HTML usando str_get_html()
         $html = $htmlParser->strGetHtml($htmlContent);
 
-        if (!$html) {
+        if (! $html) {
             return response()->json(['status' => 400, 'message' => 'Error al procesar el HTML.']);
         }
 
@@ -542,12 +550,12 @@ class ImportarController extends Controller
                         return $item['precio_unitario'] * $item['cantidad'];
                     }, $detallesProductos)),
                     'estado' => 0,
-                    'prov_id' => $entidad_comercial_id
+                    'prov_id' => $entidad_comercial_id,
                 ]
             );
             if ($factura->wasRecentlyCreated) {
                 $factura->update([
-                    'desRazonSocialEmis' => $dataFacturaCompleta['razon_social_emisor'] ?? ''
+                    'desRazonSocialEmis' => $dataFacturaCompleta['razon_social_emisor'] ?? '',
                 ]);
             }
             $i = 0;
@@ -555,7 +563,7 @@ class ImportarController extends Controller
                 $totalBruto = round($item['valor_unitario'] * $item['cantidad'], 4);
                 $totalNeto = round($item['precio_unitario'] * $item['cantidad'], 4);
                 $igv = $totalNeto - $totalBruto;
-                $codigoProd = !empty($item['codigo']) && $item['codigo'] !== '-' ? $item['codigo'] : substr(md5(trim($item['descripcion'])), 0, 30);
+                $codigoProd = ! empty($item['codigo']) && $item['codigo'] !== '-' ? $item['codigo'] : substr(md5(trim($item['descripcion'])), 0, 30);
 
                 return [
                     'id' => ++$i,
@@ -565,16 +573,17 @@ class ImportarController extends Controller
                     'cantidad_ini' => (int) $item['cantidad'],
                     'cantidad' => (int) $item['cantidad'],
                     'precio' => floatval($item['precio_unitario']),
-                    'total' =>  $item['valor_unitario'] == 0 ? 0 : $totalBruto,
-                    'total_sist' =>  $totalNeto,
+                    'total' => $item['valor_unitario'] == 0 ? 0 : $totalBruto,
+                    'total_sist' => $totalNeto,
                     'total_igv' => $igv,
-                    'igv' => 1
+                    'igv' => 1,
                 ];
-            },  $detallesProductos);
+            }, $detallesProductos);
 
             ImportFactDet::insert($productos);
         }
         $this->actualizar_relaciones_import_fact();
+
         return response()->json(['status' => 200, 'message' => 'Factura importada con éxito.']);
     }
 
@@ -585,6 +594,7 @@ class ImportarController extends Controller
         $text = mb_strtoupper($text, 'UTF-8');
         $text = str_replace(['Á', 'É', 'Í', 'Ó', 'Ú', 'Ü'], ['A', 'E', 'I', 'O', 'U', 'U'], $text);
         $text = preg_replace('/\s+/', '-', $text);
+
         return preg_replace('/[^A-Z0-9-]/', '', $text);
     }
 
@@ -612,10 +622,18 @@ class ImportarController extends Controller
                             $clave2 = $this->normalizeText(trim(str_replace(':', '', $celdas[3]->plaintext)));
                             $valor2 = trim(str_replace(':', '', $celdas[4]->plaintext));
 
-                            if ($clave1 === 'TIPO-DE-COMPROBANTE') $datos['tipo_comprobante'] = $valor1;
-                            if ($clave1 === 'FECHA-DE-EMISION') $datos['fecha_emision'] = $valor1;
-                            if ($clave2 === 'NUMERO') $datos['numero'] = $valor2;
-                            if ($clave2 === 'MONEDA') $datos['moneda'] = $valor2;
+                            if ($clave1 === 'TIPO-DE-COMPROBANTE') {
+                                $datos['tipo_comprobante'] = $valor1;
+                            }
+                            if ($clave1 === 'FECHA-DE-EMISION') {
+                                $datos['fecha_emision'] = $valor1;
+                            }
+                            if ($clave2 === 'NUMERO') {
+                                $datos['numero'] = $valor2;
+                            }
+                            if ($clave2 === 'MONEDA') {
+                                $datos['moneda'] = $valor2;
+                            }
                         }
                     }
                 }
@@ -628,10 +646,14 @@ class ImportarController extends Controller
                             $clave = $this->normalizeText(trim(str_replace(':', '', $celdas[0]->plaintext)));
                             $valor = trim(str_replace(':', '', $celdas[1]->plaintext));
 
-                            if ($clave === 'RUC') $datos['ruc_emisor'] = $valor;
-                            if ($clave === 'DOMICILIO-FISCAL') $datos['direccion_emisor'] = $valor;
+                            if ($clave === 'RUC') {
+                                $datos['ruc_emisor'] = $valor;
+                            }
+                            if ($clave === 'DOMICILIO-FISCAL') {
+                                $datos['direccion_emisor'] = $valor;
+                            }
                             if ($clave === 'RAZON-SOCIAL') {
-                                if (!isset($datos['razon_social_emisor'])) {
+                                if (! isset($datos['razon_social_emisor'])) {
                                     $datos['razon_social_emisor'] = $valor;
                                 } else {
                                     $datos['razon_social_cliente'][] = $valor;
@@ -647,13 +669,18 @@ class ImportarController extends Controller
                         if (count($celdas) >= 2) {
                             $clave = $this->normalizeText(trim(str_replace(':', '', $celdas[0]->plaintext)));
                             $valor = trim(str_replace(':', '', $celdas[1]->plaintext));
-                            if ($clave === 'RAZON-SOCIAL') $datos['razon_social_cliente'] = $valor;
-                            if ($clave === 'NUMERO-DE-DOCUMENTO') $datos['ruc_cliente'] = $valor;
+                            if ($clave === 'RAZON-SOCIAL') {
+                                $datos['razon_social_cliente'] = $valor;
+                            }
+                            if ($clave === 'NUMERO-DE-DOCUMENTO') {
+                                $datos['ruc_cliente'] = $valor;
+                            }
                         }
                     }
                 }
             }
         }
+
         return $datos;
     }
 
@@ -661,10 +688,14 @@ class ImportarController extends Controller
     {
         $productos = [];
         $tablaProductos = $html->find('table.form-table', 1);
-        if (!$tablaProductos) return $productos;
+        if (! $tablaProductos) {
+            return $productos;
+        }
 
         foreach ($tablaProductos->find('tr') as $i => $fila) {
-            if ($i === 0) continue;
+            if ($i === 0) {
+                continue;
+            }
 
             $celdas = $fila->find('td');
             if (count($celdas) >= 8) {
@@ -680,45 +711,49 @@ class ImportarController extends Controller
                 ];
             }
         }
+
         return $productos;
     }
+
     public function cambiar_monto(Request $request)
     {
         try {
             $validated = $request->validate([
                 'idfact' => 'required|integer|exists:import_fact,id',
-                'total' => 'required|numeric|min:0.01'
+                'total' => 'required|numeric|min:0.01',
             ]);
             $factura = ImportFact::findOrFail($validated['idfact']);
             $montoAnterior = $factura->total;
             $factura->total = $validated['total'];
             $factura->save();
+
             return response()->json([
                 'success' => true,
                 'message' => 'Monto actualizado correctamente',
                 'data' => [
                     'nuevo_monto' => $factura->total,
-                    'factura_id' => $factura->id
-                ]
+                    'factura_id' => $factura->id,
+                ],
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Error de validación',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Factura no encontrada'
+                'message' => 'Factura no encontrada',
             ], 404);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Error al actualizar el monto: ' . $e->getMessage()
+                'message' => 'Error al actualizar el monto: '.$e->getMessage(),
             ], 500);
         }
     }
+
     public function actualizaProd(Request $request)
     {
         try {
@@ -727,7 +762,7 @@ class ImportarController extends Controller
                 'id' => 'required|integer|exists:import_fact_det,id',
                 'idfact' => 'required|integer|exists:import_fact,id',
                 'cantidad' => 'required|numeric|min:0.01',
-                'total' => 'required|numeric|min:0.01'
+                'total' => 'required|numeric|min:0.01',
             ]);
 
             // Calcular el precio unitario
@@ -739,39 +774,41 @@ class ImportarController extends Controller
                 ->where('idfact', $validated['idfact'])
                 ->update([
                     'precio' => $precio,
-                    'total_sist' => $validated['total']
+                    'total_sist' => $validated['total'],
                 ]);
             if ($affected === 0) {
                 throw new \Exception('No se encontró el registro para actualizar');
             }
+
             return response()->json([
                 'success' => true,
                 'message' => 'Producto actualizado correctamente',
                 'data' => [
                     'precio' => $precio,
-                    'total_sist' => $validated['total']
-                ]
+                    'total_sist' => $validated['total'],
+                ],
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Error de validación',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Error al actualizar: ' . $e->getMessage()
+                'message' => 'Error al actualizar: '.$e->getMessage(),
             ], 500);
         }
     }
+
     public function eliminaProd(Request $request)
     {
         try {
             // Validar los datos de entrada (solo necesitamos el ID)
             $validated = $request->validate([
                 'id' => 'required|integer|exists:import_fact_det,id',
-                'idfact' => 'required|integer|exists:import_fact,id'
+                'idfact' => 'required|integer|exists:import_fact,id',
             ]);
 
             // Eliminar el registro
@@ -789,22 +826,23 @@ class ImportarController extends Controller
                 'message' => 'Producto eliminado correctamente',
                 'data' => [
                     'id' => $validated['id'],
-                    'idfact' => $validated['idfact']
-                ]
+                    'idfact' => $validated['idfact'],
+                ],
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Error de validación',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Error al eliminar: ' . $e->getMessage()
+                'message' => 'Error al eliminar: '.$e->getMessage(),
             ], 500);
         }
     }
+
     // En tu controlador (ImportController o similar)
     public function actualizarUnidad(Request $request)
     {
@@ -814,7 +852,7 @@ class ImportarController extends Controller
                 'id' => 'required|integer',
                 'idfact' => 'required|integer',
                 'prod_unidad_id' => 'required|integer',
-                'factor_conversion' => 'required|numeric|min:0.01'
+                'factor_conversion' => 'required|numeric|min:0.01',
             ]);
 
             // 1. Obtener el detalle de factura
@@ -839,20 +877,20 @@ class ImportarController extends Controller
                 'prod_unidad_id' => $nuevaUnidad->prod_unidad_id,
                 'cantidad' => $nuevaCantidad,
                 'precio' => $nuevoPrecio,
-                'total_sist' => $nuevoTotal
+                'total_sist' => $nuevoTotal,
             ]);
 
             // 5. Actualizar o crear registro en ImportArt
             ImportArt::updateOrCreate(
                 [
                     'prov_id' => $detalle->factura->prov_id,
-                    'cod_prod' => $detalle->cod_prod
+                    'cod_prod' => $detalle->cod_prod,
                 ],
                 [
                     'prod_id' => $detalle->prod_id,
                     'prod_unidad_id' => $nuevaUnidad->prod_unidad_id,
                     'factor' => $validated['factor_conversion'],
-                    'estado' => 1
+                    'estado' => 1,
                 ]
             );
 
@@ -865,14 +903,15 @@ class ImportarController extends Controller
                     'precio' => $nuevoPrecio,
                     'total_sist' => $nuevoTotal,
                     'unidad' => $nuevaUnidad->medida->medida_codigo_unidad,
-                    'factor_conversion' => $validated['factor_conversion']
-                ]
+                    'factor_conversion' => $validated['factor_conversion'],
+                ],
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al actualizar unidad: ' . $e->getMessage()
+                'message' => 'Error al actualizar unidad: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -881,7 +920,7 @@ class ImportarController extends Controller
     {
         $request->validate([
             'detalle_id' => 'required|integer|exists:import_fact_det,id',
-            'product_id' => 'required|integer|exists:productos,prod_id'
+            'product_id' => 'required|integer|exists:productos,prod_id',
         ]);
 
         DB::beginTransaction();
@@ -897,20 +936,20 @@ class ImportarController extends Controller
             // Actualizar el detalle
             $detalle->update([
                 'prod_id' => $request->product_id,
-                'prod_unidad_id' => $unidad->prod_unidad_id
+                'prod_unidad_id' => $unidad->prod_unidad_id,
             ]);
 
             // Crear o actualizar la relación en ImportArt
             ImportArt::updateOrCreate(
                 [
                     'prov_id' => $factura->prov_id,
-                    'cod_prod' => $detalle->cod_prod
+                    'cod_prod' => $detalle->cod_prod,
                 ],
                 [
                     'prod_id' => $request->product_id,
                     'prod_unidad_id' => $unidad->prod_unidad_id,
                     'factor' => 1, // Factor inicial
-                    'estado' => 1
+                    'estado' => 1,
                 ]
             );
 
@@ -918,20 +957,22 @@ class ImportarController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Producto asociado correctamente'
+                'message' => 'Producto asociado correctamente',
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al asociar producto: ' . $e->getMessage()
+                'message' => 'Error al asociar producto: '.$e->getMessage(),
             ], 500);
         }
     }
+
     public function regenerarCodigos(Request $request)
     {
         $request->validate([
-            'idfact' => 'required|integer|exists:import_fact_det,idfact'
+            'idfact' => 'required|integer|exists:import_fact_det,idfact',
         ]);
 
         try {
@@ -939,74 +980,165 @@ class ImportarController extends Controller
 
             foreach ($items as $item) {
                 $item->update([
-                    'cod_prod' => substr(md5($item->des_prod), 0, 30)
+                    'cod_prod' => substr(md5($item->des_prod), 0, 30),
                 ]);
             }
 
             return response()->json([
                 'success' => true,
                 'message' => 'Códigos regenerados correctamente',
-                'count' => $items->count()
+                'count' => $items->count(),
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Error al regenerar códigos: ' . $e->getMessage()
+                'message' => 'Error al regenerar códigos: '.$e->getMessage(),
             ], 500);
         }
     }
-    public function eliminaItems(Request $request)
-{
-    try {
-        // Validar los datos de entrada (solo necesitamos el ID)
-        $validated = $request->validate([
-            'idfact' => 'required|integer|exists:import_fact,id'
-        ]);
 
-        // Verificar que no tenga guía (estado != 2)
-        $factura = \App\Models\ImportFact::find($validated['idfact']);
-        
-        if ($factura->estado == 2 || $factura->nro_guia !== null) {
+    /**
+     * Genera códigos únicos para una colección de items
+     * Usa MD5 de la descripción + timestamp para garantizar unicidad
+     */
+    private function generarCodigosUnicos($items)
+    {
+        $codigosUsados = [];
+
+        foreach ($items as $index => $item) {
+            $intentos = 0;
+            $codigoGenerado = null;
+
+            // Generar código único
+            do {
+                if ($intentos === 0) {
+                    // Primer intento: MD5 de la descripción
+                    $codigoGenerado = substr(md5($item->des_prod), 0, 30);
+                } else {
+                    // Intentos subsecuentes: agregar índice o timestamp
+                    $codigoGenerado = substr(md5($item->des_prod.$index.$intentos.microtime()), 0, 30);
+                }
+                $intentos++;
+            } while (in_array($codigoGenerado, $codigosUsados) && $intentos < 10);
+
+            $codigosUsados[] = $codigoGenerado;
+
+            $item->update([
+                'cod_prod' => $codigoGenerado,
+            ]);
+        }
+    }
+
+    /**
+     * Valida y corrige automáticamente códigos problemáticos después de importar
+     * Se llama automáticamente cuando se detectan códigos inválidos o duplicados
+     */
+    public function autoCorregirCodigos($idfact)
+    {
+        try {
+            $items = ImportFactDet::where('idfact', $idfact)->get();
+
+            if ($items->isEmpty()) {
+                return ['corregidos' => false];
+            }
+
+            // Detectar códigos problemáticos
+            $codigosInvalidos = $items->filter(function ($item) {
+                $codigo = $item->cod_prod;
+
+                // Código inválido si es null, vacío, guión, o solo símbolos
+                return ! $codigo || $codigo === 'null' || $codigo === '' || $codigo === '-'
+                    || (! is_numeric($codigo) && preg_match('/^[^a-zA-Z0-9]+$/', $codigo))
+                    || (is_numeric($codigo) && floatval($codigo) <= 0);
+            });
+
+            // Detectar duplicados
+            $codigosCont = [];
+            foreach ($items as $item) {
+                $codigo = $item->cod_prod;
+                if ($codigo && $codigo !== 'null' && $codigo !== '') {
+                    $codigosCont[$codigo] = ($codigosCont[$codigo] ?? 0) + 1;
+                }
+            }
+            $hayDuplicados = collect($codigosCont)->filter(fn ($count) => $count > 1)->isNotEmpty();
+
+            // Si hay problemas, regenerar todos los códigos
+            if ($codigosInvalidos->isNotEmpty() || $hayDuplicados) {
+                // \Log::info("Auto-corrigiendo códigos para factura {$idfact}: ".
+                //           "{$codigosInvalidos->count()} inválidos, ".
+                //           ($hayDuplicados ? 'duplicados detectados' : 'sin duplicados'));
+
+                $this->generarCodigosUnicos($items);
+
+                return [
+                    'corregidos' => true,
+                    'invalidos' => $codigosInvalidos->count(),
+                    'duplicados' => $hayDuplicados,
+                ];
+            }
+
+            return ['corregidos' => false];
+
+        } catch (\Exception $e) {
+            \Log::error('Error al auto-corregir códigos: '.$e->getMessage());
+
+            return ['corregidos' => false, 'error' => $e->getMessage()];
+        }
+    }
+
+    public function eliminaItems(Request $request)
+    {
+        try {
+            // Validar los datos de entrada (solo necesitamos el ID)
+            $validated = $request->validate([
+                'idfact' => 'required|integer|exists:import_fact,id',
+            ]);
+
+            // Verificar que no tenga guía (estado != 2)
+            $factura = \App\Models\ImportFact::find($validated['idfact']);
+
+            if ($factura->estado == 2 || $factura->nro_guia !== null) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No se puede eliminar items de una factura ya ingresada (con guía)',
+                ], 422);
+            }
+
+            // Eliminar el registro
+            $deleted = DB::table('import_fact_det')
+                ->where('idfact', $validated['idfact'])
+                ->delete();
+
+            if ($deleted === 0) {
+                throw new \Exception('No se encontraron items para eliminar');
+            }
+
+            // Volver a estado 0 (sin detalle) para permitir re-descarga
+            DB::table('import_fact')
+                ->where('id', $validated['idfact'])
+                ->update(['estado' => 0]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Items eliminados correctamente. Puede volver a descargar el detalle.',
+                'data' => [
+                    'idfact' => $validated['idfact'],
+                ],
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'No se puede eliminar items de una factura ya ingresada (con guía)'
+                'message' => 'Error de validación',
+                'errors' => $e->errors(),
             ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al eliminar: '.$e->getMessage(),
+            ], 500);
         }
-
-        // Eliminar el registro
-        $deleted = DB::table('import_fact_det')
-            ->where('idfact', $validated['idfact'])
-            ->delete();
-
-        if ($deleted === 0) {
-            throw new \Exception('No se encontraron items para eliminar');
-        }
-
-        // Volver a estado 0 (sin detalle) para permitir re-descarga
-        DB::table('import_fact')
-            ->where('id', $validated['idfact'])
-            ->update(['estado' => 0]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Items eliminados correctamente. Puede volver a descargar el detalle.',
-            'data' => [
-                'idfact' => $validated['idfact']
-            ]
-        ]);
-    } catch (\Illuminate\Validation\ValidationException $e) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Error de validación',
-            'errors' => $e->errors()
-        ], 422);
-    } catch (\Exception $e) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Error al eliminar: ' . $e->getMessage()
-        ], 500);
     }
-}
+
     public function aplicar_bonificacion(Request $request)
     {
         try {
@@ -1015,7 +1147,7 @@ class ImportarController extends Controller
                 'ids.*' => 'integer|distinct',
                 'idfact' => 'required|integer',
                 'idb' => 'required|integer',
-                'idund' => 'required|integer'
+                'idund' => 'required|integer',
             ]);
 
             // 1. Verificar existencia del producto de bonificación y su unidad
@@ -1023,9 +1155,9 @@ class ImportarController extends Controller
                 ->where('medida_id', $validated['idund'])
                 ->first();
 
-            if (!$productoUnidad) {
-                $productoNombre = optional($productoUnidad->producto)->nombre ?? 'ID ' . $validated['idb'];
-                $medidaNombre = optional($productoUnidad->medida)->nombre ?? 'ID ' . $validated['idund'];
+            if (! $productoUnidad) {
+                $productoNombre = optional($productoUnidad->producto)->nombre ?? 'ID '.$validated['idb'];
+                $medidaNombre = optional($productoUnidad->medida)->nombre ?? 'ID '.$validated['idund'];
                 throw new \Exception("El producto {$productoNombre} no tiene configurada la unidad {$medidaNombre}");
             }
 
@@ -1042,7 +1174,7 @@ class ImportarController extends Controller
                     array_merge($validated['ids'], [$validated['idb']]),
                     $items->pluck('id')->toArray()
                 );
-                throw new \Exception("IDs no encontrados: " . implode(', ', $faltantes));
+                throw new \Exception('IDs no encontrados: '.implode(', ', $faltantes));
             }
 
             $itemBonificacion = $items->firstWhere('id', $validated['idb']);
@@ -1051,7 +1183,7 @@ class ImportarController extends Controller
             // 4. Validar montos
             $totalADescontar = $itemsADescontar->sum('total');
             if ($totalADescontar <= 0) {
-                throw new \Exception("No hay monto total disponible para aplicar el descuento");
+                throw new \Exception('No hay monto total disponible para aplicar el descuento');
             }
 
             $valorBonificacion = $costoBonificacion * $itemBonificacion->cantidad;
@@ -1063,7 +1195,7 @@ class ImportarController extends Controller
                 // Actualizar item de bonificación
                 $itemBonificacion->update([
                     'precio' => $costoBonificacion,
-                    'total_sist' => $valorBonificacion
+                    'total_sist' => $valorBonificacion,
                 ]);
 
                 // Aplicar descuentos proporcionales
@@ -1079,7 +1211,7 @@ class ImportarController extends Controller
                     $item->update([
                         'total' => $nuevoTotal,
                         'precio' => $nuevoTotal / $item->cantidad,
-                        'total_sist' => $nuevoTotal
+                        'total_sist' => $nuevoTotal,
                     ]);
                 }
 
@@ -1092,8 +1224,8 @@ class ImportarController extends Controller
                         'items_actualizados' => $items->count(),
                         'valor_bonificacion' => $valorBonificacion,
                         'descuento_total' => $valorBonificacion,
-                        'distribucion_proporcional' => true
-                    ]
+                        'distribucion_proporcional' => true,
+                    ],
                 ]);
             } catch (\Exception $e) {
                 DB::rollBack();
@@ -1103,12 +1235,12 @@ class ImportarController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Error de validación',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Error al aplicar bonificación: ' . $e->getMessage()
+                'message' => 'Error al aplicar bonificación: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -1117,10 +1249,10 @@ class ImportarController extends Controller
     {
         try {
             $validated = $request->validate([
-                'adicional' => 'required|numeric|min:0.01',
+                'adicional' => 'required|numeric',
                 'idfact' => 'required|integer|exists:import_fact,id',
                 'ids' => 'sometimes|array',
-                'ids.*' => 'integer|exists:import_fact_det,id,idfact,' . $request->idfact
+                'ids.*' => 'integer|exists:import_fact_det,id,idfact,'.$request->idfact,
             ]);
 
             // Base query para obtener items
@@ -1128,7 +1260,7 @@ class ImportarController extends Controller
                 ->where('total', '>', 0);
 
             // Filtrar por IDs específicos si se proporcionaron
-            if (!empty($validated['ids'])) {
+            if (! empty($validated['ids'])) {
                 $query->whereIn('id', $validated['ids']);
             }
 
@@ -1139,7 +1271,7 @@ class ImportarController extends Controller
                     'success' => false,
                     'message' => empty($validated['ids'])
                         ? 'La factura no contiene productos válidos'
-                        : 'Los productos seleccionados no son válidos para aplicar el adicional'
+                        : 'Los productos seleccionados no son válidos para aplicar el adicional',
                 ], 400);
             }
 
@@ -1159,12 +1291,17 @@ class ImportarController extends Controller
                 $nuevoTotal = $item->total + $aumento;
                 $totalAplicado += $aumento;
 
+                // Formatear el texto del adicional con signo apropiado
+                $signo = $aumento >= 0 ? '+' : '';
+                $textoAdicional = 'Adicional: '.$signo.number_format($aumento, 2);
+
                 $item->update([
+                    'total' => $nuevoTotal,
                     'total_sist' => $nuevoTotal,
                     'precio' => $nuevoTotal / $item->cantidad,
                     'observacion' => isset($item->observacion)
-                        ? $item->observacion . ' | Adicional: +' . $aumento
-                        : 'Adicional: +' . $aumento
+                        ? $item->observacion.' | '.$textoAdicional
+                        : $textoAdicional,
                 ]);
             }
 
@@ -1179,19 +1316,19 @@ class ImportarController extends Controller
                         ? 'toda_la_factura'
                         : 'productos_seleccionados',
                     'total_antes' => $totalSeleccionado,
-                    'total_despues' => $totalSeleccionado + $montoAdicional
-                ]
+                    'total_despues' => $totalSeleccionado + $montoAdicional,
+                ],
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Error de validación',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Error al aplicar adicional: ' . $e->getMessage()
+                'message' => 'Error al aplicar adicional: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -1202,17 +1339,17 @@ class ImportarController extends Controller
         $tipoDoc = $request->get('tipoDoc');
         $nroFactura = $request->get('nroFactura');
         $tipoData = $request->get('tipoData', '2');
-        
-        if (!$ruc || !$tipoDoc || !$nroFactura) {
+
+        if (! $ruc || ! $tipoDoc || ! $nroFactura) {
             return response('Parámetros faltantes', 400);
         }
-        
+
         $tipoDoc = $tipoDoc == '07' ? 'F7' : $tipoDoc;
-        
+
         // PASO 1: Intentar obtener HTML desde SUNAT
-        $sireSunatController = new SireSunatController();
+        $sireSunatController = new SireSunatController;
         $html = $sireSunatController->getComprobanteHtml($ruc, $tipoDoc, $nroFactura, $tipoData);
-        
+
         if ($html) {
             // Agregar estilos para impresión
             $printStyles = '
@@ -1237,45 +1374,45 @@ class ImportarController extends Controller
             </style>
             <button class="print-btn no-print" onclick="window.print()">Imprimir</button>
             ';
-            
-            $html = str_replace('</head>', $printStyles . '</head>', $html);
-            
+
+            $html = str_replace('</head>', $printStyles.'</head>', $html);
+
             return response($html)->header('Content-Type', 'text/html');
         }
-        
+
         // PASO 2: Si SUNAT falló, intentar con Factiliza
         \Log::warning("SUNAT no devolvió HTML para {$nroFactura}. Intentando con Factiliza...");
-        
+
         try {
             // Separar serie y número
             $parts = explode('-', $nroFactura);
             if (count($parts) < 2) {
                 return response('Formato de factura inválido', 400);
             }
-            
+
             $serie = $parts[0];
             $numero = $parts[1];
-            
+
             // Obtener datos desde Factiliza (SOLO VISTA, sin guardar)
-            $factilizaService = new \App\Services\FactilizaBackupService();
+            $factilizaService = new \App\Services\FactilizaBackupService;
             $datosFactiliza = $factilizaService->getComprobanteSoloVista($ruc, $tipoDoc, $serie, $numero);
-            
+
             if ($datosFactiliza) {
                 // Generar HTML con los datos de Factiliza
                 $htmlFactiliza = $this->generarHtmlDesdeFactiliza($datosFactiliza);
-                
+
                 \Log::info("HTML generado desde Factiliza para {$nroFactura}");
-                
+
                 return response($htmlFactiliza)->header('Content-Type', 'text/html');
             }
-            
+
         } catch (\Exception $e) {
-            \Log::error("Error al obtener HTML desde Factiliza: " . $e->getMessage());
+            \Log::error('Error al obtener HTML desde Factiliza: '.$e->getMessage());
         }
-        
+
         return response('Comprobante no encontrado en SUNAT ni en Factiliza', 404);
     }
-    
+
     /**
      * Genera HTML para visualizar comprobante desde datos de Factiliza
      */
@@ -1284,29 +1421,29 @@ class ImportarController extends Controller
         // Extraer datos del comprobante
         $rucEmisor = $data['numeroRuc'] ?? 'N/A';
         $razonSocial = $data['razonSocial'] ?? 'N/A';
-        $direccion = ($data['nombreCalle'] ?? '') . ', ' . ($data['nombreDistrito'] ?? '') . ', ' . ($data['nombreProvincia'] ?? '');
-        
+        $direccion = ($data['nombreCalle'] ?? '').', '.($data['nombreDistrito'] ?? '').', '.($data['nombreProvincia'] ?? '');
+
         $tipoDoc = $data['tipoComprobante'] ?? '01';
         $tipoDocNombre = $tipoDoc == '01' ? 'FACTURA ELECTRÓNICA' : ($tipoDoc == '03' ? 'BOLETA ELECTRÓNICA' : 'COMPROBANTE');
         $serie = $data['serieComprobante'] ?? '';
         $numero = $data['numeroComprobante'] ?? '';
         $fechaEmision = $data['fechaEmision'] ?? 'N/A';
         $fechaVencimiento = $data['fechaVencimiento'] ?? '-';
-        
+
         $moneda = $data['codigoMoneda'] ?? 'PEN';
         $simboloMoneda = $data['simboloMoneda'] ?? 'S/';
-        
+
         $tipoDocCliente = $data['tipoDocumentoCliente'] ?? '6';
         $numDocCliente = $data['numeroDocumentoCliente'] ?? '';
         $nombreCliente = $data['nombreCliente'] ?? '';
-        
+
         $subtotal = number_format($data['totalValorVenta'] ?? 0, 2);
         $igv = number_format($data['totalIGV'] ?? 0, 2);
         $total = number_format($data['montoTotalGeneral'] ?? 0, 2);
         $totalTexto = $data['montoTotalTexto'] ?? '';
-        
+
         $items = $data['detalleComprobanteBean'] ?? [];
-        
+
         $html = '
         <!DOCTYPE html>
         <html>
@@ -1365,8 +1502,8 @@ class ImportarController extends Controller
             
             <div class="container">
                 <div class="header">
-                    <h2>' . $tipoDocNombre . '</h2>
-                    <h3>' . $serie . '-' . $numero . '</h3>
+                    <h2>'.$tipoDocNombre.'</h2>
+                    <h3>'.$serie.'-'.$numero.'</h3>
                     <span class="badge no-print">Fuente: Factiliza</span>
                 </div>
                 
@@ -1374,15 +1511,15 @@ class ImportarController extends Controller
                     <h3 style="margin-top: 0;">EMISOR</h3>
                     <div class="info-row">
                         <div class="info-label">RUC:</div>
-                        <div class="info-value">' . $rucEmisor . '</div>
+                        <div class="info-value">'.$rucEmisor.'</div>
                     </div>
                     <div class="info-row">
                         <div class="info-label">Razón Social:</div>
-                        <div class="info-value">' . $razonSocial . '</div>
+                        <div class="info-value">'.$razonSocial.'</div>
                     </div>
                     <div class="info-row">
                         <div class="info-label">Dirección:</div>
-                        <div class="info-value">' . $direccion . '</div>
+                        <div class="info-value">'.$direccion.'</div>
                     </div>
                 </div>
                 
@@ -1390,11 +1527,11 @@ class ImportarController extends Controller
                     <h3 style="margin-top: 0;">CLIENTE</h3>
                     <div class="info-row">
                         <div class="info-label">Documento:</div>
-                        <div class="info-value">' . ($tipoDocCliente == '6' ? 'RUC' : 'DNI') . ': ' . $numDocCliente . '</div>
+                        <div class="info-value">'.($tipoDocCliente == '6' ? 'RUC' : 'DNI').': '.$numDocCliente.'</div>
                     </div>
                     <div class="info-row">
                         <div class="info-label">Nombre:</div>
-                        <div class="info-value">' . $nombreCliente . '</div>
+                        <div class="info-value">'.$nombreCliente.'</div>
                     </div>
                 </div>
                 
@@ -1402,15 +1539,15 @@ class ImportarController extends Controller
                     <h3 style="margin-top: 0;">DATOS DEL COMPROBANTE</h3>
                     <div class="info-row">
                         <div class="info-label">Fecha Emisión:</div>
-                        <div class="info-value">' . $fechaEmision . '</div>
+                        <div class="info-value">'.$fechaEmision.'</div>
                     </div>
                     <div class="info-row">
                         <div class="info-label">Fecha Vencimiento:</div>
-                        <div class="info-value">' . $fechaVencimiento . '</div>
+                        <div class="info-value">'.$fechaVencimiento.'</div>
                     </div>
                     <div class="info-row">
                         <div class="info-label">Moneda:</div>
-                        <div class="info-value">' . $moneda . '</div>
+                        <div class="info-value">'.$moneda.'</div>
                     </div>
                 </div>
                 
@@ -1427,24 +1564,24 @@ class ImportarController extends Controller
                         </tr>
                     </thead>
                     <tbody>';
-        
+
         // Agregar items
         foreach ($items as $index => $item) {
             $cantidad = $item['cantidad'] ?? '0';
             $precioUnit = number_format($item['valorVtaUnitario'] ?? 0, 2);
             $totalItem = number_format(($item['cantidad'] ?? 0) * ($item['valorVtaUnitario'] ?? 0), 2);
-            
+
             $html .= '
                         <tr>
-                            <td class="text-center">' . ($index + 1) . '</td>
-                            <td>' . ($item['codigoItem'] ?? '-') . '</td>
-                            <td>' . ($item['descripcion'] ?? '') . '</td>
-                            <td class="text-center">' . $cantidad . '</td>
-                            <td class="text-right">' . $simboloMoneda . ' ' . $precioUnit . '</td>
-                            <td class="text-right">' . $simboloMoneda . ' ' . $totalItem . '</td>
+                            <td class="text-center">'.($index + 1).'</td>
+                            <td>'.($item['codigoItem'] ?? '-').'</td>
+                            <td>'.($item['descripcion'] ?? '').'</td>
+                            <td class="text-center">'.$cantidad.'</td>
+                            <td class="text-right">'.$simboloMoneda.' '.$precioUnit.'</td>
+                            <td class="text-right">'.$simboloMoneda.' '.$totalItem.'</td>
                         </tr>';
         }
-        
+
         $html .= '
                     </tbody>
                 </table>
@@ -1452,19 +1589,19 @@ class ImportarController extends Controller
                 <div class="totals">
                     <div class="totals-row">
                         <div class="totals-label">SUBTOTAL:</div>
-                        <div class="totals-value">' . $simboloMoneda . ' ' . $subtotal . '</div>
+                        <div class="totals-value">'.$simboloMoneda.' '.$subtotal.'</div>
                     </div>
                     <div class="totals-row">
                         <div class="totals-label">IGV (18%):</div>
-                        <div class="totals-value">' . $simboloMoneda . ' ' . $igv . '</div>
+                        <div class="totals-value">'.$simboloMoneda.' '.$igv.'</div>
                     </div>
                     <div class="totals-row total-final">
                         <div class="totals-label">TOTAL:</div>
-                        <div class="totals-value">' . $simboloMoneda . ' ' . $total . '</div>
+                        <div class="totals-value">'.$simboloMoneda.' '.$total.'</div>
                     </div>
                     <div class="totals-row">
                         <div class="totals-label"></div>
-                        <div class="totals-value" style="font-size: 0.9em; font-style: italic;">' . $totalTexto . '</div>
+                        <div class="totals-value" style="font-size: 0.9em; font-style: italic;">'.$totalTexto.'</div>
                     </div>
                 </div>
                 
@@ -1475,7 +1612,90 @@ class ImportarController extends Controller
             </div>
         </body>
         </html>';
-        
+
         return $html;
+    }
+
+    /**
+     * Actualiza el costo de todas las unidades de un producto usando promedio ponderado
+     *
+     * @param  int  $prodId  ID del producto
+     * @param  int  $almId  ID del almacén
+     * @param  int  $prodUnidadId  ID de la unidad en la que viene el costo
+     * @param  float  $costoNuevo  Costo unitario del ingreso
+     * @param  float  $cantidadNueva  Cantidad que está ingresando
+     * @return void
+     */
+    private function actualizarCostosProducto($prodId, $almId, $prodUnidadId, $costoNuevo, $cantidadNueva)
+    {
+        try {
+            // 1. Obtener stock actual en unidades base (factor 1)
+            $stockActual = DB::table('producto_almacen')
+                ->where('prod_id', $prodId)
+                ->where('alm_id', $almId)
+                ->value('saldo') ?? 0;
+
+            // 2. Obtener todas las unidades del producto
+            $unidades = ProductoUnidad::where('prod_id', $prodId)->get();
+
+            if ($unidades->isEmpty()) {
+                \Log::warning("Producto {$prodId} no tiene unidades configuradas");
+
+                return;
+            }
+
+            // 3. Encontrar la unidad en la que viene el costo (unidad de ingreso)
+            $unidadIngreso = $unidades->firstWhere('prod_unidad_id', $prodUnidadId);
+            if (! $unidadIngreso) {
+                \Log::warning("Unidad {$prodUnidadId} no encontrada para producto {$prodId}");
+
+                return;
+            }
+
+            // 4. Encontrar la unidad base (factor de conversión = 1)
+            $unidadBase = $unidades->where('factor_conversion', 1)->first();
+            if (! $unidadBase) {
+                // Si no hay unidad con factor 1, usar la de menor factor
+                $unidadBase = $unidades->sortBy('factor_conversion')->first();
+            }
+
+            // 5. Calcular el costo en unidad base
+            // Si viene en CAJA (factor 100) a S/. 100, el costo base (UND, factor 1) es S/. 1
+            $costoEnUnidadBase = $costoNuevo / $unidadIngreso->factor_conversion;
+
+            // 6. Calcular cantidad en unidad base
+            $cantidadEnUnidadBase = $cantidadNueva * $unidadIngreso->factor_conversion;
+
+            // 7. Si hay stock, aplicar promedio ponderado
+            $costoFinal = $costoEnUnidadBase;
+            if ($stockActual > 0) {
+                $costoAnterior = $unidadBase->costo ?? 0;
+
+                // Fórmula: (Stock Anterior × Costo Anterior + Cantidad Nueva × Costo Nuevo) / (Stock Total)
+                $costoFinal = (($stockActual * $costoAnterior) + ($cantidadEnUnidadBase * $costoEnUnidadBase))
+                             / ($stockActual + $cantidadEnUnidadBase);
+
+                \Log::info("Promedio ponderado aplicado para producto {$prodId}: ".
+                          "Stock: {$stockActual} × S/. {$costoAnterior} + ".
+                          "Ingreso: {$cantidadEnUnidadBase} × S/. {$costoEnUnidadBase} = ".
+                          "Nuevo costo: S/. {$costoFinal}");
+            }
+
+            // 8. Actualizar TODAS las unidades proporcionalmente
+            foreach ($unidades as $unidad) {
+                // El costo de cada unidad es proporcional a su factor de conversión
+                // Si UND (factor 1) cuesta S/. 1, entonces CAJA (factor 100) cuesta S/. 100
+                $costoParaEstaUnidad = $costoFinal * $unidad->factor_conversion;
+
+                $unidad->update(['costo' => $costoParaEstaUnidad]);
+
+                \Log::debug("Actualizado costo para unidad {$unidad->prod_unidad_id} ".
+                           "(factor {$unidad->factor_conversion}): S/. {$costoParaEstaUnidad}");
+            }
+
+        } catch (\Exception $e) {
+            \Log::error("Error al actualizar costos del producto {$prodId}: ".$e->getMessage());
+            // No lanzamos la excepción para no interrumpir el proceso de ingreso
+        }
     }
 }
