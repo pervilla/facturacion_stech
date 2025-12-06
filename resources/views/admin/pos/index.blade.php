@@ -55,6 +55,52 @@
         .badge {
             align-self: center;
         }
+
+        /* Estilos para el filtro de categorías */
+        .category-filter-container {
+            overflow-x: auto;
+            white-space: nowrap;
+            -webkit-overflow-scrolling: touch;
+            padding: 10px 0;
+            margin-bottom: 10px;
+            /* Ocultar barra de desplazamiento pero permitir scroll */
+            scrollbar-width: none;
+            /* Firefox */
+            -ms-overflow-style: none;
+            /* IE 10+ */
+        }
+
+        .category-filter-container::-webkit-scrollbar {
+            display: none;
+            /* Chrome/Safari/Webkit */
+        }
+
+        .category-chip {
+            display: inline-block;
+            padding: 6px 16px;
+            margin-right: 8px;
+            border-radius: 20px;
+            background-color: #f4f6f9;
+            color: #6c757d;
+            border: 1px solid #dee2e6;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .category-chip:hover {
+            background-color: #e9ecef;
+            transform: translateY(-1px);
+        }
+
+        .category-chip.active {
+            background-color: #007bff;
+            color: white;
+            border-color: #007bff;
+            box-shadow: 0 2px 4px rgba(0, 123, 255, 0.25);
+        }
     </style>
 @stop
 
@@ -119,7 +165,11 @@
                                                 <button type="submit" class="btn btn-default">
                                                     <i class="fas fa-search"></i>
                                                 </button>
-                                                <button type="button" class="d-block d-sm-none btn btn-default"
+                                                <button type="button" class="btn btn-warning" id="toggle-filter-btn"
+                                                    title="Filtrar por categoría">
+                                                    <i class="fas fa-filter"></i>
+                                                </button>
+                                                <button type="button" class="d-block d-sm-none btn btn-primary"
                                                     data-toggle="collapse" data-target="#collapseOne" aria-expanded="true"
                                                     aria-controls="collapseOne">
                                                     <i class="fa fa-chevron-down pull-right"></i>
@@ -128,6 +178,19 @@
                                         </div>
                                     </div>
                                 </div>
+
+                                <!-- Filtro de Categorías -->
+                                <div class="card-body pt-0 pb-0" id="category-filter-wrapper" style="display: none;">
+                                    <div class="category-filter-container">
+                                        <div class="category-chip active" data-filter="all">Todos</div>
+                                        @foreach ($categorias as $categoria)
+                                            <div class="category-chip" data-filter="{{ $categoria->cat_id }}">
+                                                {{ $categoria->cat_nombre }}
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+
                                 <div class="filter-container p-0 row">
                                     @foreach ($productos as $producto)
                                         <div class="filtr-item col-xl-2 col-md-2 col-sm-3 col-4 p-1"
@@ -336,53 +399,53 @@
             line-height: 1;
         }
     </style>
-@include('admin.modals.entidad_comercial_m', [
-    'modalId' => 'modalClientePOS',
-    'formId' => 'entidadFormPOS',
-    'submitButtonId' => 'guardarEntidadPOS',
-    'searchButtonId' => 'importarPOS',
-    'title' => 'Nuevo Cliente',
-    'focusEsCliente' => true,
-    'showEsProveedor' => false
-])
-@include('admin.modals.producto')
+    @include('admin.modals.entidad_comercial_m', [
+        'modalId' => 'modalClientePOS',
+        'formId' => 'entidadFormPOS',
+        'submitButtonId' => 'guardarEntidadPOS',
+        'searchButtonId' => 'importarPOS',
+        'title' => 'Nuevo Cliente',
+        'focusEsCliente' => true,
+        'showEsProveedor' => false,
+    ])
+    @include('admin.modals.producto')
 
-<!-- Modal de Autorización para Precios -->
-<div class="modal fade" id="modalAutorizacion" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header bg-warning">
-                <h4 class="modal-title"><i class="fas fa-lock"></i> Autorización Requerida</h4>
-                <button type="button" class="close" data-dismiss="modal">&times;</button>
+    <!-- Modal de Autorización para Precios -->
+    <div class="modal fade" id="modalAutorizacion" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-warning">
+                    <h4 class="modal-title"><i class="fas fa-lock"></i> Autorización Requerida</h4>
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                </div>
+                <form id="formAutorizacion">
+                    <div class="modal-body">
+                        <p class="text-center mb-3">Se requiere autorización para modificar precios</p>
+                        <div class="form-group">
+                            <label>Usuario Autorizado:</label>
+                            <select class="form-control" id="usuarioAutorizado" required>
+                                <option value="">Seleccionar usuario...</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Contraseña:</label>
+                            <input type="password" class="form-control" id="passwordAutorizacion" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Nuevo Valor:</label>
+                            <input type="number" step="0.01" class="form-control" id="nuevoValor" required>
+                        </div>
+                        <input type="hidden" id="campoAutorizar">
+                        <input type="hidden" id="productoIdAutorizar">
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-warning">Autorizar</button>
+                    </div>
+                </form>
             </div>
-            <form id="formAutorizacion">
-                <div class="modal-body">
-                    <p class="text-center mb-3">Se requiere autorización para modificar precios</p>
-                    <div class="form-group">
-                        <label>Usuario Autorizado:</label>
-                        <select class="form-control" id="usuarioAutorizado" required>
-                            <option value="">Seleccionar usuario...</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Contraseña:</label>
-                        <input type="password" class="form-control" id="passwordAutorizacion" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Nuevo Valor:</label>
-                        <input type="number" step="0.01" class="form-control" id="nuevoValor" required>
-                    </div>
-                    <input type="hidden" id="campoAutorizar">
-                    <input type="hidden" id="productoIdAutorizar">
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-warning">Autorizar</button>
-                </div>
-            </form>
         </div>
     </div>
-</div>
 @stop
 
 
@@ -396,769 +459,848 @@
 @section('plugins.Sweetalert2', true)
 @section('plugins.Toastr', true)
 @section('js')
-<script>
-    // Configuración para POS
-    const entidadesPosConfig = {
-        routes: {
-            getdata: "{{ route('admin.entidades.getdata', '') }}",
-            store: "{{ route('admin.entidades.store') }}",
-            getsunat: "{{ route('admin.entidades.getsunat') }}",
-            select2: "{{ route('admin.entidades.select2') }}"
-        },
-        csrfToken: "{{ csrf_token() }}"
-    };
-</script>
-<script src="{{ asset('js/admin/entidades-pos.js') }}"></script>
-    <script type="text/javascript">
-$(function() {
-    // Basic setup
-    const CSRF_TOKEN = $('meta[name="csrf-token"]').attr('content');
-    $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': CSRF_TOKEN } });
-    
-    // Helper functions
-    const showAlert = (title, text, icon, timer = 1500) => {
-        Swal.fire({
-            title, text, icon,
-            showConfirmButton: false,
-            timer
-        });
-    };
-
-    // Calculate values for items
-    const calculateItemValues = (quantity, unitPrice, factorConversion,costo) => {
-        // Ensure values are valid numbers
-        quantity = parseFloat(quantity);
-        unitPrice = parseFloat(unitPrice);
-        factorConversion = parseFloat(factorConversion);
-
-        // Return defaults if any values are NaN
-        if (isNaN(quantity) || isNaN(unitPrice) || isNaN(factorConversion)) {
-            return {
-                cantidad: 0,
-                importe: 0,
-                total: 0,
-                igv: 0,
-                costo:0,
-                subtotal: 0,
-                precio_base: 0,
-                descuento: 0,
-                factor_conversion: factorConversion
-            };
-        }
-
-        // Calculate values
-        const total = quantity * unitPrice * factorConversion;
-        const igv = total - (total / (1 + {{ session('igv') }}));
-        const subtotal = total - igv;
-        const precio_base = unitPrice / (1 + {{ session('igv') }});
-
-        return {
-            cantidad: quantity,
-            importe: unitPrice,
-            total,
-            igv,
-            costo,
-            subtotal,
-            precio_base,
-            descuento: 0,
-            factor_conversion: factorConversion
+    <script>
+        // Configuración para POS
+        const entidadesPosConfig = {
+            routes: {
+                getdata: "{{ route('admin.entidades.getdata', '') }}",
+                store: "{{ route('admin.entidades.store') }}",
+                getsunat: "{{ route('admin.entidades.getsunat') }}",
+                select2: "{{ route('admin.entidades.select2') }}"
+            },
+            csrfToken: "{{ csrf_token() }}"
         };
-    };
+    </script>
+    <script src="{{ asset('js/admin/entidades-pos.js') }}"></script>
+    <script type="text/javascript">
+        $(function() {
+            // Basic setup
+            const CSRF_TOKEN = $('meta[name="csrf-token"]').attr('content');
+            $.ajaxSetup({
+                headers: {
+                    'X-CSRF-TOKEN': CSRF_TOKEN
+                }
+            });
 
-    // Update item in database
-    const updateItem = (data, updatedData) => {
-        $.post("{{ url('admin/items/store') }}", {
-            producto_id: data.producto_id,
-            descripcion: data.descripcion,
-            comprobante_id: {{ $comprobante_id }},
-            categoria_id: data.categoria_id,
-            unidad_id: data.unidad_id,
-            tipo_igv_id: {{ session('tipo_igv_id') }},
-            ...updatedData
-        }, () => dtableReque.ajax.reload());
-    };
+            // Helper functions
+            const showAlert = (title, text, icon, timer = 1500) => {
+                Swal.fire({
+                    title,
+                    text,
+                    icon,
+                    showConfirmButton: false,
+                    timer
+                });
+            };
 
-    // Responsive adjustments for mobile
-    function adjustForMobile() {
-        const isMobile = $(window).width() < 768;
-        $('.card-product').css('min-height', isMobile ? '100px' : '140px');
-        $('.producto-title').css('min-height', isMobile ? '40px' : '60px');
-    }
-    
-    adjustForMobile();
-    $(window).on('resize', adjustForMobile);
-    
-    // Initialize DataTable
-    const dtableReque = $('#tabla_items').DataTable({
-        rowId: "producto_id",
-        ajax: {
-            url: "{{ url('admin/vender/listprod') }}",
-            type: "POST",
-            data: { comprobante_id: () => $("#comprobante_id").val() }
-        },
-        columns: [
-            { data: 'producto_id' },
-            { data: 'descripcion' },
-            { 
-                data: 'cantidad',
-                render: (data, type, row) => `<input type='text' id='CAN_${row.producto_id}' data-id='${row.producto_id}' data-local='${row.comprobante_id}' class='form-control form-control-sm rowCant' style='width:60px;' value='${row.cantidad}'>`
-            },
-            { data: 'medida_select' },
-            { 
-                data: 'importe',
-                render: (data, type, row) => `<input type='text' id='IMP_${row.producto_id}' data-id='${row.producto_id}' data-local='${row.comprobante_id}' class='form-control form-control-sm rowImporte' style='width:60px;' value='${row.importe}'>`
-            },
-            { data: 'igv' },
-            { 
-                data: 'total',
-                render: (data, type, row) => `<input type='text' id='TOT_${row.producto_id}' data-id='${row.producto_id}' data-local='${row.comprobante_id}' class='form-control form-control-sm rowTotal' style='width:60px;' value='${row.total}'>`
-            },
-            { 
-                data: 'total',
-                render: () => '<a class="item_mas" href="#"><i class="fa fa-plus-circle text-success"></i></a>&nbsp;&nbsp;<a class="item_menos" href="#"><i class="fa fa-minus-circle"></i></a>&nbsp;&nbsp;<a class="item_elim" href="#"><i class="fa fa-trash text-danger"></i></a>'
-            },
-        ],
-        columnDefs: [{ targets: [3], className: 'text-left' }],
-        searching: false,
-        paging: false,
-        responsive: true,
-        autoWidth: false,
-        ordering: false,
-        language: { processing: "Actualizando. Espere por favor..." },
-        footerCallback: function(row, data, start, end, display) {
-            const total = this.api().column(6).data().reduce((a, b) => parseFloat(a) + parseFloat(b), 0);
-            $("#table_total").val(total || 0);
-        }
-    });
+            // Calculate values for items
+            const calculateItemValues = (quantity, unitPrice, factorConversion, costo) => {
+                // Ensure values are valid numbers
+                quantity = parseFloat(quantity);
+                unitPrice = parseFloat(unitPrice);
+                factorConversion = parseFloat(factorConversion);
 
-    // Product modal functions
-    function openProductModal() {
-        $('#modal-producto').modal('show').on('shown.bs.modal', function() {
-            const searchInput = $("#busqueda");
-            searchInput.val('').focus();
-            setTimeout(() => searchInput.focus(), 50);
-        });
-    }
+                // Return defaults if any values are NaN
+                if (isNaN(quantity) || isNaN(unitPrice) || isNaN(factorConversion)) {
+                    return {
+                        cantidad: 0,
+                        importe: 0,
+                        total: 0,
+                        igv: 0,
+                        costo: 0,
+                        subtotal: 0,
+                        precio_base: 0,
+                        descuento: 0,
+                        factor_conversion: factorConversion
+                    };
+                }
 
-    $('#btn-agregar-producto').on('click', openProductModal);
-    $(document).on('keydown', function(event) {
-        if (event.key === "Escape") {
-            openProductModal();
-            event.preventDefault();
-        }
-    });
+                // Calculate values
+                const total = quantity * unitPrice * factorConversion;
+                const igv = total - (total / (1 + {{ session('igv') }}));
+                const subtotal = total - igv;
+                const precio_base = unitPrice / (1 + {{ session('igv') }});
 
-    // Initialize Filterizr
-    const filterizr = new Filterizr('.filter-container', {
-        gutterPixels: 3,
-        layout: 'sameSize'
-    });
-    filterizr.filter('all');
+                return {
+                    cantidad: quantity,
+                    importe: unitPrice,
+                    total,
+                    igv,
+                    costo,
+                    subtotal,
+                    precio_base,
+                    descuento: 0,
+                    factor_conversion: factorConversion
+                };
+            };
 
-    // Product search table
-    const prod_table = $('#buscador_productos').DataTable({
-        processing: true,
-        serverSide: true,
-        ajax: {
-            url: "{{ route('productos.buscador') }}",
-            type: "GET",
-            data: function(d) {
-                d.busqueda = $('#busqueda').val();
-            }
-        },
-        columns: [
-            { data: 'prod_id', name: 'prod_id' },
-            { data: 'prod_nombre', name: 'prod_nombre' },
-            { data: 'unidad', name: 'unidad', orderable: false, searchable: false },
-            { data: 'stock', name: 'stock', orderable: false, searchable: false },
-            { data: 'action', name: 'action', orderable: false, searchable: false }
-        ],
-        language: {
-            paginate: {
-                first: "Primero",
-                last: "Último",
-                next: "Siguiente", 
-                previous: "Anterior"
-            },
-            info: "Mostrando _START_ a _END_ de _TOTAL_ registros",
-            infoEmpty: "No hay registros disponibles",
-        },
-        paging: true,
-        searching: false,
-        responsive: true,
-        lengthChange: false,
-        autoWidth: false,
-        keys: true
-    });
-
-    // Initialize KeyTable
-    const table = $('#buscador_productos').DataTable();
-    const keys = new $.fn.dataTable.KeyTable(table, {
-        focus: ':eq(0)',
-        keys: {
-            up: 38,
-            down: 40,
-            left: 37,
-            right: 39
-        }
-    });
-
-    // Add product to list functionality
-    function addProductToList(productId, productName, unitPrice, unitId, factorConversion,costo) {
-        const existingItem = dtableReque.rows().data().filter(row => row.producto_id == productId && row.unidad_id == unitId)[0];
-        
-        if (existingItem) {
-            const newQuantity = existingItem.cantidad + 1;
-            const updatedData = calculateItemValues(newQuantity, unitPrice, factorConversion,costo);
-            updateItem(existingItem, updatedData);
-        } else {
-            const itemData = calculateItemValues(1, unitPrice, factorConversion,costo);
-            $.ajax({
-                url: "{{ url('admin/items/store') }}",
-                type: 'POST',
-                data: {
-                    producto_id: productId,
-                    descripcion: productName,
+            // Update item in database
+            const updateItem = (data, updatedData) => {
+                $.post("{{ url('admin/items/store') }}", {
+                    producto_id: data.producto_id,
+                    descripcion: data.descripcion,
                     comprobante_id: {{ $comprobante_id }},
-                    categoria_id: {{ $producto->prod_categoria_id }},
-                    unidad_id: unitId,
+                    categoria_id: data.categoria_id,
+                    unidad_id: data.unidad_id,
                     tipo_igv_id: {{ session('tipo_igv_id') }},
-                    ...itemData
-                },
-                dataType: 'json',
-                success: function(response) {
-                    if (response.success) {
-                        dtableReque.ajax.reload();
-                        showProductAddedFeedback(productName);
-                    } else {
-                        showAlert('Error', 'No se pudo añadir el producto', 'error');
+                    ...updatedData
+                }, () => dtableReque.ajax.reload());
+            };
+
+            // Responsive adjustments for mobile
+            function adjustForMobile() {
+                const isMobile = $(window).width() < 768;
+                $('.card-product').css('min-height', isMobile ? '100px' : '140px');
+                $('.producto-title').css('min-height', isMobile ? '40px' : '60px');
+            }
+
+            adjustForMobile();
+            $(window).on('resize', adjustForMobile);
+
+            // Initialize DataTable
+            const dtableReque = $('#tabla_items').DataTable({
+                rowId: "producto_id",
+                ajax: {
+                    url: "{{ url('admin/vender/listprod') }}",
+                    type: "POST",
+                    data: {
+                        comprobante_id: () => $("#comprobante_id").val()
                     }
                 },
-                error: handleAddProductError
+                columns: [{
+                        data: 'producto_id'
+                    },
+                    {
+                        data: 'descripcion'
+                    },
+                    {
+                        data: 'cantidad',
+                        render: (data, type, row) =>
+                            `<input type='text' id='CAN_${row.producto_id}' data-id='${row.producto_id}' data-local='${row.comprobante_id}' class='form-control form-control-sm rowCant' style='width:60px;' value='${row.cantidad}'>`
+                    },
+                    {
+                        data: 'medida_select'
+                    },
+                    {
+                        data: 'importe',
+                        render: (data, type, row) =>
+                            `<input type='text' id='IMP_${row.producto_id}' data-id='${row.producto_id}' data-local='${row.comprobante_id}' class='form-control form-control-sm rowImporte' style='width:60px;' value='${row.importe}'>`
+                    },
+                    {
+                        data: 'igv'
+                    },
+                    {
+                        data: 'total',
+                        render: (data, type, row) =>
+                            `<input type='text' id='TOT_${row.producto_id}' data-id='${row.producto_id}' data-local='${row.comprobante_id}' class='form-control form-control-sm rowTotal' style='width:60px;' value='${row.total}'>`
+                    },
+                    {
+                        data: 'total',
+                        render: () =>
+                            '<a class="item_mas" href="#"><i class="fa fa-plus-circle text-success"></i></a>&nbsp;&nbsp;<a class="item_menos" href="#"><i class="fa fa-minus-circle"></i></a>&nbsp;&nbsp;<a class="item_elim" href="#"><i class="fa fa-trash text-danger"></i></a>'
+                    },
+                ],
+                columnDefs: [{
+                    targets: [3],
+                    className: 'text-left'
+                }],
+                searching: false,
+                paging: false,
+                responsive: true,
+                autoWidth: false,
+                ordering: false,
+                language: {
+                    processing: "Actualizando. Espere por favor..."
+                },
+                footerCallback: function(row, data, start, end, display) {
+                    const total = this.api().column(6).data().reduce((a, b) => parseFloat(a) +
+                        parseFloat(b), 0);
+                    $("#table_total").val(total || 0);
+                }
             });
-        }
-    }
 
-    // Feedback for added products
-    function showProductAddedFeedback(productName) {
-        const feedback = $(`<div class="alert alert-success alert-dismissible fade show" style="position: fixed; top: 20px; right: 20px; z-index: 9999;">
+            // Product modal functions
+            function openProductModal() {
+                $('#modal-producto').modal('show').on('shown.bs.modal', function() {
+                    const searchInput = $("#busqueda");
+                    searchInput.val('').focus();
+                    setTimeout(() => searchInput.focus(), 50);
+                });
+            }
+
+            $('#btn-agregar-producto').on('click', openProductModal);
+            $(document).on('keydown', function(event) {
+                if (event.key === "Escape") {
+                    openProductModal();
+                    event.preventDefault();
+                }
+            });
+
+            // Initialize Filterizr
+            const filterizr = new Filterizr('.filter-container', {
+                gutterPixels: 3,
+                layout: 'sameSize'
+            });
+
+            // Category filter click handler
+            $('.category-chip').on('click', function() {
+                // Update active state
+                $('.category-chip').removeClass('active');
+                $(this).addClass('active');
+
+                // Apply filter
+                const filterValue = $(this).data('filter');
+                filterizr.filter(filterValue);
+            });
+
+            // Toggle filter visibility
+            $('#toggle-filter-btn').on('click', function() {
+                $('#category-filter-wrapper').slideToggle(200);
+                $(this).toggleClass('active');
+            });
+
+            // Product search table
+            const prod_table = $('#buscador_productos').DataTable({
+                processing: true,
+                serverSide: true,
+                ajax: {
+                    url: "{{ route('productos.buscador') }}",
+                    type: "GET",
+                    data: function(d) {
+                        d.busqueda = $('#busqueda').val();
+                    }
+                },
+                columns: [{
+                        data: 'prod_id',
+                        name: 'prod_id'
+                    },
+                    {
+                        data: 'prod_nombre',
+                        name: 'prod_nombre'
+                    },
+                    {
+                        data: 'unidad',
+                        name: 'unidad',
+                        orderable: false,
+                        searchable: false
+                    },
+                    {
+                        data: 'stock',
+                        name: 'stock',
+                        orderable: false,
+                        searchable: false
+                    },
+                    {
+                        data: 'action',
+                        name: 'action',
+                        orderable: false,
+                        searchable: false
+                    }
+                ],
+                language: {
+                    paginate: {
+                        first: "Primero",
+                        last: "Último",
+                        next: "Siguiente",
+                        previous: "Anterior"
+                    },
+                    info: "Mostrando _START_ a _END_ de _TOTAL_ registros",
+                    infoEmpty: "No hay registros disponibles",
+                },
+                paging: true,
+                searching: false,
+                responsive: true,
+                lengthChange: false,
+                autoWidth: false,
+                keys: true
+            });
+
+            // Initialize KeyTable
+            const table = $('#buscador_productos').DataTable();
+            const keys = new $.fn.dataTable.KeyTable(table, {
+                focus: ':eq(0)',
+                keys: {
+                    up: 38,
+                    down: 40,
+                    left: 37,
+                    right: 39
+                }
+            });
+
+            // Add product to list functionality
+            function addProductToList(productId, productName, unitPrice, unitId, factorConversion, costo) {
+                const existingItem = dtableReque.rows().data().filter(row => row.producto_id == productId && row
+                    .unidad_id == unitId)[0];
+
+                if (existingItem) {
+                    const newQuantity = existingItem.cantidad + 1;
+                    const updatedData = calculateItemValues(newQuantity, unitPrice, factorConversion, costo);
+                    updateItem(existingItem, updatedData);
+                } else {
+                    const itemData = calculateItemValues(1, unitPrice, factorConversion, costo);
+                    $.ajax({
+                        url: "{{ url('admin/items/store') }}",
+                        type: 'POST',
+                        data: {
+                            producto_id: productId,
+                            descripcion: productName,
+                            comprobante_id: {{ $comprobante_id }},
+                            categoria_id: {{ $producto->prod_categoria_id }},
+                            unidad_id: unitId,
+                            tipo_igv_id: {{ session('tipo_igv_id') }},
+                            ...itemData
+                        },
+                        dataType: 'json',
+                        success: function(response) {
+                            if (response.success) {
+                                dtableReque.ajax.reload();
+                                showProductAddedFeedback(productName);
+                            } else {
+                                showAlert('Error', 'No se pudo añadir el producto', 'error');
+                            }
+                        },
+                        error: handleAddProductError
+                    });
+                }
+            }
+
+            // Feedback for added products
+            function showProductAddedFeedback(productName) {
+                const feedback = $(`<div class="alert alert-success alert-dismissible fade show" style="position: fixed; top: 20px; right: 20px; z-index: 9999;">
             <strong>✔ Añadido:</strong> ${productName}
             <button type="button" class="close" data-dismiss="alert">&times;</button>
         </div>`);
-        $('body').append(feedback);
-        setTimeout(() => feedback.alert('close'), 2000);
-    }
+                $('body').append(feedback);
+                setTimeout(() => feedback.alert('close'), 2000);
+            }
 
-    // Error handler for adding products
-    function handleAddProductError(error) {
-        console.error("Error al añadir producto:", error);
-        let errorMsg = "No se pudo añadir el producto. ";
+            // Error handler for adding products
+            function handleAddProductError(error) {
+                console.error("Error al añadir producto:", error);
+                let errorMsg = "No se pudo añadir el producto. ";
 
-        if (error.responseJSON && error.responseJSON.message) {
-            errorMsg += `Detalles: ${error.responseJSON.message}`;
-        } else if (error.statusText) {
-            errorMsg += `Error de red: ${error.statusText}`;
-        }
+                if (error.responseJSON && error.responseJSON.message) {
+                    errorMsg += `Detalles: ${error.responseJSON.message}`;
+                } else if (error.statusText) {
+                    errorMsg += `Error de red: ${error.statusText}`;
+                }
 
-        showAlert('Error', errorMsg, 'error');
-    }
+                showAlert('Error', errorMsg, 'error');
+            }
 
-    // Event listeners for product table
-    $('#tabla_items tbody').on('click', '.item_mas, .item_menos', function() {
-        const data = dtableReque.row($(this).closest('tr')).data();
-        const increment = $(this).hasClass('item_mas') ? 1 : -1;
-        const updatedData = calculateItemValues(Math.max(data.cantidad + increment, 1), data.importe, 1,data.costo);
-        updateItem(data, updatedData);
-    });
+            // Event listeners for product table
+            $('#tabla_items tbody').on('click', '.item_mas, .item_menos', function() {
+                const data = dtableReque.row($(this).closest('tr')).data();
+                const increment = $(this).hasClass('item_mas') ? 1 : -1;
+                const updatedData = calculateItemValues(Math.max(data.cantidad + increment, 1), data
+                    .importe, 1, data.costo);
+                updateItem(data, updatedData);
+            });
 
-    $('#tabla_items tbody').on('click', '.item_elim', function() {
-        const data = dtableReque.row($(this).closest('tr')).data();
-        $.post("{{ url('admin/items/destroy') }}", {
-            comprobante_id: {{ $comprobante_id }},
-            producto_id: data.producto_id
-        }, () => dtableReque.ajax.reload());
-    });
+            $('#tabla_items tbody').on('click', '.item_elim', function() {
+                const data = dtableReque.row($(this).closest('tr')).data();
+                $.post("{{ url('admin/items/destroy') }}", {
+                    comprobante_id: {{ $comprobante_id }},
+                    producto_id: data.producto_id
+                }, () => dtableReque.ajax.reload());
+            });
 
-    // Check if user has permission to edit prices
-    const canEditPrices = @json(auth()->user()->can('editar-precios-pos'));
-    
-    // Authorization modal functions
-    function showAuthorizationModal(input, currentValue) {
-        const productId = input.data('id');
-        const fieldType = input.hasClass('rowImporte') ? 'precio' : 'total';
-        
-        // Store the specific class we need to target
-        const targetClass = input.hasClass('rowImporte') ? 'rowImporte' : 'rowTotal';
-        $('#campoAutorizar').val(targetClass);
-        $('#productoIdAutorizar').val(productId);
-        $('#nuevoValor').val(currentValue);
-        
-        // Load predefined authorized users
-        $('#usuarioAutorizado').html(`
+            // Check if user has permission to edit prices
+            const canEditPrices = @json(auth()->user()->can('editar-precios-pos'));
+
+            // Authorization modal functions
+            function showAuthorizationModal(input, currentValue) {
+                const productId = input.data('id');
+                const fieldType = input.hasClass('rowImporte') ? 'precio' : 'total';
+
+                // Store the specific class we need to target
+                const targetClass = input.hasClass('rowImporte') ? 'rowImporte' : 'rowTotal';
+                $('#campoAutorizar').val(targetClass);
+                $('#productoIdAutorizar').val(productId);
+                $('#nuevoValor').val(currentValue);
+
+                // Load predefined authorized users
+                $('#usuarioAutorizado').html(`
             <option value="">Seleccionar usuario...</option>
             <option value="admin">Administrador</option>
             <option value="supervisor">Supervisor</option>
         `);
-        
-        $('#modalAutorizacion').modal('show');
-    }
-    
-    // Handle authorization form
-    $('#formAutorizacion').on('submit', function(e) {
-        e.preventDefault();
-        
-        const usuario = $('#usuarioAutorizado').val();
-        const password = $('#passwordAutorizacion').val();
-        const nuevoValor = parseFloat($('#nuevoValor').val());
-        const campo = $('#campoAutorizar').val();
-        const productoId = $('#productoIdAutorizar').val();
-        
-        // Simple validation (in production, validate against server)
-        const validCredentials = {
-            'admin': 'admin123',
-            'supervisor': 'super123'
-        };
-        
-        if (validCredentials[usuario] && validCredentials[usuario] === password) {
-            // Find the input by product ID and class
-            const input = $(`#tabla_items input.${campo}[data-id="${productoId}"]`);
 
-            
-            if (input.length > 0) {
-                input.val(nuevoValor);
-                
-                // Mark as authorized and trigger normal change processing
-                input.data('authorized', true);
-                input.trigger('change');
+                $('#modalAutorizacion').modal('show');
             }
-            
-            $('#modalAutorizacion').modal('hide');
-            $('#formAutorizacion')[0].reset();
-            showAlert('Autorizado', `Precio modificado por ${usuario}`, 'success', 1000);
-        } else {
-            showAlert('Error', 'Credenciales incorrectas', 'error');
-        }
-    });
-    
-    $('#tabla_items tbody').on('change', '.rowTotal, .rowImporte, .rowCant, .medida-select', function(e) {
-        // Check if this change is authorized
-        const isAuthorized = $(this).data('authorized');
-        
-        if (($(this).hasClass('rowImporte') || $(this).hasClass('rowTotal')) && !canEditPrices && !isAuthorized) {
 
-            e.preventDefault();
-            const currentValue = $(this).val();
-            $(this).blur(); // Remove focus
-            showAuthorizationModal($(this), currentValue);
-            return false;
-        }
-        
-        // Clear authorization flag after processing
-        if (isAuthorized) {
-            $(this).removeData('authorized');
-        }
-        
-        const row = dtableReque.row($(this).closest('tr'));
-        const data = row.data();
+            // Handle authorization form
+            $('#formAutorizacion').on('submit', function(e) {
+                e.preventDefault();
 
-        const factor_conversion = 1;
-        if ($(this).hasClass('medida-select')) {
-            const nuevaUnidadId = $(this).val();
-            const selectedOption = $(this).find('option:selected');
-            const nuevoPrecio = parseFloat(selectedOption.data('precio'));
-            const nuevoFactor = parseFloat(selectedOption.data('factor'));
-            const nuevoCosto = parseFloat(selectedOption.data('costo'));
-            const updatedData = calculateItemValues(data.cantidad, nuevoPrecio, factor_conversion,nuevoCosto);
-            updatedData.unidad_id = nuevaUnidadId;
-            updateItem(data, updatedData);
-        } else {
-            const inputValue = parseFloat($(this).val());
-            if (isNaN(inputValue) || inputValue <= 0) {
-                showAlert('Error', 'El valor debe ser un número positivo.', 'error');
-                $(this).val(data[$(this).hasClass('rowCant') ? 'cantidad' : $(this).hasClass('rowImporte') ? 'importe' : 'total']);
-                return;
-            }
-            
-            let updatedData;
-            if ($(this).hasClass('rowTotal')) {
-                updatedData = calculateItemValues(data.cantidad, inputValue / data.cantidad, factor_conversion,data.costo);
-            } else if ($(this).hasClass('rowImporte')) {
-                updatedData = calculateItemValues(data.cantidad, inputValue, factor_conversion,data.costo);
-            } else {
-                updatedData = calculateItemValues(inputValue, data.importe, factor_conversion,data.costo);
-            }
-            
+                const usuario = $('#usuarioAutorizado').val();
+                const password = $('#passwordAutorizacion').val();
+                const nuevoValor = parseFloat($('#nuevoValor').val());
+                const campo = $('#campoAutorizar').val();
+                const productoId = $('#productoIdAutorizar').val();
 
-            updateItem(data, updatedData);
-        }
-    });
+                // Simple validation (in production, validate against server)
+                const validCredentials = {
+                    'admin': 'admin123',
+                    'supervisor': 'super123'
+                };
 
-    // Search product functionality
-    $('#buscar').on('click', function() {
-        prod_table.ajax.reload();
-    });
-    
-    $('#busqueda').keydown(function(event) {
-        const keyCode = (event.keyCode ? event.keyCode : event.which);
-        if (keyCode == 13) {
-            $('#buscar').trigger('click');
-        } else if (keyCode == 40) {
-            keys.focus(table.cell(':eq(0)', ':eq(0)').node());
-            $('#busqueda').blur();
-        }
-    });
-    
-    $('#buscador_productos').on('click', '.btn-select', function() {
-        const rowData = prod_table.row($(this).closest('tr')).data();
-        const unidadConMenorFactor = rowData.unidades.reduce((min, unidad) => 
-            unidad.factor_conversion < min.factor_conversion ? unidad : min, rowData.unidades[0]);
-            
-        addProductToList(
-            rowData.prod_id,
-            rowData.prod_nombre,
-            unidadConMenorFactor.precio,
-            unidadConMenorFactor.medida_id,
-            unidadConMenorFactor.factor_conversion,
-            unidadConMenorFactor.costo,
-        );
-        
-        $('#modal-producto').modal('hide');
-    });
-
-    // Product selection with keyboard
-    prod_table.on('key', function(e, datatable, key, cell, originalEvent) {
-        if (key == 13) {
-            const rowData = datatable.row(cell.index().row).data();
-            const unidadConMenorFactor = rowData.unidades.reduce((min, unidad) => 
-                unidad.factor_conversion < min.factor_conversion ? unidad : min, rowData.unidades[0]);
-                
-            addProductToList(
-                rowData.prod_id,
-                rowData.prod_nombre,
-                unidadConMenorFactor.precio,
-                unidadConMenorFactor.medida_id,
-                unidadConMenorFactor.factor_conversion,
-                unidadConMenorFactor.costo,
-            );
-            
-            $('#modal-producto').modal('hide');
-        }
-        if (key == 27) {
-            $("#busqueda").focus();
-        }
-    });
-
-    // Initialize Select2 for client selection
-    $('#cliente').select2({
-    theme: "bootstrap4",
-    width: '100%',
-    placeholder: 'Buscar cliente...',
-    ajax: {
-        url: "{{ route('admin.entidades.select2') }}",
-        type: 'POST',
-        data: function(params) {
-            const tipoDoc = $('#tipo_documento').val();
-            return {
-                q: params.term,
-                entity_type: 'cliente',
-                t: tipoDoc == 1 ? 2 : 1 // Factura=Persona Juridica, Boleta=Persona Natural
-            };
-        },
-        processResults: function(response) {
-            return {
-                results: response.results.map(item => ({
-                    id: item.id,
-                    text: item.text,
-                    ruc: item.ruc,
-                    direccion: item.direccion,
-                    telefono: item.telefono
-                }))
-            };
-        }
-    }
-}).on('select2:select', function(e) {
-    const data = e.params.data;
-    $('#ruc').val(data.ruc || '');
-    $('#domicilio1').val(data.direccion || '');
-    $('#telefono_movil_1').val(data.telefono || '');
-});
-
-   
+                if (validCredentials[usuario] && validCredentials[usuario] === password) {
+                    // Find the input by product ID and class
+                    const input = $(`#tabla_items input.${campo}[data-id="${productoId}"]`);
 
 
-    // Initialize date picker
-    $('#fecha_emision').datepicker({
-        format: 'dd/mm/yyyy',
-        formatSubmit: 'yyyy-mm-dd hh:mm:ss',
-        startDate: '-3d',
-        autoclose: true
-    }).datepicker("setDate", new Date());
+                    if (input.length > 0) {
+                        input.val(nuevoValor);
 
-    // Agregar indicador de estado de impresora
-    if (!document.getElementById('print-status')) {
-        const statusBadge = '<span id="print-status" class="badge badge-secondary ml-2">Verificando...</span>';
-        $('.card-header h3').first().append(statusBadge);
-    }
+                        // Mark as authorized and trigger normal change processing
+                        input.data('authorized', true);
+                        input.trigger('change');
+                    }
 
-    // Guardar datos para reintento
-    window.lastPrintData = null;
-
-    // Handle comprobante responses
-    function handleSuccessResponse(rpta, accion, comp_id) {
-        if (accion === 'print') {
-            window.lastPrintData = rpta.datos;
-            printTicket(rpta.datos);
-        } else if (accion === 'pdf') {
-            downloadPdf(comp_id);
-        }
-
-        showAlert("Buenas Noticias", rpta.result.message, "success", 3000);
-        setTimeout(() => location.reload(true), 3000);
-    }
-
-    function handleErrorResponse(rpta, comp_id) {
-        // Verificar si realmente es un error o si fue aceptada
-        const message = rpta.result.message.toLowerCase();
-        const isAccepted = message.includes('aceptada') || message.includes('accepted');
-        
-        if (isAccepted) {
-            // Tratar como éxito si fue aceptada
-            showAlert("Documento Procesado", rpta.result.message, "success", 3000);
-            setTimeout(() => location.reload(true), 3000);
-        } else {
-            // Mostrar como error real
-            Swal.fire({
-                title: "Algo salió mal",
-                text: rpta.result.message,
-                icon: "warning",
-                showConfirmButton: true,
-                showCancelButton: true,
-                confirmButtonText: 'Reenviar XML',
-                cancelButtonText: 'Cerrar'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    resendXml(comp_id);
+                    $('#modalAutorizacion').modal('hide');
+                    $('#formAutorizacion')[0].reset();
+                    showAlert('Autorizado', `Precio modificado por ${usuario}`, 'success', 1000);
+                } else {
+                    showAlert('Error', 'Credenciales incorrectas', 'error');
                 }
             });
-        }
-    }
 
-    function handleAjaxError(xhr, status, error, comp_id) {
-        let errorMessage = "Error en la conexión";
+            $('#tabla_items tbody').on('change', '.rowTotal, .rowImporte, .rowCant, .medida-select', function(e) {
+                // Check if this change is authorized
+                const isAuthorized = $(this).data('authorized');
 
-        if (xhr.responseJSON) {
-            errorMessage = xhr.responseJSON.message || "Error del servidor";
-        }
+                if (($(this).hasClass('rowImporte') || $(this).hasClass('rowTotal')) && !canEditPrices && !
+                    isAuthorized) {
 
-        if (status === "timeout") {
-            errorMessage = "La operación ha excedido el tiempo de espera";
-        }
+                    e.preventDefault();
+                    const currentValue = $(this).val();
+                    $(this).blur(); // Remove focus
+                    showAuthorizationModal($(this), currentValue);
+                    return false;
+                }
 
-        Swal.fire({
-            title: "Error",
-            text: `${errorMessage}. ¿Desea verificar el estado del comprobante?`,
-            icon: "error",
-            showConfirmButton: true,
-            showCancelButton: true,
-            confirmButtonText: 'Verificar Estado',
-            cancelButtonText: 'Cerrar'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                checkInvoiceStatus(comp_id);
-            }
-        });
-    }
+                // Clear authorization flag after processing
+                if (isAuthorized) {
+                    $(this).removeData('authorized');
+                }
 
-    // XML and invoice status functions
-    function resendXml(comp_id) {
-        $.ajax({
-            url: "{{ url('admin/comprobantes/resendXml') }}",
-            type: "POST",
-            data: { comprobante_id: comp_id },
-            success: function(response) {
-                showAlert(
-                    response.success ? "Éxito" : "Error",
-                    response.message,
-                    response.success ? "success" : "error"
-                );
-            },
-            error: function() {
-                showAlert("Error", "No se pudo reenviar el XML", "error");
-            }
-        });
-    }
+                const row = dtableReque.row($(this).closest('tr'));
+                const data = row.data();
 
-    function checkInvoiceStatus(comp_id) {
-        $.ajax({
-            url: "{{ url('admin/comprobantes/checkStatus') }}",
-            type: "POST",
-            data: { comprobante_id: comp_id },
-            success: function(response) {
-                showAlert(
-                    response.success ? "Estado del Comprobante" : "Error",
-                    response.message,
-                    response.success ? "info" : "error"
-                );
-            },
-            error: function() {
-                showAlert("Error", "No se pudo verificar el estado", "error");
-            }
-        });
-    }
-
-    function downloadPdf(comp_id) {
-        const anchor = document.createElement("a");
-        anchor.href = `{{ url('admin/ticket/printpdf') }}/${comp_id}`;
-        anchor.download = comp_id;
-        document.body.appendChild(anchor);
-        anchor.click();
-        document.body.removeChild(anchor);
-    }
-
-    // Save invoice function
-    const saveComprobante = (accion) => {
-        if (parseFloat($("#table_total").val()) == 0) {
-            showAlert('Error', 'El Total tiene que ser mayor a cero!', 'error');
-            return;
-        }
-        if (!$("select#cliente option:checked").val()) {
-            showAlert('Error', 'Seleccionar un cliente!', 'error');
-            return;
-        }
-        if ($("#tipo_documento option:selected").val() == 'Seleccionar') {
-            showAlert('Error', 'Seleccionar un tipo de documento!', 'error');
-            return;
-        }
-        
-        const comp_id = $("#comprobante_id").val();
-        $.ajax({
-            url: "{{ url('admin/comprobantes/store') }}",
-            type: "POST",
-            data: {
-                comprobante_id: comp_id,
-                id_cliente: $("select#cliente option:checked").val(),
-                value_cliente: $("select#cliente option:checked").text(),
-                tipo_documento_id: $("#tipo_documento option:selected").val(),
-                fecha_emision: $("#fecha_emision").data('datepicker').getFormattedDate('yyyy-mm-dd'),
-                serie: $("#serie").val(),
-                numero: $("#numero").val(),
-                observaciones: $("#observaciones").val(),
-                detalle: getTableData()
-            },
-            success: function(response) {
-                // Verificar múltiples condiciones de éxito
-                const isSuccess = response.success || 
-                                response.result?.success || 
-                                (response.result?.message && response.result.message.toLowerCase().includes('aceptada'));
-                
-                if (isSuccess) {
-                    handleSuccessResponse(response, accion, comp_id);
+                const factor_conversion = 1;
+                if ($(this).hasClass('medida-select')) {
+                    const nuevaUnidadId = $(this).val();
+                    const selectedOption = $(this).find('option:selected');
+                    const nuevoPrecio = parseFloat(selectedOption.data('precio'));
+                    const nuevoFactor = parseFloat(selectedOption.data('factor'));
+                    const nuevoCosto = parseFloat(selectedOption.data('costo'));
+                    const updatedData = calculateItemValues(data.cantidad, nuevoPrecio, factor_conversion,
+                        nuevoCosto);
+                    updatedData.unidad_id = nuevaUnidadId;
+                    updateItem(data, updatedData);
                 } else {
-                    handleErrorResponse(response, comp_id);
+                    const inputValue = parseFloat($(this).val());
+                    if (isNaN(inputValue) || inputValue <= 0) {
+                        showAlert('Error', 'El valor debe ser un número positivo.', 'error');
+                        $(this).val(data[$(this).hasClass('rowCant') ? 'cantidad' : $(this).hasClass(
+                            'rowImporte') ? 'importe' : 'total']);
+                        return;
+                    }
+
+                    let updatedData;
+                    if ($(this).hasClass('rowTotal')) {
+                        updatedData = calculateItemValues(data.cantidad, inputValue / data.cantidad,
+                            factor_conversion, data.costo);
+                    } else if ($(this).hasClass('rowImporte')) {
+                        updatedData = calculateItemValues(data.cantidad, inputValue, factor_conversion, data
+                            .costo);
+                    } else {
+                        updatedData = calculateItemValues(inputValue, data.importe, factor_conversion, data
+                            .costo);
+                    }
+
+
+                    updateItem(data, updatedData);
                 }
-            },
-            error: function(xhr, status, error) {
-                handleAjaxError(xhr, status, error, comp_id);
+            });
+
+            // Search product functionality
+            $('#buscar').on('click', function() {
+                prod_table.ajax.reload();
+            });
+
+            $('#busqueda').keydown(function(event) {
+                const keyCode = (event.keyCode ? event.keyCode : event.which);
+                if (keyCode == 13) {
+                    $('#buscar').trigger('click');
+                } else if (keyCode == 40) {
+                    keys.focus(table.cell(':eq(0)', ':eq(0)').node());
+                    $('#busqueda').blur();
+                }
+            });
+
+            $('#buscador_productos').on('click', '.btn-select', function() {
+                const rowData = prod_table.row($(this).closest('tr')).data();
+                const unidadConMenorFactor = rowData.unidades.reduce((min, unidad) =>
+                    unidad.factor_conversion < min.factor_conversion ? unidad : min, rowData.unidades[0]
+                );
+
+                addProductToList(
+                    rowData.prod_id,
+                    rowData.prod_nombre,
+                    unidadConMenorFactor.precio,
+                    unidadConMenorFactor.medida_id,
+                    unidadConMenorFactor.factor_conversion,
+                    unidadConMenorFactor.costo,
+                );
+
+                $('#modal-producto').modal('hide');
+            });
+
+            // Product selection with keyboard
+            prod_table.on('key', function(e, datatable, key, cell, originalEvent) {
+                if (key == 13) {
+                    const rowData = datatable.row(cell.index().row).data();
+                    const unidadConMenorFactor = rowData.unidades.reduce((min, unidad) =>
+                        unidad.factor_conversion < min.factor_conversion ? unidad : min, rowData
+                        .unidades[0]);
+
+                    addProductToList(
+                        rowData.prod_id,
+                        rowData.prod_nombre,
+                        unidadConMenorFactor.precio,
+                        unidadConMenorFactor.medida_id,
+                        unidadConMenorFactor.factor_conversion,
+                        unidadConMenorFactor.costo,
+                    );
+
+                    $('#modal-producto').modal('hide');
+                }
+                if (key == 27) {
+                    $("#busqueda").focus();
+                }
+            });
+
+            // Initialize Select2 for client selection
+            $('#cliente').select2({
+                theme: "bootstrap4",
+                width: '100%',
+                placeholder: 'Buscar cliente...',
+                ajax: {
+                    url: "{{ route('admin.entidades.select2') }}",
+                    type: 'POST',
+                    data: function(params) {
+                        const tipoDoc = $('#tipo_documento').val();
+                        return {
+                            q: params.term,
+                            entity_type: 'cliente',
+                            t: tipoDoc == 1 ? 2 : 1 // Factura=Persona Juridica, Boleta=Persona Natural
+                        };
+                    },
+                    processResults: function(response) {
+                        return {
+                            results: response.results.map(item => ({
+                                id: item.id,
+                                text: item.text,
+                                ruc: item.ruc,
+                                direccion: item.direccion,
+                                telefono: item.telefono
+                            }))
+                        };
+                    }
+                }
+            }).on('select2:select', function(e) {
+                const data = e.params.data;
+                $('#ruc').val(data.ruc || '');
+                $('#domicilio1').val(data.direccion || '');
+                $('#telefono_movil_1').val(data.telefono || '');
+            });
+
+
+
+
+            // Initialize date picker
+            $('#fecha_emision').datepicker({
+                format: 'dd/mm/yyyy',
+                formatSubmit: 'yyyy-mm-dd hh:mm:ss',
+                startDate: '-3d',
+                autoclose: true
+            }).datepicker("setDate", new Date());
+
+            // Agregar indicador de estado de impresora
+            if (!document.getElementById('print-status')) {
+                const statusBadge =
+                    '<span id="print-status" class="badge badge-secondary ml-2">Verificando...</span>';
+                $('.card-header h3').first().append(statusBadge);
             }
-        });
-    };
-    // Función para obtener datos de la tabla
-    function getTableData() {
-        return dtableReque.rows().data().toArray();
-    }
 
-    // Event handlers for save buttons
-    $("#cpguarda_print").click(() => saveComprobante('print'));
-    $("#cpguarda_pdf").click(() => saveComprobante('pdf'));
+            // Guardar datos para reintento
+            window.lastPrintData = null;
 
-    // Product selection from card view
-    $(document).on('click', '.producto-title', function() {
-        const productId = $(this).data('producto-id');
-        const productName = $(this).attr('title');
-        const cardProduct = $(this).closest('.card-product');
-        const firstUnitBtn = cardProduct.find('.unidad-btn').first();
-        const unitId = firstUnitBtn.data('medida-id');
-        const costo = firstUnitBtn.data('costo');
-        const unitPrice = parseFloat(firstUnitBtn.find('.badge').text().replace('S/', ''));
-        
-        addProductToList(productId, productName, unitPrice, unitId, 1, costo);
-    });
+            // Handle comprobante responses
+            function handleSuccessResponse(rpta, accion, comp_id) {
+                if (accion === 'print') {
+                    window.lastPrintData = rpta.datos;
+                    printTicket(rpta.datos);
+                } else if (accion === 'pdf') {
+                    downloadPdf(comp_id);
+                }
 
-    $(document).on('click', '.unidad-btn', function() {
-        const productId = $(this).data('producto-id');
-        const unitId = $(this).data('medida-id');
-        const costo = $(this).data('costo');
-        const productName = $(this).closest('.card-product').find('.producto-title').attr('title');
-        const unitPrice = parseFloat($(this).find('.badge').text().replace('S/', ''));
-        
-        addProductToList(productId, productName, unitPrice, unitId, 1, costo);
-    });
-
-    // Realtime product search
-    $('[data-search]').on('input', function() {
-        const searchTerm = $(this).val().toLowerCase();
-
-        $('.filtr-item').each(function() {
-            const productName = $(this).find('.producto-title').attr('title').toLowerCase();
-            const unitNames = $(this).find('.unidad-btn').map(function() {
-                return $(this).text().toLowerCase();
-            }).get().join(' ');
-
-            if (productName.includes(searchTerm) || unitNames.includes(searchTerm)) {
-                $(this).show();
-            } else {
-                $(this).hide();
+                showAlert("Buenas Noticias", rpta.result.message, "success", 3000);
+                setTimeout(() => location.reload(true), 3000);
             }
-        });
-    });
 
-    // Handle document type change
-    $('#tipo_documento').change(function() {
-        const tdoc = $(this).val();
-        const newOption = new Option(tdoc != 1 ? 'CLIENTES VARIOS' : 'Seleccione', tdoc != 1 ? 1 : '', false, false);
-        $('#cliente').empty().append(newOption).trigger('change');
-        $('#serie').val($(this).find(':selected').data('serie'));
-        $.post("{{ url('admin/series/selecMaximoNumero') }}", {
-                tipo_documento_id: tdoc
-            },
-            rpta => $('#numero').val(rpta)
-        );
-        
-        // Reinicializar Select2 para aplicar nuevo filtro
-        $('#cliente').select2('destroy').select2({
-            theme: "bootstrap4",
-            width: '100%',
-            placeholder: 'Buscar cliente...',
-            ajax: {
-                url: "{{ route('admin.entidades.select2') }}",
-                type: 'POST',
-                data: function(params) {
-                    return {
-                        q: params.term,
-                        entity_type: 'cliente',
-                        t: tdoc == 1 ? 2 : 1
-                    };
-                },
-                processResults: function(response) {
-                    return {
-                        results: response.results.map(item => ({
-                            id: item.id,
-                            text: item.text,
-                            ruc: item.ruc,
-                            direccion: item.direccion,
-                            telefono: item.telefono
-                        }))
-                    };
+            function handleErrorResponse(rpta, comp_id) {
+                // Verificar si realmente es un error o si fue aceptada
+                const message = rpta.result.message.toLowerCase();
+                const isAccepted = message.includes('aceptada') || message.includes('accepted');
+
+                if (isAccepted) {
+                    // Tratar como éxito si fue aceptada
+                    showAlert("Documento Procesado", rpta.result.message, "success", 3000);
+                    setTimeout(() => location.reload(true), 3000);
+                } else {
+                    // Mostrar como error real
+                    Swal.fire({
+                        title: "Algo salió mal",
+                        text: rpta.result.message,
+                        icon: "warning",
+                        showConfirmButton: true,
+                        showCancelButton: true,
+                        confirmButtonText: 'Reenviar XML',
+                        cancelButtonText: 'Cerrar'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            resendXml(comp_id);
+                        }
+                    });
                 }
             }
-        }).on('select2:select', function(e) {
-            const data = e.params.data;
-            $('#ruc').val(data.ruc || '');
-            $('#domicilio1').val(data.direccion || '');
-            $('#telefono_movil_1').val(data.telefono || '');
+
+            function handleAjaxError(xhr, status, error, comp_id) {
+                let errorMessage = "Error en la conexión";
+
+                if (xhr.responseJSON) {
+                    errorMessage = xhr.responseJSON.message || "Error del servidor";
+                }
+
+                if (status === "timeout") {
+                    errorMessage = "La operación ha excedido el tiempo de espera";
+                }
+
+                Swal.fire({
+                    title: "Error",
+                    text: `${errorMessage}. ¿Desea verificar el estado del comprobante?`,
+                    icon: "error",
+                    showConfirmButton: true,
+                    showCancelButton: true,
+                    confirmButtonText: 'Verificar Estado',
+                    cancelButtonText: 'Cerrar'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        checkInvoiceStatus(comp_id);
+                    }
+                });
+            }
+
+            // XML and invoice status functions
+            function resendXml(comp_id) {
+                $.ajax({
+                    url: "{{ url('admin/comprobantes/resendXml') }}",
+                    type: "POST",
+                    data: {
+                        comprobante_id: comp_id
+                    },
+                    success: function(response) {
+                        showAlert(
+                            response.success ? "Éxito" : "Error",
+                            response.message,
+                            response.success ? "success" : "error"
+                        );
+                    },
+                    error: function() {
+                        showAlert("Error", "No se pudo reenviar el XML", "error");
+                    }
+                });
+            }
+
+            function checkInvoiceStatus(comp_id) {
+                $.ajax({
+                    url: "{{ url('admin/comprobantes/checkStatus') }}",
+                    type: "POST",
+                    data: {
+                        comprobante_id: comp_id
+                    },
+                    success: function(response) {
+                        showAlert(
+                            response.success ? "Estado del Comprobante" : "Error",
+                            response.message,
+                            response.success ? "info" : "error"
+                        );
+                    },
+                    error: function() {
+                        showAlert("Error", "No se pudo verificar el estado", "error");
+                    }
+                });
+            }
+
+            function downloadPdf(comp_id) {
+                const anchor = document.createElement("a");
+                anchor.href = `{{ url('admin/ticket/printpdf') }}/${comp_id}`;
+                anchor.download = comp_id;
+                document.body.appendChild(anchor);
+                anchor.click();
+                document.body.removeChild(anchor);
+            }
+
+            // Save invoice function
+            const saveComprobante = (accion) => {
+                if (parseFloat($("#table_total").val()) == 0) {
+                    showAlert('Error', 'El Total tiene que ser mayor a cero!', 'error');
+                    return;
+                }
+                if (!$("select#cliente option:checked").val()) {
+                    showAlert('Error', 'Seleccionar un cliente!', 'error');
+                    return;
+                }
+                if ($("#tipo_documento option:selected").val() == 'Seleccionar') {
+                    showAlert('Error', 'Seleccionar un tipo de documento!', 'error');
+                    return;
+                }
+
+                const comp_id = $("#comprobante_id").val();
+                $.ajax({
+                    url: "{{ url('admin/comprobantes/store') }}",
+                    type: "POST",
+                    data: {
+                        comprobante_id: comp_id,
+                        id_cliente: $("select#cliente option:checked").val(),
+                        value_cliente: $("select#cliente option:checked").text(),
+                        tipo_documento_id: $("#tipo_documento option:selected").val(),
+                        fecha_emision: $("#fecha_emision").data('datepicker').getFormattedDate(
+                            'yyyy-mm-dd'),
+                        serie: $("#serie").val(),
+                        numero: $("#numero").val(),
+                        observaciones: $("#observaciones").val(),
+                        detalle: getTableData()
+                    },
+                    success: function(response) {
+                        // Verificar múltiples condiciones de éxito
+                        const isSuccess = response.success ||
+                            response.result?.success ||
+                            (response.result?.message && response.result.message.toLowerCase()
+                                .includes('aceptada'));
+
+                        if (isSuccess) {
+                            handleSuccessResponse(response, accion, comp_id);
+                        } else {
+                            handleErrorResponse(response, comp_id);
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        handleAjaxError(xhr, status, error, comp_id);
+                    }
+                });
+            };
+            // Función para obtener datos de la tabla
+            function getTableData() {
+                return dtableReque.rows().data().toArray();
+            }
+
+            // Event handlers for save buttons
+            $("#cpguarda_print").click(() => saveComprobante('print'));
+            $("#cpguarda_pdf").click(() => saveComprobante('pdf'));
+
+            // Product selection from card view
+            $(document).on('click', '.producto-title', function() {
+                const productId = $(this).data('producto-id');
+                const productName = $(this).attr('title');
+                const cardProduct = $(this).closest('.card-product');
+                const firstUnitBtn = cardProduct.find('.unidad-btn').first();
+                const unitId = firstUnitBtn.data('medida-id');
+                const costo = firstUnitBtn.data('costo');
+                const unitPrice = parseFloat(firstUnitBtn.find('.badge').text().replace('S/', ''));
+
+                addProductToList(productId, productName, unitPrice, unitId, 1, costo);
+            });
+
+            $(document).on('click', '.unidad-btn', function() {
+                const productId = $(this).data('producto-id');
+                const unitId = $(this).data('medida-id');
+                const costo = $(this).data('costo');
+                const productName = $(this).closest('.card-product').find('.producto-title').attr('title');
+                const unitPrice = parseFloat($(this).find('.badge').text().replace('S/', ''));
+
+                addProductToList(productId, productName, unitPrice, unitId, 1, costo);
+            });
+
+            // Realtime product search
+            $('[data-search]').on('input', function() {
+                const searchTerm = $(this).val().toLowerCase();
+
+                $('.filtr-item').each(function() {
+                    const productName = $(this).find('.producto-title').attr('title').toLowerCase();
+                    const unitNames = $(this).find('.unidad-btn').map(function() {
+                        return $(this).text().toLowerCase();
+                    }).get().join(' ');
+
+                    if (productName.includes(searchTerm) || unitNames.includes(searchTerm)) {
+                        $(this).show();
+                    } else {
+                        $(this).hide();
+                    }
+                });
+            });
+
+            // Handle document type change
+            $('#tipo_documento').change(function() {
+                const tdoc = $(this).val();
+                const newOption = new Option(tdoc != 1 ? 'CLIENTES VARIOS' : 'Seleccione', tdoc != 1 ? 1 :
+                    '', false, false);
+                $('#cliente').empty().append(newOption).trigger('change');
+                $('#serie').val($(this).find(':selected').data('serie'));
+                $.post("{{ url('admin/series/selecMaximoNumero') }}", {
+                        tipo_documento_id: tdoc
+                    },
+                    rpta => $('#numero').val(rpta)
+                );
+
+                // Reinicializar Select2 para aplicar nuevo filtro
+                $('#cliente').select2('destroy').select2({
+                    theme: "bootstrap4",
+                    width: '100%',
+                    placeholder: 'Buscar cliente...',
+                    ajax: {
+                        url: "{{ route('admin.entidades.select2') }}",
+                        type: 'POST',
+                        data: function(params) {
+                            return {
+                                q: params.term,
+                                entity_type: 'cliente',
+                                t: tdoc == 1 ? 2 : 1
+                            };
+                        },
+                        processResults: function(response) {
+                            return {
+                                results: response.results.map(item => ({
+                                    id: item.id,
+                                    text: item.text,
+                                    ruc: item.ruc,
+                                    direccion: item.direccion,
+                                    telefono: item.telefono
+                                }))
+                            };
+                        }
+                    }
+                }).on('select2:select', function(e) {
+                    const data = e.params.data;
+                    $('#ruc').val(data.ruc || '');
+                    $('#domicilio1').val(data.direccion || '');
+                    $('#telefono_movil_1').val(data.telefono || '');
+                });
+            });
         });
-    });
-});
-</script>
-<script src="{{ asset('js/print-client.js') }}"></script>
+    </script>
+    <script src="{{ asset('js/print-client.js') }}"></script>
 @stop

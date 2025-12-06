@@ -50,4 +50,12 @@ class Categorium extends Model
     {
         return $query->where('cat_funcion', $function);
     }
+
+    /**
+     * Relación con productos
+     */
+    public function productos()
+    {
+        return $this->hasMany(Producto::class, 'prod_categoria_id', 'cat_id');
+    }
 }

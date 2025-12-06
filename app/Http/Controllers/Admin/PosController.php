@@ -77,7 +77,11 @@ class PosController extends Controller
             'tipo_clientes' => TipoCliente::all(),
             'grupos_clientes' => GrupoCliente::where('activo', true)->get(),
             'productos' => $productos, // Enviar productos filtrados
-            'categorias' => Categorium::where('cat_funcion', '0')->get()
+            'categorias' => Categorium::where('cat_funcion', '0')
+                ->whereHas('productos', function($q) {
+                    $q->where('prod_venta_rapida', 1);
+                })
+                ->get()
         ];
 
         return view('admin.pos.index', $data);
