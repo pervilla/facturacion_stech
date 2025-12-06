@@ -89,7 +89,27 @@ class SireSunatController extends Controller
                 ])
                 ->get($url);
 
-            return response()->json($response->json());
+            // Obtener el cuerpo de la respuesta
+            $body = $response->body();
+
+            // Si la respuesta está comprimida con gzip, descomprimir
+            $contentEncoding = $response->header('Content-Encoding');
+            if ($contentEncoding && strpos($contentEncoding, 'gzip') !== false) {
+                $body = gzdecode($body);
+            }
+
+            // Convertir JSON en objeto/array
+            $data = json_decode($body);
+
+            // Verificar que la respuesta sea válida
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                Log::error('Error al decodificar JSON: '.json_last_error_msg());
+
+                return response()->json(['error' => 'Error al decodificar JSON: '.json_last_error_msg()], 500);
+            }
+
+            // Devolver el objeto directamente en lugar de envolverlo en response()->json()
+            return $data;
         } catch (\Exception $e) {
             Log::error('Error en la solicitud a SUNAT: '.$e->getMessage());
 
@@ -107,16 +127,27 @@ class SireSunatController extends Controller
     {
         // Verificamos que sea un objeto con la propiedad comprobantes
         if (! is_object($data) || ! property_exists($data, 'comprobantes')) {
+            Log::warning('Formato de respuesta inválido', ['data' => $data]);
+
             return response()->json(['status' => 400, 'message' => 'Formato de respuesta inválido.'], 400);
         }
 
         if (empty($data->comprobantes)) {
+            Log::warning('No se encontraron comprobantes en la respuesta');
+
             return response()->json(['status' => 400, 'message' => 'No se encontraron comprobantes.'], 400);
         }
 
+        Log::info('Iniciando procesamiento de comprobantes', ['cantidad' => count($data->comprobantes)]);
+
         foreach ($data->comprobantes as $comprobante) {
+            $nroFactura = "{$comprobante->numSerie}-{$comprobante->numCpe}";
+            Log::info("Procesando comprobante {$nroFactura}");
+
             // Validamos que el receptor sea nuestra empresa
             if ((string) ($comprobante->datosReceptor->numDocIdeRecep ?? '') !== config('services.sunat.empresa_ruc')) {
+                Log::warning("Comprobante {$nroFactura} no es para nuestra empresa, saltando...");
+
                 continue;
             }
 
@@ -136,13 +167,14 @@ class SireSunatController extends Controller
                     'empleado_id_responsable' => auth()->user()->name,
                 ]);
                 $entidad_comercial_id = $entidadComercial->id;
+                Log::info("Proveedor creado con ID: {$entidad_comercial_id}");
             }
 
             // Creamos o actualizamos la factura
             $factura = ImportFact::updateOrCreate(
                 [
                     'ruc' => $comprobante->datosEmisor->numRuc,
-                    'nro_factura' => "{$comprobante->numSerie}-{$comprobante->numCpe}",
+                    'nro_factura' => $nroFactura,
                 ],
                 [
                     'fecha' => Carbon::createFromFormat('d/m/Y', $comprobante->fecEmision)->format('Y-m-d'),
@@ -181,20 +213,29 @@ class SireSunatController extends Controller
                     ImportFactDet::insert($productos);
 
                     // Auto-corregir códigos problemáticos inmediatamente después de importar
-                    $importarController = new \App\Http\Controllers\Admin\ImportarController();
+                    $importarController = new \App\Http\Controllers\Admin\ImportarController;
                     $importarController->autoCorregirCodigos($factura->id);
-                    
+
                     // Actualizar relaciones automáticas con productos existentes
                     $importarController->actualizar_relaciones_import_fact($factura->prov_id);
 
-                    // Solo establecer estado=1 cuando insertamos items por primera vez
-                    // Si ya existía la factura (aunque sea en estado 0), no tocar el estado
-                    if ($factura->wasRecentlyCreated) {
-                        $factura->update(['estado' => 1]);  // Estado 1 = Con detalle descargado
-                    }
+                    // Actualizar estado=1 cuando insertamos items por primera vez
+                    // Esto se ejecuta tanto para facturas nuevas como para facturas que ya existían en estado=0
+                    Log::info("Actualizando estado a 1 para factura {$nroFactura}");
+                    $factura->update(['estado' => 1]);  // Estado 1 = Con detalle descargado
+
+                    // Verificar que se actualizó
+                    $factura->refresh();
+                    Log::info("Factura {$nroFactura} - Estado después de actualizar: {$factura->estado}");
+                } else {
+                    Log::info("Factura {$nroFactura} ya tiene items, no se insertan nuevamente");
                 }
+            } else {
+                Log::warning("Comprobante {$nroFactura} no tiene informacionItems");
             }
         }
+
+        Log::info('Procesamiento de comprobantes completado exitosamente');
 
         return response()->json(['status' => 200, 'message' => 'Comprobantes importados con éxito.'], 200);
     }
@@ -204,10 +245,12 @@ class SireSunatController extends Controller
         $url = config('services.sunat.base_url')."/comprobantes/$ruc-$tipoDoc-$serie-$numero-$rpta";
         $apiResponse = $this->getApiResponse($url);
 
+        // Si es un JsonResponse, significa que hubo un error
         if ($apiResponse instanceof \Illuminate\Http\JsonResponse) {
-            $apiResponse = $apiResponse->getData(); // Mantenemos como objeto
+            return $apiResponse; // Devolver el error directamente
         }
 
+        // Si llegamos aquí, $apiResponse es el objeto decodificado directamente
         if (! isset($apiResponse->comprobantes) || empty($apiResponse->comprobantes)) {
             return response()->json(['status' => 404, 'message' => 'No se encontraron comprobantes.'], 404);
         }
@@ -222,10 +265,12 @@ class SireSunatController extends Controller
         $url = config('services.sunat.base_url')."/comprobantes/-{$codDocIde}-2?codEstado=$codEstado&codDocIde=$codDocIde&fecEmisionIni=$fecEmisionIni&fecEmisionFin=$fecEmisionFin";
         $apiResponse = $this->getApiResponse($url);
 
+        // Si es un JsonResponse, significa que hubo un error
         if ($apiResponse instanceof \Illuminate\Http\JsonResponse) {
-            $apiResponse = $apiResponse->getData();
+            return $apiResponse; // Devolver el error directamente
         }
 
+        // Si llegamos aquí, $apiResponse es el objeto decodificado directamente
         if (! isset($apiResponse->comprobantes) || empty($apiResponse->comprobantes)) {
             return response()->json(['status' => 404, 'message' => 'No se encontraron comprobantes.'], 404);
         }
@@ -434,9 +479,9 @@ class SireSunatController extends Controller
                     ImportFactDet::insert($productos);
 
                     // Auto-corregir códigos problemáticos inmediatamente después de importar
-                    $importarController = new \App\Http\Controllers\Admin\ImportarController();
+                    $importarController = new \App\Http\Controllers\Admin\ImportarController;
                     $importarController->autoCorregirCodigos($factura->id);
-                    
+
                     // Actualizar relaciones automáticas con productos existentes
                     $importarController->actualizar_relaciones_import_fact($factura->prov_id);
 
@@ -497,7 +542,17 @@ class SireSunatController extends Controller
                 ])
                 ->get($url);
 
-            $data = $response->object();
+            // Obtener el cuerpo de la respuesta
+            $body = $response->body();
+
+            // Si la respuesta está comprimida con gzip, descomprimir
+            $contentEncoding = $response->header('Content-Encoding');
+            if ($contentEncoding && strpos($contentEncoding, 'gzip') !== false) {
+                $body = gzdecode($body);
+            }
+
+            // Convertir JSON en objeto
+            $data = json_decode($body);
 
             if (! $data || ! isset($data->comprobantes) || empty($data->comprobantes)) {
                 return false;
@@ -587,10 +642,10 @@ class SireSunatController extends Controller
     </table>
     
     <div class="totals">
-        <p><strong>Total Exonerado: S/ '.number_format($comprobante->procedenciaMasiva->mtoTotalValVentaExonerado, 2).'</strong></p>
-        <p><strong>IGV: S/ '.number_format($comprobante->procedenciaMasiva->mtoSumIGV, 2).'</strong></p>
-        <p class="total-amount"><strong>TOTAL: S/ '.number_format($comprobante->procedenciaMasiva->mtoImporteTotal, 2).'</strong></p>
-        <p><em>'.$comprobante->desMtoTotalLetras.'</em></p>
+        <p><strong>Total Exonerado: S/ '.number_format($comprobante->procedenciaMasiva->mtoTotalValVentaExonerado ?? 0, 2).'</strong></p>
+        <p><strong>IGV: S/ '.number_format($comprobante->procedenciaMasiva->mtoSumIGV ?? 0, 2).'</strong></p>
+        <p class="total-amount"><strong>TOTAL: S/ '.number_format($comprobante->procedenciaMasiva->mtoImporteTotal ?? 0, 2).'</strong></p>
+        <p><em>'.($comprobante->desMtoTotalLetras ?? '').'</em></p>
     </div>
     
 </body>

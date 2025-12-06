@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Builder;
 
 /**
  * @property int $id
@@ -16,8 +15,11 @@ use Illuminate\Database\Eloquent\Builder;
 class ImportFactDet extends Model
 {
     protected $table = 'import_fact_det';
+
     protected $primaryKey = ['id', 'idfact'];
+
     public $incrementing = false;
+
     protected $fillable = [
         'id',
         'idfact',
@@ -35,8 +37,9 @@ class ImportFactDet extends Model
         'igv',
         'percepcion',
         'flete',
-        'estado'
+        'estado',
     ];
+
     public $timestamps = false;
 
     public function getKeyName()
@@ -60,6 +63,7 @@ class ImportFactDet extends Model
                 throw new \Exception("Missing part of the primary key: $key");
             }
         }
+
         return $query;
     }
 
@@ -90,7 +94,7 @@ class ImportFactDet extends Model
 
     /**
      * Calcula la cantidad en unidad base según el tipo de unidad del proveedor
-     * 
+     *
      * @return int Cantidad en unidades base (siempre entero)
      */
     public function getCantidadEnUnidadBase(): int
@@ -102,11 +106,11 @@ class ImportFactDet extends Model
             case 'P': // Paquete
                 // Cantidad en paquetes * factor = unidades
                 return (int) round($this->cantidad * $factor);
-                
+
             case 'B': // Bonificación (decimal que representa fracción de paquete)
                 // Cantidad_ini decimal * factor = unidades enteras
                 return (int) round($this->cantidad_ini * $factor);
-                
+
             case 'U': // Unidad
             default:
                 // Ya está en unidades
@@ -116,13 +120,13 @@ class ImportFactDet extends Model
 
     /**
      * Calcula el precio por unidad base
-     * 
+     *
      * @return float Precio por unidad base
      */
     public function getPrecioEnUnidadBase(): float
     {
         $cantidadBase = $this->getCantidadEnUnidadBase();
-        
+
         if ($cantidadBase == 0) {
             return 0.0;
         }
@@ -132,7 +136,7 @@ class ImportFactDet extends Model
 
     /**
      * Obtiene el factor de conversión desde import_art
-     * 
+     *
      * @return int Factor de conversión
      */
     public function getFactorConversion(): int
@@ -140,4 +144,3 @@ class ImportFactDet extends Model
         return $this->importArt ? (int) $this->importArt->factor : 1;
     }
 }
-

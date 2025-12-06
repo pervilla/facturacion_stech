@@ -20,6 +20,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\View\View;
 use Yajra\DataTables\Datatables;
@@ -128,10 +129,14 @@ class ImportarController extends Controller
         );
 
         // Verificar si SUNAT respondió exitosamente
-        $resultadoArray = json_decode(json_encode($resultado), true);
+        // Si $resultado es un JsonResponse, extraer el status code y el contenido
+        if ($resultado instanceof \Illuminate\Http\JsonResponse) {
+            $statusCode = $resultado->getStatusCode();
+            $resultadoArray = json_decode($resultado->getContent(), true);
 
-        if (isset($resultadoArray['status']) && $resultadoArray['status'] == 200) {
-            return response()->json($resultadoArray, 200);
+            if ($statusCode == 200 && isset($resultadoArray['status']) && $resultadoArray['status'] == 200) {
+                return response()->json($resultadoArray, 200);
+            }
         }
 
         // PASO 2: Si SUNAT falló, intentar con Factiliza (respaldo)
@@ -445,8 +450,8 @@ class ImportarController extends Controller
                 ]
             );
 
-            // Actualizar SOLO las relaciones de este proveedor
-            $actualizadas = $this->actualizar_relaciones_import_fact($validated['prov_id']);
+            // Actualizar SOLO este código de producto específico (no todos los del proveedor)
+            $actualizadas = $this->actualizar_relacion_codigo_especifico($validated['prov_id'], $validated['cod_prod']);
 
             return response()->json([
                 'success' => true,
@@ -475,7 +480,7 @@ class ImportarController extends Controller
             det.prod_unidad_id = art.prod_unidad_id,
             det.precio = (det.total_sist / NULLIF(det.cantidad_ini, 0)) / NULLIF(art.factor, 0),
             det.cantidad = det.cantidad_ini * art.factor
-        WHERE fact.estado = 1
+        WHERE fact.estado IN (0, 1)
     ';
 
         // Si se especifica proveedor, solo actualizar ese proveedor
@@ -485,6 +490,32 @@ class ImportarController extends Controller
         } else {
             $actualizadas = DB::update($sql);
         }
+
+        return $actualizadas;
+    }
+
+    /**
+     * Actualiza la relación de un código de producto específico
+     * Solo actualiza los registros que NO tienen prod_id asignado
+     */
+    public function actualizar_relacion_codigo_especifico(string $prov_id, string $cod_prod)
+    {
+        $sql = '
+        UPDATE import_fact_det AS det
+        INNER JOIN import_fact AS fact ON det.idfact = fact.id
+        INNER JOIN import_art AS art ON det.cod_prod = art.cod_prod AND fact.prov_id = art.prov_id
+        SET 
+            det.prod_id = art.prod_id,
+            det.prod_unidad_id = art.prod_unidad_id,
+            det.precio = (det.total_sist / NULLIF(det.cantidad_ini, 0)) / NULLIF(art.factor, 0),
+            det.cantidad = det.cantidad_ini * art.factor
+        WHERE fact.estado = 1
+        AND det.prod_id IS NULL
+        AND fact.prov_id = ?
+        AND det.cod_prod = ?
+    ';
+
+        $actualizadas = DB::update($sql, [$prov_id, $cod_prod]);
 
         return $actualizadas;
     }

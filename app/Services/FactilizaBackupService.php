@@ -225,7 +225,7 @@ class FactilizaBackupService
             'TOTAL_IGV' => $comprobante->mtoSumIGV,
             // NO incluir ESTADO aquí para no sobrescribir el estado existente
             'PROV_ID' => $cliente->id,
-            'desRazonSocialEmis' => $comprobante->desRazonSocialEmis,
+            'desRazonSocialEmis' => substr($comprobante->desRazonSocialEmis ?? '', 0, 50),
             'MONEDA' => $comprobante->codMoneda,
         ];
 
@@ -240,21 +240,21 @@ class FactilizaBackupService
         if ($comprobanteExistente) {
             // Si existe, actualizar datos básicos SIN tocar el estado
             Log::info("Comprobante {$factura['NRO_FACTURA']} ya existe (ID: {$comprobanteExistente->id}), actualizando datos...");
-            
+
             // Solo eliminar items si no tiene items o si está en estado 0
             $tieneItems = ImportFactDet::where('idfact', $comprobanteExistente->id)->exists();
-            
-            if (!$tieneItems || $comprobanteExistente->estado == 0) {
+
+            if (! $tieneItems || $comprobanteExistente->estado == 0) {
                 ImportFactDet::where('idfact', $comprobanteExistente->id)->delete();
                 $idImport = $comprobanteExistente->id;
                 $esActualizacion = true;
-                
+
                 // Actualizar la factura existente SIN cambiar el estado
                 $comprobanteExistente->update($factura);
             } else {
                 // Si ya tiene items y no está en estado 0, no hacer nada
                 Log::warning("Comprobante {$factura['NRO_FACTURA']} ya tiene items (Estado: {$comprobanteExistente->estado}). No se reimporta.");
-                
+
                 return [
                     'status' => 200,
                     'message' => 'El comprobante ya fue importado anteriormente.',
@@ -301,17 +301,17 @@ class FactilizaBackupService
                     'igv' => 1,
                 ]);
             }
-            
+
             // Auto-corregir códigos problemáticos y actualizar relaciones
-            $importarController = new \App\Http\Controllers\Admin\ImportarController();
+            $importarController = new \App\Http\Controllers\Admin\ImportarController;
             $importarController->autoCorregirCodigos($idImport);
+
             $importarController->actualizar_relaciones_import_fact($cliente->id);
-            
+
             // Establecer estado=1 cuando se importan items por primera vez
             // Esto aplica tanto para comprobantes nuevos como para existentes en estado=0
             if ($esNuevo || $esActualizacion) {
                 ImportFact::where('id', $idImport)->update(['estado' => 1]);
-                // Log::info("Comprobante {$factura['NRO_FACTURA']} actualizado a estado=1 (con items)");
             }
         }
 
