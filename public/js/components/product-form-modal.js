@@ -161,8 +161,8 @@ class ProductFormModal {
      */
     agregarUnidad(unidad = null) {
         const unidadId = unidad && unidad.medida_id ? unidad.medida_id : '';
-        const precio = unidad && unidad.precio ? unidad.precio : '';
-        const costo = unidad && unidad.costo ? unidad.costo : '';
+        const precio = unidad && unidad.precio ? unidad.precio : '0.00';
+        const costo = unidad && unidad.costo ? unidad.costo : '0.00';
         const factor = unidad && unidad.factor_conversion ? unidad.factor_conversion : '1';
         const prodUnidadId = unidad && unidad.prod_unidad_id ? unidad.prod_unidad_id : '';
         

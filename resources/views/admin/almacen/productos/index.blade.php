@@ -323,8 +323,8 @@
             // Función para agregar una nueva unidad
             function agregarUnidad(unidad = null) {
                 const unidadId = unidad ? unidad.medida_id : '';
-                const precio = unidad ? unidad.precio : '';
-                const costo = unidad ? unidad.costo : '';
+                const precio = unidad ? unidad.precio : '0.00';
+                const costo = unidad ? unidad.costo : '0.00';
                 const factor = unidad ? unidad.factor_conversion : '1';
                 const prodUnidadId = unidad ? unidad.prod_unidad_id : '';
 
