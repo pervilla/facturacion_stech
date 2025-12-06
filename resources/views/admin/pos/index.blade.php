@@ -1041,8 +1041,16 @@
             // Handle comprobante responses
             function handleSuccessResponse(rpta, accion, comp_id) {
                 if (accion === 'print') {
-                    window.lastPrintData = rpta.datos;
-                    printTicket(rpta.datos);
+                    $.ajax({
+                        url: "http://localhost/printermax/public/api/printer",
+                        type: "POST",
+                        data: {
+                            datos: JSON.stringify(rpta.datos)
+                        },
+                        error: function() {
+                            showAlert("Error", "No se pudo conectar con la impresora", "error");
+                        }
+                    });
                 } else if (accion === 'pdf') {
                     downloadPdf(comp_id);
                 }
