@@ -132,12 +132,11 @@
                                     placeholder="Nombre del producto" required>
                             </div>
                         </div>
-
                         <div class="form-group">
                             <label for="categoria">Categoría</label>
                             <div class="input-group input-group-sm">
                                 <select class="form-control form-control-sm select2" name="categoria" id="categoria"
-                                    required style="width: calc(100% - 40px);">
+                                    required>
                                     <option value="">Seleccione una categoría...</option>
                                     @foreach ($categorias as $categoria)
                                         <option value="{{ $categoria->cat_id }}">{{ $categoria->cat_nombre }}</option>
@@ -151,6 +150,13 @@
                                 </div>
                             </div>
                         </div>
+
+                        <style>
+                            /* Ajustar el ancho del contenedor Select2 */
+                            #categoria+.select2-container {
+                                width: calc(100% - 40px) !important;
+                            }
+                        </style>
 
                         <div class="row">
                             <div class="col-md-6">
