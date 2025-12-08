@@ -384,6 +384,7 @@ return [
                 ['text' => 'Empresa', 'url' => 'admin/empresa', 'icon' => 'fas fa-fw fa-caret-right'],
                 ['text' => 'Series', 'url' => 'admin/series', 'icon' => 'fas fa-fw fa-caret-right'],
                 ['text' => 'Tipo Cambio', 'url' => 'admin/tipocambio', 'icon' => 'fas fa-fw fa-caret-right'],
+                ['text' => 'Monitor', 'url' => 'admin/comprobantes/monitor', 'icon' => 'fas fa-fw fa-exclamation-circle text-danger'],
             ],
         ],
         [

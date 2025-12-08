@@ -84,6 +84,8 @@ Route::controller(ComprobantesController::class)->group(function () {
     Route::post('comprobantes/anularComprobante', 'anularComprobante');
     Route::post('comprobantes/procesar-pendientes', 'procesarPendientes')->name('admin.comprobantes.procesar-pendientes');
     Route::get('comprobantes/estadisticas-jobs', 'estadisticasJobs')->name('admin.comprobantes.estadisticas-jobs');
+    Route::get('comprobantes/monitor', 'monitor')->name('admin.comprobantes.monitor');
+    Route::post('comprobantes/retry-failed', 'retryFailed')->name('admin.comprobantes.retry-failed');
 });
 
 // Rutas para procesamiento de jobs vía web (sin autenticación para cron)
@@ -109,7 +111,9 @@ Route::controller(ItemsController::class)->group(function () {
 });
 Route::controller(TicketController::class)->group(function () {
     Route::get('ticket/printid/{id}', 'posdata');
+    Route::get('ticket/printid/{id}', 'posdata');
     Route::get('ticket/printpdf/{id}', 'pdf');
+    Route::get('ticket/printhtml/{id}', 'html');
     Route::post('pos', 'pos');
 });
 

@@ -337,7 +337,7 @@
                             if (row.tipo_documento_id == 100) {
                                 return '<span class="badge badge-secondary">TICKET</span>';
                             }
-                            
+
                             // Determinar estado basado en enviado_sunat y estado_sunat
                             if (row.enviado_sunat == 0) {
                                 return '<span class="badge badge-warning"><i class="fas fa-clock"></i> PENDIENTE</span>';
@@ -360,8 +360,9 @@
                         orderable: false,
                         render: function(data, type, row) {
                             let actions = [];
-                        actions.push(`<div class="btn-group">`);    
-                            if ((row.enviado_sunat == 1 && row.estado_sunat != 2 && (row.tipo_documento_id == 1 || row
+                            actions.push(`<div class="btn-group">`);
+                            if ((row.enviado_sunat == 1 && row.estado_sunat != 2 && (row
+                                    .tipo_documento_id == 1 || row
                                     .tipo_documento_id == 3)) || row.tipo_documento_id == 100) {
                                 actions.push(`
                             <a href="{{ url('admin/ticket/printpdf') }}/${data}" 
@@ -372,19 +373,26 @@
                                 <i class="fa fa-file-pdf"></i>
                             </a>
                             <a href="javascript:void(0)" 
+                               onclick="openTicketModal('{{ url('admin/ticket/printhtml') }}/${data}', 'Ticket ${row.serie}-${row.numero}')"
+                               class="btn btn-xs btn-info" 
+                               data-toggle="tooltip" 
+                               title="Ver Ticket">
+                                <i class="fas fa-receipt"></i>
+                            </a>
+                            <a href="javascript:void(0)" 
                                class="btn btn-xs btn-primary print_ticket" 
                                data-toggle="tooltip" 
                                title="Imprimir">
                                 <i class="fa fa-print"></i></a>`);
                             }
                             if (row.tipo_documento_id != 100) {
-                                    actions.push(`<a href="javascript:void(0)" 
+                                actions.push(`<a href="javascript:void(0)" 
                                class="btn btn-xs btn-secondary ver_estado" 
                                data-toggle="tooltip" 
                                title="Ver Estado">
                                 <i class="fa fa-eye"></i>
                             </a>`);
-                                }
+                            }
                             // Botón eliminar siempre visible
                             if (row.tipo_documento_id != 100 && row.estado_sunat == 1) {
                                 actions.push(`<a href="javascript:void(0)" 
@@ -394,7 +402,7 @@
                                     <i class="fa fa-trash"></i>
                                 </a>`);
                             }
-                actions.push('</div>');
+                            actions.push('</div>');
                             return actions.join('');
                         }
                     }
@@ -593,15 +601,16 @@
                             $('#procesando-count').text(data.procesando);
                             $('#exitosos-count').text(data.exitosos);
                             $('#fallidos-count').text(data.fallidos);
-                            
+
                             // Mostrar panel solo si hay actividad
                             if (data.total > 0) {
                                 $('#sunat-status-panel').show();
-                                
+
                                 // Cambiar color del panel según el estado
                                 const panel = $('#sunat-status-panel');
-                                panel.removeClass('alert-info alert-warning alert-danger alert-success');
-                                
+                                panel.removeClass(
+                                'alert-info alert-warning alert-danger alert-success');
+
                                 if (data.fallidos > 0) {
                                     panel.addClass('alert-danger');
                                 } else if (data.procesando > 0 || data.pendientes > 0) {
@@ -635,7 +644,9 @@
                             $.ajax({
                                 url: "{{ url('admin/queue/process') }}",
                                 type: "GET",
-                                data: { token: '{{ config('queue.token', 'default-token') }}' },
+                                data: {
+                                    token: '{{ config('queue.token', 'default-token') }}'
+                                },
                                 success: function(result) {
                                     console.log('Jobs procesados automáticamente:', result);
                                 },
@@ -662,7 +673,7 @@
             $(document).on('click', '#procesar-pendientes', function() {
                 const btn = $(this);
                 const originalText = btn.html();
-                
+
                 Swal.fire({
                     title: '¿Procesar comprobantes pendientes?',
                     text: 'Se enviarán todos los comprobantes pendientes a SUNAT en segundo plano.',
@@ -672,22 +683,25 @@
                     cancelButtonText: 'Cancelar'
                 }).then((result) => {
                     if (result.isConfirmed) {
-                        btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Procesando...');
-                        
+                        btn.prop('disabled', true).html(
+                            '<i class="fas fa-spinner fa-spin"></i> Procesando...');
+
                         $.ajax({
                             url: "{{ url('admin/comprobantes/procesar-pendientes') }}",
                             type: "POST",
                             success: function(response) {
                                 btn.prop('disabled', false).html(originalText);
-                                
+
                                 Swal.fire({
-                                    title: response.success ? 'Procesado' : 'Error',
+                                    title: response.success ? 'Procesado' :
+                                        'Error',
                                     text: response.message,
-                                    icon: response.success ? 'success' : 'error',
+                                    icon: response.success ? 'success' :
+                                        'error',
                                     timer: 3000,
                                     showConfirmButton: false
                                 });
-                                
+
                                 if (response.success) {
                                     // Actualizar estadísticas inmediatamente
                                     setTimeout(actualizarEstadisticasSunat, 1000);
@@ -709,4 +723,5 @@
             });
         });
     </script>
+    @include('admin.modals.ticket_viewer')
 @stop

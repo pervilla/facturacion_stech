@@ -59,6 +59,7 @@ class ReportesController extends Controller
             $porcentajeMargen = $totalVenta > 0 ? ($margenBruto / $totalVenta) * 100 : 0;
 
             $detalleVentas[] = [
+                'id' => $comprobante->id,
                 'fecha' => Carbon::parse($comprobante->fecha_de_emision)->format('d/m/Y'),
                 'tipo_doc' => $comprobante->tipoDocumento->abr ?? '',
                 'serie_numero' => $comprobante->serie . '-' . str_pad($comprobante->numero, 8, '0', STR_PAD_LEFT),

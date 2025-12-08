@@ -4,21 +4,21 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Almacene;
-use App\Models\Empresa;
-use App\Models\ProductoAlmacen;
-use Illuminate\Http\Request;
 use App\Models\Comprobante;
-use App\Models\ProductoUnidad;
+use App\Models\Empresa;
 use App\Models\Item;
-use Yajra\DataTables\Datatables;
-use Illuminate\Support\Str;
+use App\Models\ProductoAlmacen;
+use App\Models\ProductoUnidad;
 use App\Models\SerNum;
-use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 use App\Services\SunatIntegration;
-use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Facades\Auth;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
+use Yajra\DataTables\Datatables;
+use App\Jobs\ReenviarComprobanteSunat;
 
 class ComprobantesController extends Controller
 {
@@ -28,14 +28,16 @@ class ComprobantesController extends Controller
             ->where('almacen_user.id_user', '=', auth()->user()->id)
             ->where('almacenes.alm_estado', 1)
             ->get();
+
         return view('admin.comprobante.index', $data);
     }
+
     public function list(Request $request)
     {
         $query = Comprobante::with(['entidadComercial', 'tipoDocumento', 'almacen'])
             ->whereBetween('fecha_de_emision', [
-                Carbon::createFromFormat('d/m/Y', explode(" - ", $request->drCustomRanges)[0])->startOfDay(),
-                Carbon::createFromFormat('d/m/Y', explode(" - ", $request->drCustomRanges)[1])->endOfDay()
+                Carbon::createFromFormat('d/m/Y', explode(' - ', $request->drCustomRanges)[0])->startOfDay(),
+                Carbon::createFromFormat('d/m/Y', explode(' - ', $request->drCustomRanges)[1])->endOfDay(),
             ])
             ->whereIn('tipo_documento_id', [1, 3, 100]);
 
@@ -56,7 +58,8 @@ class ComprobantesController extends Controller
 
         // Ordenar por ID descendente
         $query->orderBy('id', 'desc');
-        //dd($query->toRawSql());
+
+        // dd($query->toRawSql());
         return DataTables::of($query)
             ->addColumn('razon_social', function ($comp) {
                 return $comp->entidadComercial->razon_social;
@@ -81,6 +84,7 @@ class ComprobantesController extends Controller
             })
             ->toJson();
     }
+
     public function store(Request $request)
     {
         DB::beginTransaction();
@@ -99,7 +103,7 @@ class ComprobantesController extends Controller
                 'entidadComercial.tipoCliente',
                 'items.productoUnidad.medida',
                 'tipoDocumento',
-                'almacen'
+                'almacen',
             ])->findOrFail($request->comprobante_id);
 
             // Verificar que tenga items
@@ -144,7 +148,7 @@ class ComprobantesController extends Controller
                 'total_a_pagar' => $total,
                 'empresa_id' => 1,
                 'incluye_igv' => $incluye_igv,
-                'observaciones' => Str::upper($request->observaciones ?? ""),
+                'observaciones' => Str::upper($request->observaciones ?? ''),
                 'condicion_venta' => 'CONTADO',
                 'tipo_pago_id' => 1,
                 'numero_tarjeta' => null,
@@ -169,7 +173,7 @@ class ComprobantesController extends Controller
             $empresa = Empresa::firstOrFail();
             if (in_array($request->tipo_documento_id, [1, 3])) {
                 // Verificar entidad comercial antes de encolar
-                if (!$comprobante->entidadComercial) {
+                if (! $comprobante->entidadComercial) {
                     throw new \RuntimeException('El comprobante no tiene una entidad comercial asociada');
                 }
 
@@ -180,7 +184,7 @@ class ComprobantesController extends Controller
                 // Marcar como pendiente de envío
                 $comprobante->update([
                     'enviado_sunat' => 0,
-                    'estado_sunat' => 0
+                    'estado_sunat' => 0,
                 ]);
 
                 // Encolar para envío en segundo plano
@@ -190,13 +194,13 @@ class ComprobantesController extends Controller
                 Log::info('Comprobante encolado para envío a SUNAT', [
                     'comprobante_id' => $comprobante->id,
                     'serie' => $comprobante->serie,
-                    'numero' => $comprobante->numero
+                    'numero' => $comprobante->numero,
                 ]);
 
                 $result = [
                     'success' => true,
                     'message' => 'Comprobante creado. Envío a SUNAT en proceso...',
-                    'pending_sunat' => true
+                    'pending_sunat' => true,
                 ];
             }
 
@@ -208,12 +212,14 @@ class ComprobantesController extends Controller
 
             DB::commit();
             Session::forget('comprobante_id');
+
             return response()->json(['result' => $result, 'datos' => $datos]);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al procesar la venta: ' . $e->getMessage()
+                'message' => 'Error al procesar la venta: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -274,7 +280,7 @@ class ComprobantesController extends Controller
                 'empleado_insert' => auth()->user()->name,
                 'observaciones' => $comprobante->observaciones,
                 'condicion_venta' => $comprobante->condicion_venta,
-                'hash' => $hash
+                'hash' => $hash,
             ],
             'cliente' => $comprobante->cliente ? [
                 'ruc' => $comprobante->cliente->ruc,
@@ -296,9 +302,9 @@ class ComprobantesController extends Controller
                     'prod_im' => $item->importe,
                     'prod_to' => $item->total,
                     'factor_conversion' => $factorConversion,
-                    'cantidad_base' => $item->cantidad * $factorConversion
+                    'cantidad_base' => $item->cantidad * $factorConversion,
                 ];
-            })->toArray()
+            })->toArray(),
         ];
     }
 
@@ -312,9 +318,9 @@ class ComprobantesController extends Controller
                 'tipo_documento_id' => 'required|integer|in:101,102,103,104', // 101=Salida, 102=Entrada
                 'fecha_emision' => 'required|date',
                 'id_cliente' => 'required|integer',
-                'elemento_adicional_id' => 'required|integer|exists:almacenes,alm_id' // Almacén destino/origen
+                'elemento_adicional_id' => 'required|integer|exists:almacenes,alm_id', // Almacén destino/origen
             ]);
-            
+
             // Generar serie automáticamente para guías
             $serie = $request->tipo_documento_id == 104 ? 'GI01' : 'GS01';
 
@@ -354,7 +360,7 @@ class ComprobantesController extends Controller
                 'total_a_pagar' => $total,
                 'empresa_id' => 1,
                 'incluye_igv' => $incluye_igv,
-                'observaciones' => Str::upper($request->observaciones ?? ""),
+                'observaciones' => Str::upper($request->observaciones ?? ''),
                 'condicion_venta' => 'CONTADO',
                 'tipo_pago_id' => 1,
                 'numero_tarjeta' => null,
@@ -404,12 +410,14 @@ class ComprobantesController extends Controller
             DB::commit();
             Session::forget('comprobante_id');
             $result = ['success' => true, 'message' => 'Guía procesada correctamente'];
+
             return response()->json(['result' => $result, 'datos' => $datos]);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al procesar la guía: ' . $e->getMessage()
+                'message' => 'Error al procesar la guía: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -459,7 +467,7 @@ class ComprobantesController extends Controller
                 'observaciones' => $comprobante->observaciones,
                 'condicion_venta' => $comprobante->condicion_venta,
                 'almacen_destino' => $almacenDestino ? $almacenDestino->alm_nombre : '',
-                'hash' => ''
+                'hash' => '',
             ],
             'local' => [
                 'direccion' => $local->alm_direccion ?? '',
@@ -479,9 +487,9 @@ class ComprobantesController extends Controller
                     'prod_im' => $item->importe,
                     'prod_to' => $item->total,
                     'factor_conversion' => $factorConversion,
-                    'cantidad_base' => $item->cantidad * $factorConversion
+                    'cantidad_base' => $item->cantidad * $factorConversion,
                 ];
-            })->toArray()
+            })->toArray(),
         ];
 
         return $datos;
@@ -491,7 +499,7 @@ class ComprobantesController extends Controller
     {
         // 1. Validación de entrada con valor por defecto
         $validated = $request->validate([
-            'fecha' => 'nullable|date_format:m-Y' // Acepta null o formato m-Y
+            'fecha' => 'nullable|date_format:m-Y', // Acepta null o formato m-Y
         ]);
 
         // 2. Determinar año y mes (usar fecha actual si no se proporciona)
@@ -529,7 +537,7 @@ class ComprobantesController extends Controller
                 'B' => 0,
                 'F' => 0,
                 'T' => 0,
-            ]
+            ],
         ];
 
         $comprobantes->each(function ($comprobante) use (&$data) {
@@ -540,21 +548,26 @@ class ComprobantesController extends Controller
 
         return response()->json($data);
     }
+
     public function resendXml(Request $request)
     {
         $empresa = Empresa::first();
         $comprobante = Comprobante::find($request->comprobante_id);
         $sunatIntegration = new SunatIntegration($empresa);
         $resendResult = $sunatIntegration->resendXml($comprobante);
+
         return $resendResult;
     }
+
     public function checkStatus(Request $request)
     {
         $comprobante = Comprobante::findOrFail($request->comprobante_id);
         $empresa = Empresa::first();
         $sunatIntegration = new SunatIntegration($empresa);
+
         return response()->json($sunatIntegration->checkStatus($comprobante));
     }
+
     public function anularComprobante(Request $request)
     {
         $comprobante = Comprobante::findOrFail($request->comprobante_id);
@@ -563,14 +576,14 @@ class ComprobantesController extends Controller
 
         $cliente = $comprobante->cliente;  // Relación con el cliente.
         $tipoCliente = $cliente->tipoCliente;  // Relación con el tipo de cliente.
-        $nroDocRes     = 1 + Comprobante::where('tipo_documento_id', $comprobante->tipo_documento_id)
+        $nroDocRes = 1 + Comprobante::where('tipo_documento_id', $comprobante->tipo_documento_id)
             ->max('com_adjunto_id');
         // Ahora simplemente usas el método de anulación
         $comprobanteData = [
             'serie' => $comprobante->serie,
-            'numero' => str_pad($comprobante->numero, 8, "0", STR_PAD_LEFT),
+            'numero' => str_pad($comprobante->numero, 8, '0', STR_PAD_LEFT),
             'cliente_tipo' => $tipoCliente->codigo, // Tipo de documento del cliente (DNI)
-            'cliente_nro' => TRIM($cliente->ruc),
+            'cliente_nro' => trim($cliente->ruc),
             'total' => $comprobante->total_a_pagar,
             'gravadas' => $comprobante->total_gravada,
             'inafectas' => $comprobante->total_gravada,
@@ -612,7 +625,7 @@ class ComprobantesController extends Controller
             'failed to connect',
             'connection reset',
             'read timeout',
-            'write timeout'
+            'write timeout',
         ];
 
         $errorLower = strtolower($errorMessage);
@@ -641,12 +654,12 @@ class ComprobantesController extends Controller
                 ->where('fecha_de_emision', '>=', now()->subDays(7))
                 ->where(function ($query) {
                     $query->where('enviado_sunat', '!=', 1)
-                          ->orWhere(function($q) {
-                              $q->where('estado_sunat', '!=', 1)
+                        ->orWhere(function ($q) {
+                            $q->where('estado_sunat', '!=', 1)
                                 ->where('estado_sunat', '!=', 2); // Excluir anulados
-                          })
-                          ->orWhereNull('enviado_sunat')
-                          ->orWhereNull('estado_sunat');
+                        })
+                        ->orWhereNull('enviado_sunat')
+                        ->orWhereNull('estado_sunat');
                 })
                 ->where('estado_sunat', '!=', 2) // Asegurar que no estén anulados
                 ->with(['entidadComercial', 'items'])
@@ -656,7 +669,7 @@ class ComprobantesController extends Controller
             if ($comprobantes->isEmpty()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'No hay comprobantes pendientes de envío'
+                    'message' => 'No hay comprobantes pendientes de envío',
                 ]);
             }
 
@@ -666,8 +679,9 @@ class ComprobantesController extends Controller
             foreach ($comprobantes as $comprobante) {
                 try {
                     // Validaciones básicas
-                    if (!$comprobante->entidadComercial || $comprobante->items->isEmpty() || !$comprobante->empresa_id) {
+                    if (! $comprobante->entidadComercial || $comprobante->items->isEmpty() || ! $comprobante->empresa_id) {
                         $errores++;
+
                         continue;
                     }
 
@@ -677,17 +691,17 @@ class ComprobantesController extends Controller
 
                     $procesados++;
 
-                    Log::info("Comprobante encolado manualmente para reenvío", [
+                    Log::info('Comprobante encolado manualmente para reenvío', [
                         'comprobante_id' => $comprobante->id,
                         'serie' => $comprobante->serie,
-                        'numero' => $comprobante->numero
+                        'numero' => $comprobante->numero,
                     ]);
 
                 } catch (\Exception $e) {
                     $errores++;
-                    Log::error("Error al encolar comprobante manualmente", [
+                    Log::error('Error al encolar comprobante manualmente', [
                         'comprobante_id' => $comprobante->id,
-                        'error' => $e->getMessage()
+                        'error' => $e->getMessage(),
                     ]);
                 }
             }
@@ -701,17 +715,17 @@ class ComprobantesController extends Controller
                 'success' => true,
                 'message' => $mensaje,
                 'procesados' => $procesados,
-                'errores' => $errores
+                'errores' => $errores,
             ]);
 
         } catch (\Exception $e) {
-            Log::error("Error al procesar comprobantes pendientes manualmente", [
-                'error' => $e->getMessage()
+            Log::error('Error al procesar comprobantes pendientes manualmente', [
+                'error' => $e->getMessage(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error interno al procesar comprobantes pendientes'
+                'message' => 'Error interno al procesar comprobantes pendientes',
             ], 500);
         }
     }
@@ -754,19 +768,93 @@ class ComprobantesController extends Controller
                     'procesando' => $procesando,
                     'fallidos' => $fallidos,
                     'exitosos' => $exitosos,
-                    'total' => $pendientes + $procesando + $fallidos + $exitosos
-                ]
+                    'total' => $pendientes + $procesando + $fallidos + $exitosos,
+                ],
             ]);
 
         } catch (\Exception $e) {
-            Log::error("Error al obtener estadísticas de jobs", [
-                'error' => $e->getMessage()
+            Log::error('Error al obtener estadísticas de jobs', [
+                'error' => $e->getMessage(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error al obtener estadísticas'
+                'message' => 'Error al obtener estadísticas',
             ], 500);
+        }
+    }
+
+    /**
+     * Monitor de comprobantes fallidos
+     */
+    public function monitor(Request $request)
+    {
+        $dias = $request->input('dias', 7);
+        
+        $fallidos = Comprobante::query()
+            ->whereIn('tipo_documento_id', [1, 3]) // Facturas y Boletas
+            ->where('eliminado', 0)
+            ->where('anulado', 0)
+            ->where('fecha_de_emision', '>=', Carbon::now()->subDays($dias))
+            ->where(function ($query) {
+                // Comprobantes con error o que no tienen estado exitoso
+                $query->where('estado_sunat', '!=', 1)
+                      ->orWhereNull('estado_sunat');
+            })
+            // Excluir los que aún no se han enviado (enviado_sunat=0) si tienen menos de 10 minutos
+            // para no mostrar los que están en proceso normal, pero mostrar los atascados
+            ->where(function($q) {
+                $q->where('enviado_sunat', 1) // Ya se intentó enviar y falló/rechazó
+                  ->orWhere('fecha_insert', '<=', Carbon::now()->subMinutes(10)); // O está pendiente por mucho tiempo
+            })
+            ->with(['entidadComercial', 'tipoDocumento'])
+            ->orderBy('fecha_insert', 'desc')
+            ->paginate(50);
+            
+        return view('admin.comprobantes.monitor', compact('fallidos', 'dias'));
+    }
+
+    /**
+     * Reintentar envío de comprobante fallido
+     */
+    public function retryFailed(Request $request)
+    {
+        try {
+            $comprobanteId = $request->input('id');
+            
+            if (!$comprobanteId) {
+                return response()->json(['success' => false, 'message' => 'ID de comprobante requerido']);
+            }
+            
+            $comprobante = Comprobante::find($comprobanteId);
+            
+            if (!$comprobante) {
+                return response()->json(['success' => false, 'message' => 'Comprobante no encontrado']);
+            }
+            
+            // Verificar si ya fue aceptado
+            if ($comprobante->estado_sunat == 1) {
+                return response()->json(['success' => false, 'message' => 'El comprobante ya fue aceptado por SUNAT']);
+            }
+
+            // Encolar job
+            ReenviarComprobanteSunat::dispatch($comprobante->id, $comprobante->empresa_id);
+            
+            return response()->json([
+                'success' => true, 
+                'message' => 'Comprobante encolado para reenvío. El proceso se ejecutará en segundo plano.'
+            ]);
+            
+        } catch (\Exception $e) {
+            Log::error('Error al reintentar comprobante desde monitor', [
+                'error' => $e->getMessage(), 
+                'request' => $request->all()
+            ]);
+            
+            return response()->json([
+                'success' => false, 
+                'message' => 'Error al procesar solicitud: ' . $e->getMessage()
+            ]);
         }
     }
 }
