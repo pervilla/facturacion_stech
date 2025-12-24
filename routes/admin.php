@@ -86,6 +86,7 @@ Route::controller(ComprobantesController::class)->group(function () {
     Route::get('comprobantes/estadisticas-jobs', 'estadisticasJobs')->name('admin.comprobantes.estadisticas-jobs');
     Route::get('comprobantes/monitor', 'monitor')->name('admin.comprobantes.monitor');
     Route::post('comprobantes/retry-failed', 'retryFailed')->name('admin.comprobantes.retry-failed');
+    Route::post('comprobantes/resumen-diario', 'generarResumenDiario')->name('comprobantes.resumen-diario');
 });
 
 // Rutas para procesamiento de jobs vía web (sin autenticación para cron)
@@ -362,6 +363,12 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
 
     Route::controller(ComprobantesController::class)->group(function () {
         Route::get('comprobantes/rpt/ventas', 'ventas_chartjs');
+    });
+
+    Route::controller(\App\Http\Controllers\Admin\SireSunatController::class)->group(function () {
+        Route::get('comprobantes/sire/solicitar/{periodo}', 'solicitarDescargaPropuesta')->name('admin.sire.solicitar');
+        Route::get('comprobantes/sire/ticket/{ticket}/{periodo}', 'consultarTicketDescarga')->name('admin.sire.ticket');
+        Route::get('comprobantes/sire/descargar/{ticket}/{periodo}', 'descargarPropuesta')->name('admin.sire.descargar');
     });
 
     // Rutas de Reportes

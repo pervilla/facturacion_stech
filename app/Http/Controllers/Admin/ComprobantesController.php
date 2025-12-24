@@ -79,6 +79,9 @@ class ComprobantesController extends Controller
             ->addColumn('estado_sunat', function ($comp) {
                 return $comp->estado_sunat ?? 0;
             })
+            ->addColumn('estado_sire', function ($comp) {
+                return $comp->estado_sire ?? 0;
+            })
             ->addColumn('tipo_documento_id', function ($comp) {
                 return $comp->tipo_documento_id;
             })
@@ -855,6 +858,49 @@ class ComprobantesController extends Controller
                 'success' => false, 
                 'message' => 'Error al procesar solicitud: ' . $e->getMessage()
             ]);
+        }
+    }
+
+    public function generarResumenDiario(Request $request)
+    {
+        $request->validate([
+            'fecha' => 'required|date_format:Y-m-d',
+        ]);
+
+        try {
+            $fecha = $request->input('fecha');
+            
+            // Instanciar el servicio SUNAT con la empresa requerida
+            $empresa = Empresa::first();
+            if (!$empresa) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No se encontró configuración de empresa.'
+                ]);
+            }
+
+            $sunat = new SunatIntegration($empresa); 
+            $resultado = $sunat->sendDailySummary($fecha);
+
+            if ($resultado['success']) {
+                return response()->json([
+                    'success' => true,
+                    'message' => $resultado['message'],
+                    'ticket' => $resultado['ticket'] ?? null
+                ]);
+            } else {
+                return response()->json([
+                    'success' => false,
+                    'message' => $resultado['message']
+                ]);
+            }
+
+        } catch (\Exception $e) {
+            Log::error('Error en generarResumenDiario Controller: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Error interno: ' . $e->getMessage()
+            ], 500);
         }
     }
 }

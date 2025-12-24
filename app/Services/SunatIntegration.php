@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Comprobante;
 use App\Models\Empresa;
+use App\Models\Igv;
 use App\Models\ProductoUnidad;
 use Greenter\Model\Client\Client;
 use Greenter\Model\Company\Address;
@@ -15,13 +16,13 @@ use Greenter\Model\Sale\SaleDetail;
 use Greenter\Model\Summary\Summary;
 use Greenter\Model\Summary\SummaryDetail;
 use Greenter\Model\Voided\Voided;
-use Greenter\Model\Voided\VoidedDetail;
 use Greenter\See;
 use Greenter\Ws\Services\SunatEndpoints;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
+use sendDailySummary\Model\Voided\VoidedDetail;
 
 class SunatIntegration
 {
@@ -171,21 +172,32 @@ class SunatIntegration
             ->setClient($client)
             ->setMtoIGV($comprobante->total_igv)
             ->setTotalImpuestos($comprobante->total_igv)
-            ->setValorVenta($comprobante->total_gravada)
+            // ->setValorVenta($comprobante->total_gravada) // Moved to dynamic calculation
             ->setSubTotal($comprobante->total_a_pagar)
             ->setMtoImpVenta($comprobante->total_a_pagar)
             ->setObservacion(substr($comprobante->observaciones ?? '', 0, 250)); // Limitar observaciones
 
-        // Condición para definir si se agrega operación gravada o exonerada
-        if ($comprobante->total_igv > 0) {
-            $invoice->setMtoOperGravadas($comprobante->total_gravada);
-            $tipAfeIgv = '10'; // Gravado
-        } else {
-            $invoice->setMtoOperExoneradas($comprobante->total_gravada);
-            $tipAfeIgv = '20'; // Exonerado
+        $igvRate = $this->getIgvRate($comprobante);
+
+        // Calculate totals based on item analysis
+        $totalGravada = 0;
+        $totalExonerada = 0;
+        $totalImpuestos = 0; // Calculado de los items
+
+        $detailItems = $this->createDetailItems($items, $igvRate, $totalGravada, $totalExonerada, $totalImpuestos);
+
+        // Asignar totales calculados dinámicamente
+        if ($totalGravada > 0) {
+            $invoice->setMtoOperGravadas($totalGravada);
+        }
+        if ($totalExonerada > 0) {
+            $invoice->setMtoOperExoneradas($totalExonerada);
         }
 
-        $detailItems = $this->createDetailItems($items, $tipAfeIgv);
+        // Corregir cabeceras de impuestos para que coincidan con la sumatoria de detalles
+        $invoice->setMtoIGV($totalImpuestos)
+            ->setTotalImpuestos($totalImpuestos)
+            ->setValorVenta($totalGravada + $totalExonerada); // Valor Venta = Suma de bases imponibles
 
         // dd($client,$invoice ,$detailItems);
         $invoice->setDetails($detailItems);
@@ -196,13 +208,26 @@ class SunatIntegration
         return $invoice;
     }
 
-    private function createDetailItems($items, $tipAfeIgv)
+    private function createDetailItems($items, $igvRate, &$totalGravada, &$totalExonerada, &$totalImpuestos)
     {
         $detailItems = [];
 
         foreach ($items as $item) {
             // Obtener la unidad de medida del item
             $unidadMedida = $this->getUnidadMedida($item);
+
+            // Determinar tipo de afectación por item
+            // Si tiene IGV > 0, es Gravado (10). Si IGV es 0, es Exonerado (20)
+            if ($item->igv > 0) {
+                $itemTipAfeIgv = '10';
+                $totalGravada += floatval($item->subtotal);
+            } else {
+                $itemTipAfeIgv = '20';
+                $totalExonerada += floatval($item->subtotal);
+            }
+
+            // Acumular el impuesto real del item
+            $totalImpuestos += floatval($item->igv);
 
             $sale = (new SaleDetail)
                 ->setCodProducto($item->producto_id ?? $item->id)
@@ -212,9 +237,9 @@ class SunatIntegration
                 ->setMtoValorUnitario(floatval($item->precio_base))
                 ->setMtoValorVenta(floatval($item->subtotal))
                 ->setMtoBaseIgv(floatval($item->subtotal))
-                ->setPorcentajeIgv(floatval(session('igv', 1.00) * 100)) // Default 18% si no hay en sesión
+                ->setPorcentajeIgv(floatval($igvRate * 100))
                 ->setIgv(floatval($item->igv))
-                ->setTipAfeIgv($tipAfeIgv)
+                ->setTipAfeIgv($itemTipAfeIgv) // Usar el calculado por item
                 ->setTotalImpuestos(floatval($item->igv))
                 ->setMtoPrecioUnitario(floatval($item->importe));
 
@@ -682,6 +707,161 @@ class SunatIntegration
             return [
                 'success' => false,
                 'message' => $result->getError()->getMessage(),
+            ];
+        }
+    }
+
+    private function getIgvRate(Comprobante $comprobante)
+    {
+        // 1. Prioridad: Calcular tasa real del comprobante (más seguro para históricos y diferentes tasas)
+        if ($comprobante->total_gravada > 0 && $comprobante->total_igv > 0) {
+            return round($comprobante->total_igv / $comprobante->total_gravada, 2);
+        }
+
+        // 2. Si es una anulación o caso especial donde no hay gravada pero hay IGV (raro), o gravada > 0 y IGV = 0 (Exonerado)
+        if ($comprobante->total_igv == 0) {
+            return 0.00;
+        }
+
+        // 3. Fallback: BD o Default 0.18 (Solo si falla el cálculo lógico)
+        $igv = Igv::where('activo', 'activo')->value('valor');
+
+        return floatval($igv ?? 0.18);
+    }
+
+    /**
+     * Enviar Resumen Diario de Boletas (RC)
+     * Agrupa boletas rechazas/pendientes de una fecha y las envía en lote.
+     */
+    public function sendDailySummary($fecha)
+    {
+        try {
+            // 1. Obtener boletas del día
+            $boletas = Comprobante::whereDate('fecha_de_emision', $fecha)
+                ->where('tipo_documento_id', 3) // Boletas
+                ->where('anulado', 0)
+                ->where(function ($query) {
+                    $query->where('estado_sunat', '!=', 1)
+                        ->orWhere('cod_sunat', '!=', 0);
+                })
+                ->with('items') // NECESARIO para tip_afe_igv
+                ->get();
+
+            if ($boletas->isEmpty()) {
+                return [
+                    'success' => false,
+                    'message' => 'No hay boletas pendientes para el resumen.',
+                ];
+            }
+
+            // 2. Correlativo RC
+            $correlativo = 1 + (int) Comprobante::where('tipo_documento_id', 3)->max('com_adjunto_id');
+
+            // 3. Crear Summary
+            $summary = new Summary;
+            $summary->setFecResumen(new \DateTime($fecha));
+            $summary->setCorrelativo($correlativo);
+            $summary->setCompany($this->company);
+
+            $details = [];
+
+            foreach ($boletas as $boleta) {
+
+                // 🔎 Detectar tipo de afectación (desde el ítem)
+                $tipAfeIgv = $boleta->items->first()->tip_afe_igv ?? '10';
+
+                // 🔢 Normalizar montos
+                $gravada = round((float) ($boleta->total_gravada ?? 0), 2);
+                $exon = round((float) ($boleta->total_exonerada ?? 0), 2);
+                $inafecta = round((float) ($boleta->total_inafecta ?? 0), 2);
+
+                // Calcular IGV SOLO si corresponde
+                $igv = ($tipAfeIgv === '10')
+                    ? round($gravada * 0.18, 2)
+                    : 0;
+
+                $total = round($gravada + $exon + $inafecta + $igv, 2);
+
+                // 🛑 Validaciones SUNAT (anti-rechazo)
+                if ($tipAfeIgv === '10' && $gravada > 0 && $igv <= 0) {
+                    throw new \Exception(
+                        "Boleta {$boleta->serie}-{$boleta->numero}: Gravada sin IGV válido"
+                    );
+                }
+
+                // 4. Crear detalle
+                $det = (new SummaryDetail)
+                    ->setTipoDoc('03')
+                    ->setSerieNro($boleta->serie.'-'.$boleta->numero)
+                    ->setEstado('1') // Adicionar
+                    ->setClienteTipo($boleta->entidadComercial->tipoCliente->codigo ?? '1')
+                    ->setClienteNro($boleta->entidadComercial->ruc ?? '00000000')
+                    ->setTotal($total);
+
+                // 5. Aplicar afectación correctamente
+                if ($tipAfeIgv === '10') {
+                    // ✅ Gravada
+                    $det->setMtoOperGravadas($gravada)
+                        ->setMtoIGV($igv);
+                } elseif ($tipAfeIgv === '20') {
+                    // ✅ Exonerada
+                    $det->setMtoOperExoneradas($exon);
+                } elseif ($tipAfeIgv === '30') {
+                    // ✅ Inafecta
+                    $det->setMtoOperInafectas($inafecta);
+                }
+
+                $details[] = $det;
+            }
+
+            $summary->setDetails($details);
+
+            // 6. Enviar a SUNAT
+            $result = $this->see->send($summary);
+
+            // Guardar XML
+            Storage::disk('facturas')->put(
+                $summary->getName().'.xml',
+                $this->see->getFactory()->getLastXml()
+            );
+
+            if (! $result->isSuccess()) {
+                return [
+                    'success' => false,
+                    'code' => $result->getError()->getCode(),
+                    'message' => $result->getError()->getMessage(),
+                ];
+            }
+
+            $ticket = $result->getTicket();
+
+            // 7. Actualizar boletas
+            foreach ($boletas as $boleta) {
+                Comprobante::withoutEvents(function () use ($boleta, $ticket, $correlativo, $fecha) {
+                    $boleta->update([
+                        'ticket' => $ticket,
+                        'com_adjunto_id' => $correlativo,
+                        'enviado_sunat' => 1,
+                        'estado_sunat' => 0,
+                        'des_sunat' => 'Enviado en RC-'.date('Ymd', strtotime($fecha)).
+                            '-'.$correlativo.'. Ticket: '.$ticket,
+                    ]);
+                });
+            }
+
+            return [
+                'success' => true,
+                'message' => 'Resumen diario enviado correctamente',
+                'ticket' => $ticket,
+                'boletas' => count($boletas),
+            ];
+
+        } catch (\Exception $e) {
+            Log::error('Error Resumen Diario: '.$e->getMessage());
+
+            return [
+                'success' => false,
+                'message' => $e->getMessage(),
             ];
         }
     }

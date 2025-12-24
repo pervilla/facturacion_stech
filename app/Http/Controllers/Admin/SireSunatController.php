@@ -653,4 +653,293 @@ class SireSunatController extends Controller
 
         return $html;
     }
+
+    private function makeSireRequest($url, $method = 'get', $data = [])
+    {
+        $tokenData = $this->getToken();
+        if ($tokenData instanceof \Illuminate\Http\JsonResponse) {
+            throw new \Exception('Error obteniendo token');
+        }
+        $token = $tokenData['access_token'];
+
+        $headers = [
+            'Authorization' => "Bearer {$token}",
+            'Accept' => 'application/json, text/plain, */*',
+            'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Cache-Control' => 'no-cache',
+            'Connection' => 'keep-alive',
+            // Headers importantes que pueden faltar
+            'sec-ch-ua' => '"Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120"',
+            'sec-ch-ua-mobile' => '?0',
+            'sec-ch-ua-platform' => '"Windows"',
+        ];
+
+        // Para SIRE a veces el Host varia, pero Http Client lo maneja.
+        // Importante: No forzar Host si no es estrictamente necesario, pero si Host header fijo ayuda.
+        // 'Host' => 'api-sire.sunat.gob.pe'
+
+        $http = Http::withHeaders($headers)
+            ->timeout(60) // Aumentar timeout por si acaso
+            ->withOptions([
+                'http_errors' => false,
+                'verify' => true,
+            ]);
+
+        if ($method == 'get') {
+            return $http->get($url);
+        } else {
+            return $http->post($url, $data);
+        }
+    }
+
+    // Método actualizado: solicita descarga y retorna ticket
+    public function solicitarDescargaPropuesta($periodo)
+    {
+        $url = "https://api-sire.sunat.gob.pe/v1/contribuyente/migeigv/libros/rvie/propuesta/web/propuesta/{$periodo}/exportapropuesta?codTipoArchivo=0&codTipoOpc=1";
+        Log::info("SIRE: Solicitando descarga propuesta. URL: $url");
+
+        try {
+            $response = $this->makeSireRequest($url);
+            Log::info('SIRE: Respuesta solicitud: '.$response->body());
+
+            if ($response->successful()) {
+                return response()->json([
+                    'success' => true,
+                    'data' => $response->json(),
+                    'message' => 'Solicitud enviada correctamente. Ticket generado.',
+                ]);
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al solicitar reporte: '.$response->body(),
+            ], $response->status());
+
+        } catch (\Exception $e) {
+            Log::error('Error en solicitarDescargaPropuesta: '.$e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'Error de conexión: '.$e->getMessage()], 500);
+        }
+    }
+
+    // Método actualizado: consulta estado y si está terminado retorna el nombre del archivo
+    public function consultarTicketDescarga($numTicket, $periodo)
+    {
+        // Se requiere el periodo para perIni y perFin
+        // Ahora viene como argumento de ruta, asegurando su presencia.
+        if (! $periodo) {
+            Log::warning('SIRE: consultarTicketDescarga sin periodo. Usando validacion basica.');
+        }
+
+        // URL correcta proporcionada por usuario
+        // https://api-sire.sunat.gob.pe/v1/contribuyente/migeigv/libros/rvierce/gestionprocesosmasivos/web/masivo/consultaestadotickets
+        // ?perIni=202512&perFin=202512&page=1&perPage=20&numTicket=20250300000049&codOrigenEnvio=1&codLibro=140000
+
+        $url = 'https://api-sire.sunat.gob.pe/v1/contribuyente/migeigv/libros/rvierce/gestionprocesosmasivos/web/masivo/consultaestadotickets'.
+               "?perIni={$periodo}&perFin={$periodo}&page=1&perPage=20&numTicket={$numTicket}&codOrigenEnvio=1&codLibro=140000";
+
+        Log::info("SIRE: Consultando ticket $numTicket. URL: $url");
+
+        try {
+            $response = $this->makeSireRequest($url);
+            Log::info('SIRE: Respuesta ticket '.$numTicket.': '.$response->body());
+
+            if ($response->successful()) {
+                $data = $response->json();
+
+                // Analizar registros para buscar nombre de archivo en nueva estructura
+                // "registros": [ { ..., "archivoReporte": [ { "nomArchivoReporte": "..." } ] } ]
+                $filename = null;
+
+                if (isset($data['registros']) && ! empty($data['registros'])) {
+                    $registro = $data['registros'][0];
+                    // Validar estado? codEstadoProceso: "06" (Terminado)
+
+                    if (isset($registro['archivoReporte']) && ! empty($registro['archivoReporte'])) {
+                        $archivoRep = $registro['archivoReporte'][0];
+                        if (isset($archivoRep['nomArchivoReporte'])) {
+                            $filename = $archivoRep['nomArchivoReporte'];
+                        }
+                    }
+                }
+
+                return response()->json([
+                    'success' => true,
+                    'data' => $data,
+                    'filename' => $filename,
+                ]);
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al consultar ticket: '.$response->body(),
+            ], $response->status());
+
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => 'Error de conexión: '.$e->getMessage()], 500);
+        }
+    }
+
+    // NUEVO Método: Descarga archivo usando el endpoint correcto
+    public function descargarArchivo($filename, $periodo, $numTicket = null)
+    {
+        // URL correcta proporcionada por usuario
+        // https://api-sire.sunat.gob.pe/v1/contribuyente/migeigv/libros/rvierce/gestionprocesosmasivos/web/masivo/archivoreporte
+        // ?nomArchivoReporte=...&codTipoArchivoReporte=00&codLibro=140000&perTributario=...&codProceso=10&numTicket=...
+
+        if (! $numTicket) {
+            // Si no se pasa numTicket, intentar recuperarlo de request o fallar?
+            // Asumimos que quien llama a esto (descargarPropuesta) lo tiene.
+            Log::warning('SIRE: descargarArchivo sin numTicket explícito.');
+        }
+
+        $url = 'https://api-sire.sunat.gob.pe/v1/contribuyente/migeigv/libros/rvierce/gestionprocesosmasivos/web/masivo/archivoreporte'.
+               "?nomArchivoReporte={$filename}&codTipoArchivoReporte=00&codLibro=140000&perTributario={$periodo}&codProceso=10&numTicket={$numTicket}";
+
+        Log::info("SIRE: Descargando archivo $filename. URL: $url");
+
+        try {
+            $response = $this->makeSireRequest($url);
+
+            if ($response->successful()) {
+                $fileContent = $response->body();
+                // Validar si es realmente un zip
+                if (str_starts_with($fileContent, '{') && str_contains($fileContent, 'error')) {
+                    Log::error("SIRE: Error en contenido de archivo: $fileContent");
+
+                    return response()->json(['success' => false, 'message' => 'Error descargando archivo (contenido JSON inválido).']);
+                }
+
+                // Guardar y procesar
+                $tempZipPath = storage_path('app/temp_sire_'.$periodo.'_'.uniqid().'.zip');
+                file_put_contents($tempZipPath, $fileContent);
+
+                Log::info("SIRE: Archivo guardado temporalmente en $tempZipPath");
+
+                $zip = new \ZipArchive;
+                if ($zip->open($tempZipPath) === true) {
+                    $txtContent = '';
+                    $foundTxt = false;
+
+                    for ($i = 0; $i < $zip->numFiles; $i++) {
+                        $name = $zip->getNameIndex($i);
+                        Log::info("SIRE: Archivo en ZIP: $name");
+                        if (str_ends_with(strtolower($name), '.txt')) {
+                            $txtContent = $zip->getFromIndex($i);
+                            $foundTxt = true;
+                            break;
+                        }
+                    }
+                    $zip->close();
+                    unlink($tempZipPath);
+
+                    if ($foundTxt) {
+                        return $this->procesarTxtPropuesta($txtContent);
+                    }
+
+                    return response()->json(['success' => false, 'message' => 'No se encontró archivo TXT dentro del ZIP.']);
+                }
+
+                return response()->json(['success' => false, 'message' => 'No se pudo abrir el archivo ZIP.']);
+            }
+
+            return response()->json(['success' => false, 'message' => 'Error al descargar archivo: '.$response->body()]);
+
+        } catch (\Exception $e) {
+            Log::error('SIRE: Error descargarArchivo: '.$e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'Excepción al descargar archivo: '.$e->getMessage()]);
+        }
+    }
+
+    public function descargarPropuesta($numTicket, $periodo)
+    {
+        // 1. Consultar estado del ticket para obtener el filename
+        // Asegurar que request tenga el periodo para consultarTicketDescarga
+        request()->merge(['periodo' => $periodo]);
+
+        $statusResp = $this->consultarTicketDescarga($numTicket, $periodo);
+        $statusData = $statusResp->getData();
+
+        if (! $statusData->success) {
+            return response()->json($statusData);
+        }
+
+        $filename = $statusData->filename ?? null;
+
+        if (! $filename) {
+            return response()->json(['success' => false, 'message' => 'El ticket no retorna un nombre de archivo aún (Probablemente en proceso).']);
+        }
+
+        // 2. Descargar usando el filename Y el numTicket
+        return $this->descargarArchivo($filename, $periodo, $numTicket);
+    }
+
+    private function procesarTxtPropuesta($content)
+    {
+        $lines = explode("\n", $content);
+        $count = 0;
+        $matches = 0;
+        Log::info('SIRE: Procesando TXT con '.count($lines).' lineas.');
+
+        foreach ($lines as $line) {
+            $parts = explode('|', $line);
+            if (count($parts) < 8) {
+                continue;
+            }
+
+            $serie = null;
+            $numero = null;
+            $tipoDoc = null;
+
+            foreach ($parts as $index => $part) {
+                $campo = trim($part);
+                if (preg_match('/^[FB][A-Z0-9]{3}$/', $campo)) {
+                    $serie = $campo;
+                    if (isset($parts[$index + 1]) && is_numeric(trim($parts[$index + 1]))) {
+                        $numero = (int) trim($parts[$index + 1]);
+                        if (isset($parts[$index - 1])) {
+                            $tipoDoc = trim($parts[$index - 1]);
+                        }
+                    }
+                    break;
+                }
+            }
+
+            if ($serie && $numero) {
+                $tipoDocId = match ($tipoDoc) {
+                    '01' => 1,
+                    '03' => 3,
+                    '07' => 4,
+                    '08' => 5,
+                    default => null
+                };
+
+                if ($tipoDocId) {
+                    $comprobante = \App\Models\Comprobante::where('serie', $serie)
+                        ->where('numero', $numero)
+                        ->where('tipo_documento_id', $tipoDocId)
+                        ->first();
+
+                    if ($comprobante) {
+                        if ($comprobante->estado_sire != 1) {
+                            $comprobante->estado_sire = 1;
+                            $comprobante->save();
+                            $matches++;
+                        }
+                    }
+                }
+            }
+            $count++;
+        }
+
+        if ($matches > 0) {
+            Log::info("SIRE: Se actualizaron $matches comprobantes.");
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Proceso completado. Se analizaron {$count} líneas y se validaron {$matches} comprobantes en el sistema.",
+        ]);
+    }
 }

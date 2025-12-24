@@ -1,9 +1,10 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminProfileController;
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\Admin\HomeController;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
+
 /*
 |--------------------------------------------------------------------------
 | Web Routes
@@ -87,17 +88,17 @@ Auth::routes();
 
 Route::get('/home', [App\Http\Controllers\HomeController::class, 'index'])->name('home');
 */
-Auth::routes(["register" => true]);
+Auth::routes(['register' => true]);
 
 Route::get('/home', [HomeController::class, 'index'])->name('home')->middleware('auth');
 
-Route::middleware(['auth'])->group(function(){    
-    Route::post('admin/profile/update',[AdminProfileController::class,'updateProfile'])->name('admin.profile.update');
-    Route::post('admin/profile/update/password',[AdminProfileController::class,'updatePassword'])->name('admin.password.update');
+Route::middleware(['auth'])->group(function () {
+    Route::post('admin/profile/update', [AdminProfileController::class, 'updateProfile'])->name('admin.profile.update');
+    Route::post('admin/profile/update/password', [AdminProfileController::class, 'updatePassword'])->name('admin.password.update');
 });
 
-Route::group(['middleware' => ['auth','role:Administrador']], function () {
-    Route::get('admin/profile',[AdminProfileController::class,'index'])->name('admin.profile');
+Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
+    Route::get('admin/profile', [AdminProfileController::class, 'index'])->name('admin.profile');
 
     // Rutas para E-commerce Admin
     Route::prefix('admin/ecommerce')->name('admin.ecommerce.')->group(function () {
@@ -147,7 +148,3 @@ Route::group(['middleware' => ['auth','role:Administrador']], function () {
         // Route::get('clientes/{cliente}', [App\Http\Controllers\Admin\ClienteEcommerceController::class, 'show'])->name('clientes.show');
     });
 });
-
-
-
-
