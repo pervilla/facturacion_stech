@@ -22,8 +22,8 @@ class TicketController extends Controller
     {
         $empresa = Empresa::first();
         $comprobante = Comprobante::where('comprobantes.id', $id)
-            ->join('entidades_comerciales', 'entidades_comerciales.id', '=', 'comprobantes.cliente_id')
-            ->join('tipo_clientes', 'tipo_clientes.id', '=', 'entidades_comerciales.tipo_cliente_id')->first();
+            ->leftJoin('entidades_comerciales', 'entidades_comerciales.id', '=', 'comprobantes.cliente_id')
+            ->leftJoin('tipo_clientes', 'tipo_clientes.id', '=', 'entidades_comerciales.tipo_cliente_id')->first();
 
         $items = Item::where('items.comprobante_id', $id)
             ->join('medida', 'medida.medida_id', '=', 'items.unidad_id')->get();
@@ -86,9 +86,9 @@ class TicketController extends Controller
     {
         $empresa = Empresa::first();
         $comprobante = Comprobante::where('comprobantes.id', $id)
-            ->join('entidades_comerciales', 'entidades_comerciales.id', '=', 'comprobantes.cliente_id')
-            ->join('tipo_clientes', 'tipo_clientes.id', '=', 'entidades_comerciales.tipo_cliente_id')
-            ->join('monedas', 'monedas.id', '=', 'comprobantes.moneda_id')->first();
+            ->leftJoin('entidades_comerciales', 'entidades_comerciales.id', '=', 'comprobantes.cliente_id')
+            ->leftJoin('tipo_clientes', 'tipo_clientes.id', '=', 'entidades_comerciales.tipo_cliente_id')
+            ->leftJoin('monedas', 'monedas.id', '=', 'comprobantes.moneda_id')->first();
 
         $detalle = Item::where('items.comprobante_id', $id)
             ->leftJoin('medida', 'medida.medida_id', '=', 'items.unidad_id')->get();
@@ -144,9 +144,9 @@ class TicketController extends Controller
     {
         $empresa = Empresa::first();
         $comprobante = Comprobante::where('comprobantes.id', $id)
-            ->join('entidades_comerciales', 'entidades_comerciales.id', '=', 'comprobantes.cliente_id')
-            ->join('tipo_clientes', 'tipo_clientes.id', '=', 'entidades_comerciales.tipo_cliente_id')
-            ->join('monedas', 'monedas.id', '=', 'comprobantes.moneda_id')->first();
+            ->leftJoin('entidades_comerciales', 'entidades_comerciales.id', '=', 'comprobantes.cliente_id')
+            ->leftJoin('tipo_clientes', 'tipo_clientes.id', '=', 'entidades_comerciales.tipo_cliente_id')
+            ->leftJoin('monedas', 'monedas.id', '=', 'comprobantes.moneda_id')->first();
 
         $detalle = Item::where('items.comprobante_id', $id)
             ->leftJoin('medida', 'medida.medida_id', '=', 'items.unidad_id')->get();
