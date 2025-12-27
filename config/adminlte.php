@@ -385,6 +385,8 @@ return [
                 ['text' => 'Series', 'url' => 'admin/series', 'icon' => 'fas fa-fw fa-caret-right'],
                 ['text' => 'Tipo Cambio', 'url' => 'admin/tipocambio', 'icon' => 'fas fa-fw fa-caret-right'],
                 ['text' => 'Monitor', 'url' => 'admin/comprobantes/monitor', 'icon' => 'fas fa-fw fa-exclamation-circle text-danger'],
+                ['text' => 'Resumen De Boletas', 'url' => 'admin/resumen', 'icon' => 'fas fa-fw fa-file-archive text-purple'],
+
             ],
         ],
         [

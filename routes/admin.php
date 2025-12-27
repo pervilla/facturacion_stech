@@ -386,6 +386,14 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
         Route::post('caja/eliminar_movimiento', 'eliminar_movimiento');
         Route::post('caja/print_caja', 'print_caja');
     });
+
+    // Rutas para Resumen Diario
+    Route::controller(\App\Http\Controllers\Admin\ResumenController::class)->group(function () {
+        Route::get('resumen', 'index')->name('admin.resumen.index');
+        Route::post('resumen/enviar', 'enviar')->name('admin.resumen.enviar');
+        Route::post('resumen/consultar', 'consultar')->name('admin.resumen.consultar');
+    });
+
     Route::get('/clear-cache', function () {
         $output = '';
         $exitCode = Artisan::call('config:clear');

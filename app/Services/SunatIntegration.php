@@ -759,7 +759,8 @@ class SunatIntegration
 
             // 3. Crear Summary
             $summary = new Summary;
-            $summary->setFecResumen(new \DateTime($fecha));
+            $summary->setFecGeneracion(new \DateTime()); // Fecha de envío (HOY)
+            $summary->setFecResumen(new \DateTime($fecha)); // Fecha de los documentos
             $summary->setCorrelativo($correlativo);
             $summary->setCompany($this->company);
 
