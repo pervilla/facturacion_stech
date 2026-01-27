@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Yajra\DataTables\Datatables;
 use App\Jobs\ReenviarComprobanteSunat;
+use App\Models\MovimientoFinanciero;
+use App\Models\CategoriaFinanciera;
 
 class ComprobantesController extends Controller
 {
@@ -130,8 +132,9 @@ class ComprobantesController extends Controller
                     ->where('alm_id', Session::get('almacen'))
                     ->max('numero'));
 
-            // Actualizar comprobante
+            // Actualizar comprobante con empresa_id del almacen
             $comprobante->update([
+                'empresa_id' => $comprobante->almacen->empresa_id,
                 'serie' => $request->serie,
                 'numero' => intval($nroDoc),
                 'cliente_id' => intval($request->id_cliente),
@@ -215,6 +218,24 @@ class ComprobantesController extends Controller
 
             DB::commit();
             Session::forget('comprobante_id');
+
+            // Registrar en Finanzas como Ingreso de Venta POS
+            $cat = CategoriaFinanciera::where('nombre', 'Ventas POS')->first();
+            MovimientoFinanciero::create([
+                'empresa_id' => $comprobante->empresa_id,
+                'fecha' => now(),
+                'tipo' => 'ingreso',
+                'categoria_id' => $cat ? $cat->id : 1,
+                'concepto' => 'Venta POS: ' . $comprobante->serie . '-' . $comprobante->numero,
+                'monto' => $comprobante->total_a_pagar,
+                'comprobante_id' => $comprobante->id,
+                'cliente_id' => $comprobante->cliente_id,
+                'estado_pago' => 'pagado',
+                'fecha_pago' => now(),
+                'metodo_pago' => 'efectivo',
+                'usuario_id' => auth()->user()->id,
+                'observaciones' => 'Generado automaticamente desde POS'
+            ]);
 
             return response()->json(['result' => $result, 'datos' => $datos]);
         } catch (\Exception $e) {

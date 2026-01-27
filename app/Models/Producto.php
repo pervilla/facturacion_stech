@@ -102,4 +102,22 @@ class Producto extends Model
     {
         return $query->whereColumn('prod_stock', '<=', 'prod_cantidad_minima');
     }
+
+    // Un producto puede tener una receta activa para producirlo
+    public function receta()
+    {
+        return $this->hasOne(Receta::class, 'producto_id', 'prod_id')->where('activa', 1);
+    }
+
+    // Un producto puede tener varias versiones de recetas
+    public function recetas()
+    {
+        return $this->hasMany(Receta::class, 'producto_id', 'prod_id');
+    }
+
+    // Un producto (insumo) puede estar presente en muchas recetas
+    public function usadoEnRecetas()
+    {
+        return $this->hasMany(RecetaDetalle::class, 'insumo_id', 'prod_id');
+    }
 }

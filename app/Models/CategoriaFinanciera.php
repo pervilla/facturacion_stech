@@ -14,6 +14,8 @@ class CategoriaFinanciera extends Model
     protected $fillable = [
         'nombre',
         'tipo',
+        'cont_cuenta_id',
+        'tipo_gasto_ref',
         'color',
         'icono',
         'activo',

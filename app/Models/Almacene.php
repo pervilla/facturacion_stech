@@ -35,6 +35,7 @@ class Almacene extends Model
 	];
 
 	protected $fillable = [
+		'empresa_id',
 		'alm_nombre',
 		'alm_direccion',
 		'alm_encargado',
@@ -43,6 +44,12 @@ class Almacene extends Model
 		'alm_color',
 		'alm_estado'
 	];
+
+    public function empresa()
+    {
+        return $this->belongsTo(Empresa::class, 'empresa_id');
+    }
+
 	public function comprobantes()
 	{
 		return $this->hasMany(Comprobante::class, 'alm_id', 'alm_id');

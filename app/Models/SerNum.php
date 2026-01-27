@@ -38,9 +38,28 @@ class SerNum extends Model
 	];
 
 	protected $fillable = [
+		'almacen_id',
+		'tipo_documento_id',
 		'serie',
+		'viene_de',
 		'eliminado',
 		'fecha_insert',
 		'fecha_update'
 	];
+
+	/**
+	 * Relación con Almacén
+	 */
+	public function almacen()
+	{
+		return $this->belongsTo(Almacene::class, 'almacen_id', 'alm_id');
+	}
+
+	/**
+	 * Relación con Tipo de Documento
+	 */
+	public function tipoDocumento()
+	{
+		return $this->belongsTo(TipoDocumento::class, 'tipo_documento_id');
+	}
 }

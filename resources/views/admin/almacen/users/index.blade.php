@@ -1,196 +1,177 @@
 @extends('adminlte::page')
-@section('title', 'Categorias')
+
+@section('title', 'Acceso por Almacén/Sede')
 
 @section('content_header')
+    <h1><i class="fas fa-warehouse text-primary"></i> Gestión de Acceso por Almacén/Sede</h1>
 @stop
-
+@section('plugins.Toastr', true)
 @section('content')
-    <!-- Main content -->
-    <div class="content">
-        <div class="container-fluid">
-            <div style="height: 5px;"></div>
-            <div class="row">
-                <div class="col-lg-8">
-                    <div class="card card-primary card-outline">
+    <div class="card card-outline card-primary">
+        <div class="card-body">
+            <div class="form-group">
+                <label>Seleccionar Usuario</label>
+                <select id="selectUsuario" class="form-control">
+                    <option value="">-- Seleccione un usuario --</option>
+                    @foreach ($usuarios as $user)
+                        <option value="{{ $user->id }}">{{ $user->name }} ({{ $user->email }})</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div id="contenedorAccesos" style="display:none;">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i> Selecciona los almacenes a los que este usuario tendrá acceso. Puedes
+                    asignar acceso completo a una empresa con el botón correspondiente.
+                </div>
+
+                @foreach ($empresas as $empresa)
+                    <div class="card card-outline card-secondary mb-3">
                         <div class="card-header">
-                            <h3 class="card-title">Productos</h3>
-                            <div class="card-tools align-items-end"></div>
+                            <h3 class="card-title text-bold">
+                                <i class="fas fa-building"></i> {{ $empresa->empresa }}
+                                <small class="text-muted">({{ $empresa->ruc }})</small>
+                            </h3>
+                            <div class="card-tools">
+                                <button class="btn btn-sm btn-success"
+                                    onclick="asignarEmpresaCompleta({{ $empresa->id }})">
+                                    <i class="fas fa-check-double"></i> Acceso Total a Esta Empresa
+                                </button>
+                            </div>
                         </div>
-                        <div class="card-body table-responsive">
-                            <table id="lista_categorias" class="table table-bordered">
-                                <thead>
-                                    <tr>
-                                        <th>ID</th>
-                                        <th>DESCRIPCION</th>
-                                        <th></th>
-                                    </tr>
-                                </thead>
-                                <tbody></tbody>
-                            </table>
+                        <div class="card-body">
+                            @if ($empresa->almacenes->isEmpty())
+                                <p class="text-muted">No hay almacenes activos en esta empresa</p>
+                            @else
+                                <div class="row">
+                                    @foreach ($empresa->almacenes as $almacen)
+                                        <div class="col-md-4 mb-2">
+                                            <div class="custom-control custom-checkbox">
+                                                <input type="checkbox" class="custom-control-input checkbox-almacen"
+                                                    id="alm_{{ $almacen->alm_id }}" data-almacen-id="{{ $almacen->alm_id }}"
+                                                    data-empresa-id="{{ $empresa->id }}">
+                                                <label class="custom-control-label" for="alm_{{ $almacen->alm_id }}">
+                                                    <strong>{{ $almacen->alm_nombre }}</strong>
+                                                    @if ($almacen->alm_principal)
+                                                        <span class="badge badge-primary">Principal</span>
+                                                    @endif
+                                                </label>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
                         </div>
                     </div>
-                    <!-- /.card -->
+                @endforeach
+
+                <div class="card bg-light">
+                    <div class="card-body">
+                        <h5><i class="fas fa-chart-pie"></i> Resumen de Acceso</h5>
+                        <p id="resumenAcceso" class="mb-0">Selecciona un usuario para ver su resumen de acceso</p>
+                    </div>
                 </div>
-                <div class="col-lg-4 formulario">
-                    <table id="lista_usuarios" class="table table-bordered">
-                        <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>DESCRIPCION</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
-                <!-- /.col-md-6 -->
             </div>
-            <!-- /.row -->
         </div>
-        <!-- /.container-fluid -->
     </div>
-    <!-- /.content -->
 @stop
-
-@section('css')
-    <!--link rel="stylesheet" href="/css/admin_custom.css"-->
-    <style>
-        .dataTables_filter {
-            float: right;
-        }
-
-        .dataTables_info {
-            float: left;
-        }
-    </style>
-
-@stop
-@section('plugins.Daterangepicker', true)
-@section('plugins.Datatables', true)
-@section('plugins.DatatablesPlugins', true)
-@section('plugins.Inputmask', true)
-@section('plugins.Toastr', true)
 
 @section('js')
     <script>
-        var alm_id = 0;
-        $(document).ready(function() {
-            $.ajaxSetup({
-                headers: {
-                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                }
-            });
+        let usuarioActual = null;
 
-            var dtable = $('#lista_categorias').DataTable({
-                processing: true,
-                serverSide: true,
-                ajax: {
-                    url: "{{ url('admin/almacenes/list') }}",
-                    dataType: "json",
-                    type: "POST",
-                    headers: {
-                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                    }
-                },
-                columns: [{
-                        data: 'alm_id'
-                    },
-                    {
-                        data: 'alm_nombre'
-                    },
-                    {
-                        data: 'alm_estado',
-                        render: function(data, type, row, meta) {
-                            icon = row.alm_estado == 0 ? "fa fa-times-circle text-danger" :
-                                "fa fa-check text-success";
-                            var mas =
-                                '<button id="ver_usuarios" class="btn btn-outline-link text-success" ><i class="fa fa-users"></i></button>';
-                            var men =
-                                '';
-                            var eli =
-                                '<button class="btn btn-outline-link "><i class="' + icon +
-                                '"></i></button>';
-                            return mas + men + eli
-                        }
-                    },
-                ],
-                fnRowCallback: function(nRow, aData, iDisplayIndex, iDisplayIndexFull) {
-                    switch (aData.cat_estado) {
-                        case 0:
-                            $(nRow).addClass('bg-dark');
-                            break;
-                        default:
-                    }
-                    return nRow;
-                },
-                dom: 'Bfrtip',
-            });
-            $('#lista_categorias tbody').on('click', 'button', function() {});
-            $('#busqueda').keydown(function(event) {
-                var keyCode = (event.keyCode ? event.keyCode : event.which);
-                if (keyCode == 13) {
-                    $('#buscar').trigger('click');
-                }
-            });
-            $('#lista_categorias tbody').on('click', '#ver_usuarios', function() {
-                var data = dtable.row($(this).parents('tr')).data();
-                alm_id = data.alm_id;
-                dtableUsers.ajax.reload();
-            });
-            $('#lista_usuarios tbody').on('change', '#statusAlm', function() {
-                var data = dtableUsers.row($(this).parents('tr')).data();
-                console.log(data.id);
-                $.post("{{ url('admin/user/almacen/store') }}", {
-                    "_token": "{{ csrf_token() }}",
-                    user_id: data.id,
-                    alm_id: alm_id,
-                }, function(htmlexterno) {});
-            });
-            var dtableUsers = $('#lista_usuarios').DataTable({
-                processing: true,
-                serverSide: true,
-                ajax: {
-                    url: "{{ url('admin/user/almacen/list') }}",
-                    dataType: "json",
-                    type: "POST",
-                    headers: {
-                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                    },
-                    data: {
-                        alm_id: function() {
-                            return alm_id;
-                        },
-                        _token: "{{ csrf_token() }}"
-                    },
-                },
-                columns: [{
-                        data: 'id'
-                    },
-                    {
-                        data: 'name'
-                    },
-                    {
-                        data: 'alm_id',
-                        render: function(data, type, row, meta) {
-                            value = row.alm_id == alm_id ? 1 : 0;
-                            check = value == 1 ? "checked" : "";
-                            var mas = '<input type="checkbox" id="statusAlm" value="' + value +
-                                '" ' + check + '>';
+        $('#selectUsuario').change(function() {
+            usuarioActual = $(this).val();
 
-                            return mas
-                        }
-                    },
-                ],
-                "paging": false, // for disable paging
-                //"pagelength": 15, // paging size of page
-                //"lengthMenu": true, // Table length
-                //"info": false, // for disable information display
-                "filter": false, // this is for disable filter (search box)
-                "ordering": false, // this is for disable sort order
-                "orderMulti": false, // for disable multiple column at once
+            if (!usuarioActual) {
+                $('#contenedorAccesos').hide();
+                return;
+            }
 
-            });
-
+            $('#contenedorAccesos').show();
+            cargarAccesosUsuario(usuarioActual);
         });
+
+        function cargarAccesosUsuario(userId) {
+            $.post('{{ url('admin/user/almacen/list') }}', {
+                _token: '{{ csrf_token() }}',
+                user_id: userId
+            }, function(data) {
+                // Desmarcar todos
+                $('.checkbox-almacen').prop('checked', false);
+
+                // Marcar los asignados
+                data.almacenes_asignados.forEach(function(almId) {
+                    $('#alm_' + almId).prop('checked', true);
+                });
+
+                actualizarResumen();
+            });
+        }
+
+        $('.checkbox-almacen').change(function() {
+            if (!usuarioActual) {
+                alert('Primero selecciona un usuario');
+                $(this).prop('checked', false);
+                return;
+            }
+
+            const almacenId = $(this).data('almacen-id');
+
+            $.post('{{ route('user.almacen.store') }}', {
+                _token: '{{ csrf_token() }}',
+                user_id: usuarioActual,
+                alm_id: almacenId
+            }, function(response) {
+                toastr.success(response.message);
+                actualizarResumen();
+            }).fail(function() {
+                toastr.error('Error al actualizar el acceso');
+            });
+        });
+
+        function asignarEmpresaCompleta(empresaId) {
+            if (!usuarioActual) {
+                alert('Primero selecciona un usuario');
+                return;
+            }
+
+            Swal.fire({
+                title: '¿Asignar acceso completo?',
+                text: "Se dará acceso a todos los almacenes de esta empresa",
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#28a745',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Sí, asignar',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.post('{{ url('admin/user/almacen/empresa-completa') }}', {
+                        _token: '{{ csrf_token() }}',
+                        user_id: usuarioActual,
+                        empresa_id: empresaId
+                    }, function(response) {
+                        toastr.success(response.message);
+                        cargarAccesosUsuario(usuarioActual);
+                    });
+                }
+            });
+        }
+
+        function actualizarResumen() {
+            const totalMarcados = $('.checkbox-almacen:checked').length;
+            const empresasConAcceso = new Set();
+
+            $('.checkbox-almacen:checked').each(function() {
+                empresasConAcceso.add($(this).data('empresa-id'));
+            });
+
+            $('#resumenAcceso').html(`
+        <i class="fas fa-check-circle text-success"></i> 
+        <strong>${totalMarcados}</strong> almacenes asignados en 
+        <strong>${empresasConAcceso.size}</strong> empresa(s)
+    `);
+        }
     </script>
 @stop

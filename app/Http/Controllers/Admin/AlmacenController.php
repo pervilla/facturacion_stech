@@ -17,12 +17,17 @@ class AlmacenController extends Controller
 {
     public function index()
     {
-        return view('admin.almacen.locales.index');
+        $empresas = \App\Models\Empresa::all();
+        return view('admin.almacen.locales.index', compact('empresas'));
     }
     public function list()
     {
-        $categoria = Almacene::all();
-        return DataTables::of($categoria)->toJson();
+        $categoria = Almacene::with('empresa')->get();
+        return DataTables::of($categoria)
+            ->addColumn('empresa_nombre', function($row){
+                return $row->empresa->empresa ?? 'SIN EMPRESA';
+            })
+            ->toJson();
     }
     public function store(Request $request)
     {
@@ -31,6 +36,7 @@ class AlmacenController extends Controller
                 'alm_id' => $request->alm_id
             ],
             [
+                'empresa_id' => $request->empresa_id,
                 'alm_nombre' => Str::upper($request->alm_nombre),
                 'alm_direccion' => $request->alm_direccion,
                 'alm_encargado' => $request->alm_encargado,
@@ -44,33 +50,72 @@ class AlmacenController extends Controller
 
     public function listUser()
     {
-        return view('admin.almacen.users.index');
+        $empresas = \App\Models\Empresa::with(['almacenes' => function($q) {
+            $q->where('alm_estado', 1)->orderBy('alm_nombre');
+        }])->get();
+        
+        $usuarios = User::orderBy('name')->get();
+        
+        return view('admin.almacen.users.index', compact('empresas', 'usuarios'));
     }
+
     public function listUserAlm(Request $request)
     {
-        $users = User::query()
-            ->addSelect([
-                'alm_id' => AlmacenUser::query()
-                    ->select('alm_id')
-                    ->whereColumn('almacen_user.id_user', 'users.id')
-                    ->where('almacen_user.alm_id', $request->alm_id)
-                    ->take(1)
-            ])
-            ->get();
-        return DataTables::of($users)->toJson();
+        $userId = $request->user_id;
+        
+        $almacenesAsignados = AlmacenUser::where('id_user', $userId)
+            ->pluck('alm_id')
+            ->toArray();
+        
+        $empresas = \App\Models\Empresa::with(['almacenes' => function($q) {
+            $q->where('alm_estado', 1);
+        }])->get();
+        
+        return response()->json([
+            'almacenes_asignados' => $almacenesAsignados,
+            'empresas' => $empresas
+        ]);
     }
+
     public function storeUser(Request $request)
     {
-        $dlesson = AlmacenUser::where('alm_id', $request->alm_id)
-            ->where('id_user', $request->user_id)->count();
-        if ($dlesson==1) {
+        $existe = AlmacenUser::where('alm_id', $request->alm_id)
+            ->where('id_user', $request->user_id)
+            ->exists();
+        
+        if ($existe) {
             AlmacenUser::where('alm_id', $request->alm_id)
-            ->where('id_user', $request->user_id)->delete();
+                ->where('id_user', $request->user_id)
+                ->delete();
+            return response()->json(['action' => 'removed', 'message' => 'Acceso removido']);
         } else {
-            $dataClient = new AlmacenUser;
-            $dataClient->alm_id    = $request->alm_id;
-            $dataClient->id_user = $request->user_id;
-            $dataClient->save();
+            AlmacenUser::create([
+                'alm_id' => $request->alm_id,
+                'id_user' => $request->user_id
+            ]);
+            return response()->json(['action' => 'added', 'message' => 'Acceso concedido']);
         }
-    }  
+    }
+
+    /**
+     * Asignar acceso completo a todos los almacenes de una empresa
+     */
+    public function asignarEmpresaCompleta(Request $request)
+    {
+        $empresaId = $request->empresa_id;
+        $userId = $request->user_id;
+        
+        $almacenes = Almacene::where('empresa_id', $empresaId)
+            ->where('alm_estado', 1)
+            ->pluck('alm_id');
+        
+        foreach ($almacenes as $almId) {
+            AlmacenUser::firstOrCreate([
+                'alm_id' => $almId,
+                'id_user' => $userId
+            ]);
+        }
+        
+        return response()->json(['success' => true, 'message' => 'Acceso completo a la empresa asignado']);
+    }
 }

@@ -288,6 +288,11 @@ class ProductosController extends Controller
         // Query para buscar productos
         $query = Producto::with(['unidades.medida', 'productoAlmacen.almacene']); // Cargar relaciones
 
+        // Filter by prod_es_insumo if present
+        if ($request->has('prod_es_insumo')) {
+            $query->where('prod_es_insumo', $request->input('prod_es_insumo'));
+        }
+
         if ($searchTerm) {
             // Dividir la frase de búsqueda en palabras clave
             $keywords = explode(' ', $searchTerm);

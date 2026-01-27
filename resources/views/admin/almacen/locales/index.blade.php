@@ -21,6 +21,7 @@
                                 <thead>
                                     <tr>
                                         <th>ID</th>
+                                        <th>EMPRESA</th>
                                         <th>NOMBRE</th>
                                         <th>DIRECCION</th>
                                         <th>ENCARGADO</th>
@@ -54,6 +55,19 @@
                                 </div>
                             </x-slot>
                         </x-adminlte-input>
+
+                        {{-- Empresa select --}}
+                        <x-adminlte-select name="empresa_id" label="Empresa" igroup-size="sm">
+                            <x-slot name="prependSlot">
+                                <div class="input-group-text">
+                                    <i class="fa fa-building"></i>
+                                </div>
+                            </x-slot>
+                            <option value="">Seleccione una Empresa</option>
+                            @foreach ($empresas as $emp)
+                                <option value="{{ $emp->id }}">{{ $emp->empresa }} ({{ $emp->ruc }})</option>
+                            @endforeach
+                        </x-adminlte-select>
 
                         {{-- With append slot, number type and sm size --}}
                         <x-adminlte-input name="alm_nombre" label="Nombre" placeholder="Nombre" igroup-size="sm">
@@ -174,6 +188,9 @@
                         data: 'alm_id'
                     },
                     {
+                        data: 'empresa_nombre'
+                    },
+                    {
                         data: 'alm_nombre'
                     },
                     {
@@ -228,6 +245,7 @@
                 var data = dtable.row($(this).parents('tr')).data();
                 $(".formulario .form-control").prop("disabled", true);
                 $("#Id").val(data.alm_id);
+                $("#empresa_id").val(data.empresa_id).change();
                 $("#alm_nombre").val(data.alm_nombre);
                 $("#alm_direccion").val(data.alm_direccion);
                 $("#alm_encargado").val(data.alm_encargado);
@@ -240,6 +258,7 @@
                 var data = dtable.row($(this).parents('tr')).data();
                 $(".formulario .form-control").prop("disabled", false);
                 $("#Id").val(data.alm_id).prop("disabled", true);
+                $("#empresa_id").val(data.empresa_id).change();
                 $("#alm_nombre").val(data.alm_nombre);
                 $("#alm_direccion").val(data.alm_direccion);
                 $("#alm_encargado").val(data.alm_encargado);

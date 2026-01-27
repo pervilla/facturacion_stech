@@ -66,4 +66,9 @@ class Empresa extends Model
 		'service',
 		'activo'
 	];
+
+    public function almacenes()
+    {
+        return $this->hasMany(Almacene::class, 'empresa_id');
+    }
 }

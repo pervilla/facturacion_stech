@@ -10,53 +10,106 @@ use Illuminate\Http\JsonResponse;
 
 class EmpresaController extends Controller
 {
+    /**
+     * Listar todas las empresas/sedes
+     */
     public function index(): View
     {
-        $empresa = Empresa::first();  // Obtienes el primer registro como objeto
-        return view('admin.configuracion.index_empresa', compact('empresa'));
+        $empresas = Empresa::all();
+        return view('admin.configuracion.empresas.index', compact('empresas'));
     }
 
-
-    public function store_image(Request $request): JsonResponse
+    /**
+     * Formulario de creación
+     */
+    public function create(): View
     {
-        $image = $request->file('file');
-        $imageName = time() . '.' . $image->extension();
-        $image->move(public_path('images'), $imageName);
-        return response()->json(['success' => $imageName]);
+        return view('admin.configuracion.empresas.create');
     }
-    // Método para actualizar una empresa
+
+    /**
+     * Guardar nueva empresa
+     */
+    public function store(Request $request)
+    {
+        $data = $this->validateRequest($request);
+        Empresa::create($data);
+
+        return redirect()->route('admin.empresa.index')->with('success', 'Nueva sede registrada exitosamente.');
+    }
+
+    /**
+     * Formulario de edición
+     */
+    public function edit($id): View
+    {
+        $empresa = Empresa::findOrFail($id);
+        return view('admin.configuracion.empresas.edit', compact('empresa'));
+    }
+
+    /**
+     * Actualizar empresa existente
+     */
     public function update(Request $request, $id)
     {
-        // Validar los datos que llegan desde el formulario
-        $request->validate([
+        $data = $this->validateRequest($request, $id);
+        $empresa = Empresa::findOrFail($id);
+        $empresa->update($data);
+
+        return redirect()->route('admin.empresa.index')->with('success', 'Sede actualizada exitosamente.');
+    }
+
+    /**
+     * Eliminar empresa
+     */
+    public function destroy($id)
+    {
+        $empresa = Empresa::findOrFail($id);
+        
+        // Verificar si tiene movimientos antes de borrar (opcional, mejor desactivar)
+        $empresa->delete();
+
+        return redirect()->route('admin.empresa.index')->with('success', 'Sede eliminada correctamente.');
+    }
+
+    /**
+     * Helper para subir logo
+     */
+    public function store_image(Request $request): JsonResponse
+    {
+        if ($request->hasFile('file')) {
+            $image = $request->file('file');
+            $imageName = time() . '.' . $image->extension();
+            $image->move(public_path('images'), $imageName);
+            return response()->json(['success' => $imageName]);
+        }
+        return response()->json(['error' => 'No file uploaded'], 400);
+    }
+
+    /**
+     * Reglas de validación centralizadas
+     */
+    protected function validateRequest(Request $request, $id = null)
+    {
+        return $request->validate([
             'empresa' => 'required|string|max:180',
             'nombre_comercial' => 'required|string|max:250',
-            'descripcion1' => 'nullable|string|max:200',
             'ruc' => 'required|string|max:20',
             'domicilio_fiscal' => 'nullable|string|max:200',
-            'telefono_fijo' => 'nullable|string|max:30',
-            'telefono_fijo2' => 'nullable|string|max:30',
-            'telefono_movil' => 'nullable|string|max:30',
-            'telefono_movil2' => 'nullable|string|max:30',
-            'foto' => 'nullable|string|max:250',
-            'correo' => 'nullable|string|max:150',
-            'ubigeo' => 'nullable|string|max:6',
             'departamento' => 'nullable|string|max:50',
             'provincia' => 'nullable|string|max:50',
             'distrito' => 'nullable|string|max:50',
             'urbanizacion' => 'nullable|string|max:50',
             'codlocal' => 'nullable|string|max:50',
-            'certificate' => 'nullable|string|max:50',
+            'telefono_fijo' => 'nullable|string|max:30',
+            'telefono_movil' => 'nullable|string|max:30',
+            'correo' => 'nullable|email|max:150',
+            'foto' => 'nullable|string|max:250',
             'user_sunat' => 'nullable|string|max:50',
-            'pwd_sunat' => 'nullable|string|max:15',
+            'pwd_sunat' => 'nullable|string|max:50',
+            'certificate' => 'nullable|string|max:50',
             'service' => 'required|in:FE_PRODUCCION,FE_BETA',
             'activo' => 'nullable|string|max:40',
         ]);
-        // Encontrar la empresa por ID y actualizar los campos
-        $empresa = Empresa::findOrFail($id);
-        $empresa->update($request->all());
-
-        // Redireccionar o devolver una respuesta
-        return redirect()->route('empresa.index')->with('success', 'Empresa actualizada exitosamente.');
     }
 }

@@ -1,390 +1,311 @@
 @extends('adminlte::page')
 
-@section('title', 'Dashboard Financiero')
+@section('title', 'Control Center Financiero')
 
 @section('content_header')
-    <div class="row">
-        <div class="col-sm-6">
-            <h1><i class="fas fa-chart-line"></i> Dashboard Financiero</h1>
-        </div>
-        <div class="col-sm-6">
-            <ol class="breadcrumb float-sm-right">
-                <li class="breadcrumb-item"><a href="{{ route('admin.home') }}">Inicio</a></li>
-                <li class="breadcrumb-item active">Finanzas</li>
-            </ol>
+    <div class="d-flex justify-content-between align-items-center">
+        <h1><i class="fas fa-chart-line text-primary"></i> Control Center Financiero</h1>
+        <div class="btn-group">
+            <a href="{{ route('admin.gastos.rapido') }}" class="btn btn-danger mr-2">
+                <i class="fas fa-bolt"></i> REGISTRAR GASTO
+            </a>
+            <button type="button" class="btn btn-primary" onclick="window.print()">
+                <i class="fas fa-print"></i> Imprimir
+            </button>
         </div>
     </div>
 @stop
 
 @section('content')
-<!-- Resumen del Día -->
-<div class="row">
-    <div class="col-lg-3 col-6">
-        <div class="small-box bg-success">
-            <div class="inner">
-                <h3>S/ {{ number_format($ingresosHoy, 2) }}</h3>
-                <p>Ingresos Hoy</p>
-            </div>
-            <div class="icon">
-                <i class="fas fa-arrow-up"></i>
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-3 col-6">
-        <div class="small-box bg-danger">
-            <div class="inner">
-                <h3>S/ {{ number_format($egresosHoy, 2) }}</h3>
-                <p>Egresos Hoy</p>
-            </div>
-            <div class="icon">
-                <i class="fas fa-arrow-down"></i>
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-3 col-6">
-        <div class="small-box {{ $balanceHoy >= 0 ? 'bg-info' : 'bg-warning' }}">
-            <div class="inner">
-                <h3>S/ {{ number_format($balanceHoy, 2) }}</h3>
-                <p>Balance Hoy</p>
-            </div>
-            <div class="icon">
-                <i class="fas fa-balance-scale"></i>
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-3 col-6">
-        <div class="small-box bg-secondary">
-            <div class="inner">
-                <h3>{{ $cuentasPorPagar->count() }}</h3>
-                <p>Pagos Urgentes</p>
-            </div>
-            <div class="icon">
-                <i class="fas fa-exclamation-triangle"></i>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Resumen del Mes -->
-<div class="row">
-    <div class="col-md-8">
-        <div class="card">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="fas fa-chart-area"></i> Flujo de Caja - Últimos 30 Días
-                </h3>
-                <div class="card-tools">
-                    <button type="button" class="btn btn-tool" data-card-widget="collapse">
-                        <i class="fas fa-minus"></i>
-                    </button>
-                </div>
-            </div>
-            <div class="card-body">
-                <canvas id="flujoChart" height="100"></canvas>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="fas fa-calendar-month"></i> Resumen del Mes
-                </h3>
-            </div>
-            <div class="card-body">
-                <div class="info-box">
-                    <span class="info-box-icon bg-success">
-                        <i class="fas fa-plus"></i>
-                    </span>
-                    <div class="info-box-content">
-                        <span class="info-box-text">Ingresos</span>
-                        <span class="info-box-number">S/ {{ number_format($ingresosMes, 2) }}</span>
-                    </div>
-                </div>
-                
-                <div class="info-box">
-                    <span class="info-box-icon bg-danger">
-                        <i class="fas fa-minus"></i>
-                    </span>
-                    <div class="info-box-content">
-                        <span class="info-box-text">Egresos</span>
-                        <span class="info-box-number">S/ {{ number_format($egresosMes, 2) }}</span>
-                    </div>
-                </div>
-                
-                <div class="info-box">
-                    <span class="info-box-icon {{ $balanceMes >= 0 ? 'bg-info' : 'bg-warning' }}">
-                        <i class="fas fa-equals"></i>
-                    </span>
-                    <div class="info-box-content">
-                        <span class="info-box-text">Balance</span>
-                        <span class="info-box-number">S/ {{ number_format($balanceMes, 2) }}</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Cuentas por Pagar y Cobrar -->
-<div class="row">
-    <div class="col-md-6">
-        <div class="card">
-            <div class="card-header bg-warning">
-                <h3 class="card-title">
-                    <i class="fas fa-file-invoice-dollar"></i> Cuentas por Pagar Urgentes
-                </h3>
-                <div class="card-tools">
-                    <a href="/admin/finanzas/cuentas-por-pagar" class="btn btn-tool">
-                        <i class="fas fa-external-link-alt"></i>
-                    </a>
-                </div>
-            </div>
-            <div class="card-body p-0">
-                @if($cuentasPorPagar->count() > 0)
-                <table class="table table-striped">
-                    <thead>
-                        <tr>
-                            <th>Concepto</th>
-                            <th>Vencimiento</th>
-                            <th class="text-right">Monto</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($cuentasPorPagar as $cuenta)
-                        <tr>
-                            <td>{{ Str::limit($cuenta->concepto, 30) }}</td>
-                            <td>
-                                <span class="badge {{ $cuenta->es_vencido ? 'badge-danger' : 'badge-warning' }}">
-                                    {{ $cuenta->fecha_vencimiento->format('d/m/Y') }}
-                                </span>
-                            </td>
-                            <td class="text-right">S/ {{ number_format($cuenta->monto_pendiente, 2) }}</td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-                @else
-                <div class="text-center py-4">
-                    <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
-                    <p class="text-muted">No hay pagos urgentes</p>
-                </div>
-                @endif
-            </div>
-        </div>
-    </div>
-    
-    <div class="col-md-6">
-        <div class="card">
-            <div class="card-header bg-info">
-                <h3 class="card-title">
-                    <i class="fas fa-hand-holding-usd"></i> Cuentas por Cobrar
-                </h3>
-                <div class="card-tools">
-                    <a href="/admin/finanzas/cuentas-por-cobrar" class="btn btn-tool">
-                        <i class="fas fa-external-link-alt"></i>
-                    </a>
-                </div>
-            </div>
-            <div class="card-body p-0">
-                @if($cuentasPorCobrar->count() > 0)
-                <table class="table table-striped">
-                    <thead>
-                        <tr>
-                            <th>Cliente</th>
-                            <th>Vencimiento</th>
-                            <th class="text-right">Monto</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($cuentasPorCobrar as $cuenta)
-                        <tr>
-                            <td>{{ $cuenta->cliente->cli_nombre ?? 'Cliente General' }}</td>
-                            <td>
-                                @if($cuenta->fecha_vencimiento)
-                                <span class="badge {{ $cuenta->es_vencido ? 'badge-danger' : 'badge-info' }}">
-                                    {{ $cuenta->fecha_vencimiento->format('d/m/Y') }}
-                                </span>
-                                @else
-                                <span class="badge badge-secondary">Sin fecha</span>
-                                @endif
-                            </td>
-                            <td class="text-right">S/ {{ number_format($cuenta->monto_pendiente, 2) }}</td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-                @else
-                <div class="text-center py-4">
-                    <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
-                    <p class="text-muted">No hay cuentas por cobrar</p>
-                </div>
-                @endif
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Gastos por Categoría -->
-<div class="row">
-    <div class="col-md-12">
-        <div class="card">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="fas fa-chart-pie"></i> Gastos por Categoría - Este Mes
-                </h3>
-            </div>
-            <div class="card-body">
-                <canvas id="gastosChart" height="80"></canvas>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Acciones Rápidas -->
-<div class="row">
-    <div class="col-md-12">
-        <div class="card">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="fas fa-bolt"></i> Acciones Rápidas
-                </h3>
-            </div>
-            <div class="card-body">
-                <div class="row">
+    <div class="container-fluid">
+        {{-- Filtros Superiores --}}
+        <div class="card card-outline card-primary shadow-sm">
+            <div class="card-body py-2">
+                <form action="{{ route('admin.finanzas') }}" method="GET" class="row align-items-end">
                     <div class="col-md-3">
-                        <a href="/admin/finanzas/movimientos" class="btn btn-primary btn-block">
-                            <i class="fas fa-list"></i> Ver Movimientos
-                        </a>
+                        <label class="small text-muted mb-1">Desde</label>
+                        <input type="date" name="fecha_inicio" class="form-control form-control-sm"
+                            value="{{ $fechaInicio }}">
                     </div>
                     <div class="col-md-3">
-                        <button class="btn btn-success btn-block" onclick="nuevoIngreso()">
-                            <i class="fas fa-plus"></i> Registrar Ingreso
+                        <label class="small text-muted mb-1">Hasta</label>
+                        <input type="date" name="fecha_fin" class="form-control form-control-sm"
+                            value="{{ $fechaFin }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="small text-muted mb-1">Unidad de Negocio / Partner</label>
+                        <select name="empresa_id" class="form-control form-control-sm">
+                            <option value="">-- Consolidado (Todas) --</option>
+                            @foreach ($empresas as $emp)
+                                <option value="{{ $emp->id }}" {{ $empresaId == $emp->id ? 'selected' : '' }}>
+                                    {{ $emp->empresa }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-success btn-sm btn-block">
+                            <i class="fas fa-sync"></i> Actualizar
                         </button>
                     </div>
-                    <div class="col-md-3">
-                        <button class="btn btn-danger btn-block" onclick="nuevoEgreso()">
-                            <i class="fas fa-minus"></i> Registrar Gasto
-                        </button>
+                </form>
+            </div>
+        </div>
+
+        {{-- Métricas de Resultados (P&L) - ESTRATÉGICO --}}
+        <h5 class="mb-3 text-muted"><i class="fas fa-chess-king"></i> Visión Estratégica (Resultados)</h5>
+        <div class="row">
+            <div class="col-lg-3 col-6">
+                <div class="small-box bg-gradient-info elevation-2">
+                    <div class="inner">
+                        <h3>S/ {{ number_format($plData['ingresos'], 2) }}</h3>
+                        <p>Ventas Totales (P&L)</p>
                     </div>
-                    <div class="col-md-3">
-                        <a href="/admin/finanzas/reportes" class="btn btn-info btn-block">
-                            <i class="fas fa-chart-bar"></i> Reportes
-                        </a>
+                    <div class="icon"><i class="fas fa-shopping-bag"></i></div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-6">
+                <div class="small-box bg-gradient-warning elevation-2">
+                    <div class="inner">
+                        <h3>S/ {{ number_format($plData['costos_produccion'], 2) }}</h3>
+                        <p>Costos Operativos</p>
+                    </div>
+                    <div class="icon"><i class="fas fa-industry"></i></div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-6">
+                <div class="small-box bg-gradient-danger elevation-2">
+                    <div class="inner">
+                        <h3>S/ {{ number_format($plData['gastos_personal'] + $plData['gastos_administrativos'], 2) }}</h3>
+                        <p>Gastos Fijos / Personal</p>
+                    </div>
+                    <div class="icon"><i class="fas fa-users-cog"></i></div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-6">
+                <div
+                    class="small-box {{ $plData['utilidad'] >= 0 ? 'bg-gradient-success' : 'bg-gradient-maroon' }} elevation-2">
+                    <div class="inner">
+                        <h3>S/ {{ number_format($plData['utilidad'], 2) }}</h3>
+                        <p>Utilidad Operativa Real</p>
+                    </div>
+                    <div class="icon"><i class="fas fa-chart-line"></i></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            {{-- Gráfico Flujo de Caja --}}
+            <div class="col-md-8">
+                <div class="card elevation-2">
+                    <div class="card-header border-0 bg-white">
+                        <h3 class="card-title text-bold"><i class="fas fa-money-bill-wave text-success"></i> Flujo de Caja
+                            (Caja Real)</h3>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="flujoChart" style="height: 250px;"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Resumen de Saldos Hoy --}}
+            <div class="col-md-4">
+                <div class="card elevation-2 bg-white">
+                    <div class="card-header border-0">
+                        <h3 class="card-title text-bold"><i class="fas fa-hourglass-half"></i> Balance del Día (Caja)</h3>
+                    </div>
+                    <div class="card-body text-center py-2">
+                        <div class="row border-bottom pb-2 mb-2">
+                            <div class="col-6 text-muted">Ingresos Hoy</div>
+                            <div class="col-6 text-success text-bold">S/ {{ number_format($ingresosHoy, 2) }}</div>
+                        </div>
+                        <div class="row border-bottom pb-2 mb-2">
+                            <div class="col-6 text-muted">Egresos Hoy</div>
+                            <div class="col-6 text-danger text-bold">S/ {{ number_format($egresosHoy, 2) }}</div>
+                        </div>
+                        <div class="row pt-2">
+                            <div class="col-6 text-muted">Balance Hoy</div>
+                            <div class="col-6 text-primary h4 mb-0">S/ {{ number_format($balanceHoy, 2) }}</div>
+                        </div>
+                        <hr>
+                        <div class="small text-muted mb-3">Resumen Consolidado del Periodo</div>
+                        <div class="progress progress-sm mb-2">
+                            @php $balPercent = $ingresosMes > 0 ? ($egresosMes / $ingresosMes) * 100 : 0; @endphp
+                            <div class="progress-bar bg-danger" style="width: {{ min(100, $balPercent) }}%"></div>
+                        </div>
+                        <div class="d-flex justify-content-between small">
+                            <span>Egresos: {{ number_format($balPercent, 1) }}%</span>
+                            <span>Total Ingreso: S/ {{ number_format($ingresosMes, 0) }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            {{-- Cuentas Pendientes --}}
+            <div class="col-md-6">
+                <div class="card card-outline card-warning elevation-2">
+                    <div class="card-header">
+                        <h3 class="card-title text-bold">Cuentas por Pagar (Próx. 7 días)</h3>
+                    </div>
+                    <div class="card-body p-0">
+                        <table class="table table-sm table-valign-middle">
+                            <tbody>
+                                @forelse($cuentasPorPagar as $c)
+                                    <tr>
+                                        <td>{{ $c->concepto }}</td>
+                                        <td class="text-right text-danger text-bold">S/
+                                            {{ number_format($c->monto_pendiente, 2) }}</td>
+                                        <td class="text-right"><span
+                                                class="badge badge-warning">{{ $c->fecha_vencimiento->format('d/m') }}</span>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="3" class="text-center text-muted py-3">No hay deudas próximas</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Distribución por Unidades --}}
+            <div class="col-md-6">
+                <div class="card card-outline card-info elevation-2">
+                    <div class="card-header">
+                        <h3 class="card-title text-bold">Ventas por Unidad de Negocio</h3>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="unidadesChart" style="height: 180px;"></canvas>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
-@stop
-
-@section('css')
-<style>
-.info-box {
-    margin-bottom: 15px;
-}
-.small-box .inner h3 {
-    font-size: 1.8rem;
-}
-</style>
 @stop
 
 @section('js')
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-// Datos para el gráfico de flujo de caja
-const flujoData = @json($flujoUltimos30Dias);
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        $(function() {
+            // Chart 1: Flujo de Caja
+            const flujoData = @json($flujoUltimos30Dias);
+            const flujoCtx = document.getElementById('flujoChart').getContext('2d');
+            new Chart(flujoCtx, {
+                type: 'line',
+                data: {
+                    labels: flujoData.map(d => d.fecha_formateada),
+                    datasets: [{
+                        label: 'Ingresos',
+                        data: flujoData.map(d => d.ingresos),
+                        borderColor: '#28a745',
+                        backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                        fill: true,
+                        tension: 0.3
+                    }, {
+                        label: 'Egresos',
+                        data: flujoData.map(d => d.egresos),
+                        borderColor: '#dc3545',
+                        backgroundColor: 'rgba(220, 53, 69, 0.1)',
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
 
-// Gráfico de flujo de caja
-const flujoCtx = document.getElementById('flujoChart').getContext('2d');
-new Chart(flujoCtx, {
-    type: 'line',
-    data: {
-        labels: flujoData.map(d => d.fecha_formateada),
-        datasets: [{
-            label: 'Ingresos',
-            data: flujoData.map(d => d.ingresos),
-            borderColor: '#28a745',
-            backgroundColor: 'rgba(40, 167, 69, 0.1)',
-            tension: 0.1
-        }, {
-            label: 'Egresos',
-            data: flujoData.map(d => d.egresos),
-            borderColor: '#dc3545',
-            backgroundColor: 'rgba(220, 53, 69, 0.1)',
-            tension: 0.1
-        }, {
-            label: 'Balance',
-            data: flujoData.map(d => d.balance),
-            borderColor: '#007bff',
-            backgroundColor: 'rgba(0, 123, 255, 0.1)',
-            tension: 0.1
-        }]
-    },
-    options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-            y: {
-                beginAtZero: true,
-                ticks: {
-                    callback: function(value) {
-                        return 'S/ ' + value.toLocaleString();
+            // Chart 2: Unidades
+            const unidadesData = @json($chartPLVentas);
+            const unidadesCtx = document.getElementById('unidadesChart').getContext('2d');
+            new Chart(unidadesCtx, {
+                type: 'bar',
+                data: {
+                    labels: unidadesData.map(d => d.empresa),
+                    datasets: [{
+                        label: 'Ventas (S/)',
+                        data: unidadesData.map(d => d.ventas),
+                        backgroundColor: '#17a2b8',
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
                     }
                 }
+            });
+        });
+    </script>
+@stop
+
+@section('css')
+    <style>
+        .small-box h3 {
+            font-size: 1.6rem;
+            font-weight: 700;
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+        }
+
+        .bg-gradient-info {
+            background: linear-gradient(45deg, #17a2b8, #20c997) !important;
+            color: white !important;
+        }
+
+        .bg-gradient-success {
+            background: linear-gradient(45deg, #28a745, #85cf4c) !important;
+            color: white !important;
+        }
+
+        .bg-gradient-warning {
+            background: linear-gradient(45deg, #ffc107, #ff9800) !important;
+            color: white !important;
+        }
+
+        .bg-gradient-danger {
+            background: linear-gradient(45deg, #dc3545, #f44336) !important;
+            color: white !important;
+        }
+
+        .bg-gradient-maroon {
+            background: linear-gradient(45deg, #d81b60, #e91e63) !important;
+            color: white !important;
+        }
+
+        @media print {
+
+            .card-outline,
+            .btn,
+            form,
+            footer {
+                display: none !important;
             }
-        },
-        plugins: {
-            tooltip: {
-                callbacks: {
-                    label: function(context) {
-                        return context.dataset.label + ': S/ ' + context.parsed.y.toLocaleString();
-                    }
-                }
+
+            .content-wrapper {
+                background: white !important;
             }
         }
-    }
-});
-
-// Gráfico de gastos por categoría
-const gastosData = @json($gastosPorCategoria);
-const gastosCtx = document.getElementById('gastosChart').getContext('2d');
-new Chart(gastosCtx, {
-    type: 'doughnut',
-    data: {
-        labels: gastosData.map(g => g.nombre),
-        datasets: [{
-            data: gastosData.map(g => g.total),
-            backgroundColor: gastosData.map(g => g.color)
-        }]
-    },
-    options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-            tooltip: {
-                callbacks: {
-                    label: function(context) {
-                        const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                        const percentage = ((context.parsed / total) * 100).toFixed(1);
-                        return context.label + ': S/ ' + context.parsed.toLocaleString() + ' (' + percentage + '%)';
-                    }
-                }
-            }
-        }
-    }
-});
-
-// Funciones para acciones rápidas
-function nuevoIngreso() {
-    // Implementar modal para nuevo ingreso
-    alert('Función en desarrollo: Nuevo Ingreso');
-}
-
-function nuevoEgreso() {
-    // Implementar modal para nuevo egreso
-    alert('Función en desarrollo: Nuevo Egreso');
-}
-</script>
+    </style>
 @stop

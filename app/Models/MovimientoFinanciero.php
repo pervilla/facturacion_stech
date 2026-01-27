@@ -13,6 +13,7 @@ class MovimientoFinanciero extends Model
     protected $table = 'movimientos_financieros';
 
     protected $fillable = [
+        'empresa_id',
         'fecha',
         'tipo',
         'categoria_id',
@@ -22,9 +23,8 @@ class MovimientoFinanciero extends Model
         'comprobante_id',
         'import_fact_id',
         'caja_movimiento_id',
-        'entidad_comercial_id',
-        'proveedor_id', // Mantener por compatibilidad
-        'cliente_id',   // Mantener por compatibilidad
+        'proveedor_id',
+        'cliente_id',
         'estado_pago',
         'fecha_vencimiento',
         'fecha_pago',
@@ -64,34 +64,20 @@ class MovimientoFinanciero extends Model
         return $this->belongsTo(Comprobante::class, 'comprobante_id');
     }
 
-    public function entidadComercial()
-    {
-        return $this->belongsTo(EntidadComercial::class, 'entidad_comercial_id');
-    }
-
-    // Relaciones de compatibilidad - se pueden eliminar después de migrar
-    public function proveedor()
-    {
-        return $this->belongsTo(EntidadComercial::class, 'proveedor_id')->where('es_proveedor', true);
-    }
-
     public function cliente()
     {
-        return $this->belongsTo(EntidadComercial::class, 'cliente_id')->where('es_cliente', true);
+        return $this->belongsTo(EntidadComercial::class, 'cliente_id');
+    }
+
+    public function proveedor()
+    {
+        return $this->belongsTo(EntidadComercial::class, 'proveedor_id');
     }
 
     // Métodos de conveniencia para obtener la entidad según el tipo
     public function getEntidadAttribute()
     {
-        // Priorizar entidad_comercial_id, luego cliente_id, luego proveedor_id
-        if ($this->entidad_comercial_id) {
-            return $this->entidadComercial;
-        } elseif ($this->cliente_id) {
-            return $this->cliente;
-        } elseif ($this->proveedor_id) {
-            return $this->proveedor;
-        }
-        return null;
+        return $this->cliente ?? $this->proveedor;
     }
 
     public function getEntidadNombreAttribute()

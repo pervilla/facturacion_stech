@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\MovimientoKardexController;
 use App\Http\Controllers\Admin\PermisoController;
 use App\Http\Controllers\Admin\PosController;
 use App\Http\Controllers\Admin\ProductosController;
+use App\Http\Controllers\Admin\ReporteConsolidadoController;
 use App\Http\Controllers\Admin\ReportesController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SeguridadController;
@@ -62,6 +63,51 @@ Route::controller(ImportarController::class)->group(function () {
     Route::post('importar/aplicar_bonificacion', 'aplicar_bonificacion');
     Route::get('importar/visor-comprobante', 'visorComprobante')->name('admin.importar.visor-comprobante');
 
+});
+
+// Rutas de Compras e Insumos
+Route::controller(App\Http\Controllers\Admin\CompraController::class)->group(function () {
+    Route::get('compras-insumos', 'index')->name('admin.compras.index');
+    Route::get('compras-insumos/create', 'create')->name('admin.compras.create');
+    Route::post('compras-insumos', 'store')->name('admin.compras.store');
+    Route::get('compras-insumos/{id}', 'show')->name('admin.compras.show');
+    Route::post('compras-insumos/{id}/finalizar', 'finalizar')->name('admin.compras.finalizar');
+    Route::get('compras-insumos/buscar-productos', 'buscarProductos')->name('admin.compras.buscar-productos');
+});
+
+// Rutas de Caja Chica
+Route::controller(App\Http\Controllers\Admin\CajaChicaController::class)->group(function () {
+    Route::get('caja-chica', 'index')->name('admin.caja_chica.index');
+    Route::post('caja-chica', 'store')->name('admin.caja_chica.store');
+    Route::post('caja-chica/movimiento', 'registrarMovimiento')->name('admin.caja_chica.movimiento');
+    Route::get('caja-chica/{id}/historial', 'historial')->name('admin.caja_chica.historial');
+});
+
+// Rutas de Recetas
+Route::resource('recetas', App\Http\Controllers\Admin\RecetaController::class)->names([
+    'index' => 'admin.recetas.index',
+    'create' => 'admin.recetas.create',
+    'store' => 'admin.recetas.store',
+    'edit' => 'admin.recetas.edit',
+    'update' => 'admin.recetas.update',
+    'destroy' => 'admin.recetas.destroy',
+]);
+
+// Rutas de Produccion
+Route::controller(App\Http\Controllers\Admin\OrdenProduccionController::class)->group(function () {
+    Route::get('produccion', 'index')->name('admin.produccion.index');
+    Route::get('produccion/nuevo', 'create')->name('admin.produccion.create');
+    Route::post('produccion', 'store')->name('admin.produccion.store');
+    Route::get('produccion/{id}', 'show')->name('admin.produccion.show');
+    Route::post('produccion/producir', 'producir')->name('admin.produccion.producir');
+});
+
+// Rutas de Traslados
+Route::controller(App\Http\Controllers\Admin\TrasladoController::class)->group(function () {
+    Route::get('traslados', 'index')->name('admin.traslados.index');
+    Route::get('traslados/nuevo', 'create')->name('admin.traslados.create');
+    Route::post('traslados', 'store')->name('admin.traslados.store');
+    Route::get('traslados/{id}', 'show')->name('admin.traslados.show');
 });
 
 Route::controller(EntidadComercialController::class)->group(function () {
@@ -286,12 +332,11 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
     Route::get('bajas', [ComprobantesController::class, 'index']);
     Route::post('bajas/list', [ComprobantesController::class, 'list']);
 
-    Route::get('series', [SeriesController::class, 'index']);
-    Route::post('series/list', [SeriesController::class, 'list']);
-
     Route::controller(SeriesController::class)->group(function () {
-        Route::get('series', 'index');
-        Route::post('series/list', 'list');
+        Route::get('series', 'index')->name('admin.series.index');
+        Route::post('series', 'store')->name('admin.series.store');
+        Route::put('series/{id}', 'update')->name('admin.series.update');
+        Route::delete('series/{id}', 'destroy')->name('admin.series.destroy');
         Route::post('series/selecMaximoNumero', 'selecMaximoNumero')->name('series.selecMaximoNumero');
     });
 
@@ -299,12 +344,9 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
     Route::post('tipocambio/list', [ComprobantesController::class, 'list']);
 
     Route::controller(EmpresaController::class)->group(function () {
-        Route::get('empresa', 'index')->name('empresa.index');
-        Route::post('empresa/list', 'list');
-        Route::post('empresa/store_image', 'store_image')->name('empresa.store.image');
-        Route::put('/empresa/{id}', [EmpresaController::class, 'update'])->name('empresa.update');
-
+        Route::post('empresa/store_image', 'store_image')->name('admin.empresa.store_image');
     });
+    Route::resource('empresa', EmpresaController::class)->names('admin.empresa');
 
     Route::controller(ProductosController::class)->group(function () {
         Route::get('productos', 'index');
@@ -336,11 +378,12 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
         Route::get('user/almacen', 'listUser');
         Route::post('user/almacen/list', 'listUserAlm');
         Route::post('user/almacen/store', 'storeUser')->name('user.almacen.store');
+        Route::post('user/almacen/empresa-completa', 'asignarEmpresaCompleta')->name('user.almacen.empresa-completa');
     });
 
     // Rutas del Sistema Financiero
     Route::controller(FinanzasController::class)->group(function () {
-        Route::get('finanzas', 'index')->name('admin.finanzas.index');
+        Route::get('finanzas', 'index')->name('admin.finanzas');
         Route::get('finanzas/movimientos', 'movimientos')->name('admin.finanzas.movimientos');
         Route::post('finanzas/movimientos', 'store')->name('admin.finanzas.store');
         Route::post('finanzas/movimientos/{id}/pagar', 'marcarPagado')->name('admin.finanzas.marcar-pagado');
@@ -354,6 +397,10 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
             return view('admin.finanzas.importar');
         })->name('admin.finanzas.importar');
     });
+
+    // Gastos Rápidos
+    Route::get('gastos/rapido', [App\Http\Controllers\Admin\GastoRapidoController::class, 'create'])->name('admin.gastos.rapido');
+    Route::post('gastos/rapido', [App\Http\Controllers\Admin\GastoRapidoController::class, 'store'])->name('admin.gastos.store');
 
     Route::get('compras', [ComprobantesController::class, 'index']);
     Route::post('compras/list', [ComprobantesController::class, 'list']);
@@ -375,6 +422,10 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
     Route::controller(ReportesController::class)->group(function () {
         Route::get('reportes/ventas', 'ventas')->name('admin.reportes.ventas');
         Route::post('reportes/ventas/data', 'ventasData')->name('admin.reportes.ventas.data');
+        Route::get('reportes/produccion', 'produccion')->name('admin.reportes.produccion');
+        Route::post('reportes/produccion/data', 'produccionData')->name('admin.reportes.produccion.data');
+        Route::get('reportes/stock-consolidado', 'stockConsolidado')->name('admin.reportes.stock_consolidado');
+        Route::get('reportes/consolidado', function() { return redirect()->route('admin.finanzas'); })->name('admin.reportes.consolidado');
     });
     Route::controller(CajaController::class)->group(function () {
         Route::get('caja/listado/{alm?}/{mes?}/{anio?}', 'listado')->name('admin.caja.listado');

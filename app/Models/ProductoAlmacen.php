@@ -36,9 +36,9 @@ class ProductoAlmacen extends Model
 	protected $casts = [
 		'prod_id' => 'int',
 		'alm_id' => 'int',
-		'saldo' => 'int',
-		'minimo' => 'int',
-		'maximo' => 'int',
+		'saldo' => 'float',
+		'minimo' => 'float',
+		'maximo' => 'float',
 		'creation_time' => 'datetime:Y-m-d H:i:s', // Formato MySQL estándar
 		'modification_time' => 'datetime:Y-m-d H:i:s'
 	];
@@ -102,7 +102,7 @@ class ProductoAlmacen extends Model
 				'alm_id' => (int)$almId
 			],
 			[
-				'saldo' => (int)$nuevoSaldo,
+				'saldo' => $nuevoSaldo,
 				'creation_time' => now(),
 				'modification_time' => now()
 			]
