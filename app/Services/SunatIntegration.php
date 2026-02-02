@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
-use sendDailySummary\Model\Voided\VoidedDetail;
+use Greenter\Model\Voided\VoidedDetail;
 
 class SunatIntegration
 {
