@@ -11,9 +11,12 @@
             <div class="row mb-3">
                 <div class="col-md-12">
                     <div class="btn-group">
-                        <a href="{{ url('admin/entidades?tipo=clientes') }}" class="btn btn-primary {{ ($filtro_tipo ?? 'clientes') == 'clientes' ? 'active' : '' }}">Clientes</a>
-                        <a href="{{ url('admin/entidades?tipo=proveedores') }}" class="btn btn-info {{ ($filtro_tipo ?? '') == 'proveedores' ? 'active' : '' }}">Proveedores</a>
-                        <a href="{{ url('admin/entidades?tipo=ambos') }}" class="btn btn-secondary {{ ($filtro_tipo ?? '') == 'ambos' ? 'active' : '' }}">Ambos</a>
+                        <a href="{{ url('admin/entidades?tipo=clientes') }}"
+                            class="btn btn-primary {{ ($filtro_tipo ?? 'clientes') == 'clientes' ? 'active' : '' }}">Clientes</a>
+                        <a href="{{ url('admin/entidades?tipo=proveedores') }}"
+                            class="btn btn-info {{ ($filtro_tipo ?? '') == 'proveedores' ? 'active' : '' }}">Proveedores</a>
+                        <a href="{{ url('admin/entidades?tipo=ambos') }}"
+                            class="btn btn-secondary {{ ($filtro_tipo ?? '') == 'ambos' ? 'active' : '' }}">Ambos</a>
                     </div>
                     <button type="button" id="btnAbrirModalNuevo" class="btn btn-success float-right">
                         <i class="fas fa-plus"></i> Nueva Entidad
@@ -51,7 +54,10 @@
         </div>
     </div>
 
-    @include('admin.modals.entidad_comercial_m')
+    @include('admin.modals.entidad_comercial_m', [
+        'showEsProveedor' => true,
+        'title' => 'Agregar/Editar Entidad',
+    ])
 @stop
 
 @section('css')
@@ -59,7 +65,9 @@
         .badge {
             font-size: 90%;
         }
-        .table th, .table td {
+
+        .table th,
+        .table td {
             vertical-align: middle;
         }
     </style>

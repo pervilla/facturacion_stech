@@ -242,6 +242,31 @@ class SeguridadController extends Controller
         ]);
     }
 
+    public function crearPermisosEntidades()
+    {
+        $permisos = [
+            'ver-entidades' => 'Ver listado de entidades comerciales',
+            'crear-entidad' => 'Crear entidades comerciales (clientes/proveedores)',
+            'editar-entidad' => 'Editar entidades comerciales',
+            'eliminar-entidad' => 'Eliminar entidades comerciales',
+            'consultar-sunat' => 'Consultar datos de SUNAT/RENIEC'
+        ];
+        
+        foreach ($permisos as $nombre => $descripcion) {
+            Permission::firstOrCreate(
+                ['name' => $nombre, 'guard_name' => 'web'],
+                ['description' => $descripcion]
+            );
+        }
+        
+        return response()->json([
+            'success' => true, 
+            'message' => 'Permisos de entidades comerciales creados correctamente',
+            'permisos_creados' => count($permisos),
+            'permisos' => array_keys($permisos)
+        ]);
+    }
+
     public function asignarPermisos(Request $request, $rolId)
     {
         if ($request->isMethod('get')) {

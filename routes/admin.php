@@ -18,7 +18,6 @@ use App\Http\Controllers\Admin\MovimientoKardexController;
 use App\Http\Controllers\Admin\PermisoController;
 use App\Http\Controllers\Admin\PosController;
 use App\Http\Controllers\Admin\ProductosController;
-use App\Http\Controllers\Admin\ReporteConsolidadoController;
 use App\Http\Controllers\Admin\ReportesController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SeguridadController;
@@ -290,6 +289,21 @@ Route::group(['middleware' => ['auth', 'can:gestionar-inventario']], function ()
     });
 });
 
+// Rutas de Productos (con permiso gestionar-productos)
+Route::group(['middleware' => ['auth', 'can:gestionar-productos']], function () {
+    Route::controller(ProductosController::class)->group(function () {
+        Route::get('productos', 'index');
+        Route::post('productos/list', 'list');
+        Route::post('productos/store', 'store')->name('productos.store');
+        Route::post('productos/get', 'getProducto')->name('productos.get');
+        Route::post('productos/categoria/store', 'storeCategoria')->name('productos.categoria.store');
+        Route::get('productos/listaPreciosPdf', 'listaPreciosPdf')->name('productos.listaPrecios');
+        Route::get('productos/search-for-merge', 'searchForMerge')->name('productos.search-for-merge');
+        Route::post('productos/merge-preview', 'getProductMergePreview')->name('productos.merge-preview');
+        Route::post('productos/merge', 'mergeProducts')->name('productos.merge');
+    });
+});
+
 Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
     // Rutas del Módulo de Seguridad
     Route::controller(SeguridadController::class)->group(function () {
@@ -316,6 +330,7 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
         Route::get('seguridad/roles/{id}/permisos', 'asignarPermisos')->name('admin.seguridad.roles.permisos');
         Route::post('seguridad/roles/{id}/permisos', 'asignarPermisos')->name('admin.seguridad.roles.permisos.update');
         Route::post('seguridad/crear-permisos-pos', 'crearPermisosPos')->name('admin.seguridad.crear-permisos-pos');
+        Route::post('seguridad/crear-permisos-entidades', 'crearPermisosEntidades')->name('admin.seguridad.crear-permisos-entidades');
     });
 
     Route::controller(MovimientoKardexController::class)->group(function () {
@@ -347,18 +362,6 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
         Route::post('empresa/store_image', 'store_image')->name('admin.empresa.store_image');
     });
     Route::resource('empresa', EmpresaController::class)->names('admin.empresa');
-
-    Route::controller(ProductosController::class)->group(function () {
-        Route::get('productos', 'index');
-        Route::post('productos/list', 'list');
-        Route::post('productos/store', 'store')->name('productos.store');
-        Route::post('productos/get', 'getProducto')->name('productos.get');
-        Route::post('productos/categoria/store', 'storeCategoria')->name('productos.categoria.store');
-        Route::get('productos/listaPreciosPdf', 'listaPreciosPdf')->name('productos.listaPrecios');
-        Route::get('productos/search-for-merge', 'searchForMerge')->name('productos.search-for-merge');
-        Route::post('productos/merge-preview', 'getProductMergePreview')->name('productos.merge-preview');
-        Route::post('productos/merge', 'mergeProducts')->name('productos.merge');
-    });
 
     Route::controller(CategoriaController::class)->group(function () {
         Route::get('categoria', 'index');
@@ -425,7 +428,9 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
         Route::get('reportes/produccion', 'produccion')->name('admin.reportes.produccion');
         Route::post('reportes/produccion/data', 'produccionData')->name('admin.reportes.produccion.data');
         Route::get('reportes/stock-consolidado', 'stockConsolidado')->name('admin.reportes.stock_consolidado');
-        Route::get('reportes/consolidado', function() { return redirect()->route('admin.finanzas'); })->name('admin.reportes.consolidado');
+        Route::get('reportes/consolidado', function () {
+            return redirect()->route('admin.finanzas');
+        })->name('admin.reportes.consolidado');
     });
     Route::controller(CajaController::class)->group(function () {
         Route::get('caja/listado/{alm?}/{mes?}/{anio?}', 'listado')->name('admin.caja.listado');
