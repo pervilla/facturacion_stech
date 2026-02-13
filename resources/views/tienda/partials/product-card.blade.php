@@ -21,7 +21,7 @@
 
     <!-- Imagen del producto -->
     <div class="position-relative">
-        <img src="{{ $producto->imagen_principal }}" 
+         <img src="{{ asset($producto->imagen_principal) }}" 
              alt="{{ $producto->nombre_completo }}" 
              class="product-image card-img-top"
              loading="lazy">
@@ -32,7 +32,7 @@
              onmouseenter="this.style.opacity='1'" 
              onmouseleave="this.style.opacity='0'">
             <div class="d-flex gap-2">
-                <a href="{{ route('tienda.productos.show', $producto->slug) }}" 
+                <a href="{{ route($theme . '.productos.show', $producto->slug) }}" 
                    class="btn btn-light btn-sm rounded-circle" 
                    title="Ver detalles">
                     <i class="fas fa-eye"></i>
@@ -58,7 +58,7 @@
 
         <!-- Nombre del producto -->
         <h6 class="card-title mb-2">
-            <a href="{{ route('tienda.productos.show', $producto->slug) }}" 
+            <a href="{{ route($theme . '.productos.show', $producto->slug) }}" 
                class="text-decoration-none text-dark">
                 {{ Str::limit($producto->nombre_completo, 60) }}
             </a>
@@ -128,7 +128,7 @@
                 </button>
             @endif
             
-            <a href="{{ route('tienda.productos.show', $producto->slug) }}" 
+            <a href="{{ route($theme . '.productos.show', $producto->slug) }}" 
                class="btn btn-outline-primary btn-sm">
                 <i class="fas fa-info-circle me-2"></i>Ver Detalles
             </a>
@@ -167,7 +167,7 @@ $(document).ready(function() {
 
         // Agregar al carrito via AJAX
         $.ajax({
-            url: '{{ route("tienda.carrito.agregar") }}',
+            url: '{{ route($theme . ".carrito.agregar") }}',
             method: 'POST',
             data: {
                 producto_id: productoId,
@@ -205,12 +205,12 @@ $(document).ready(function() {
         // Verificar si el usuario está autenticado
         @guest('cliente')
             toastr.warning('Debes iniciar sesión para agregar favoritos');
-            window.location.href = '{{ route("tienda.login") }}';
+            window.location.href = '{{ route($theme . ".login") }}';
             return;
         @endguest
 
         $.ajax({
-            url: '{{ route("tienda.favoritos.toggle") }}',
+            url: '{{ route($theme . ".favoritos.toggle") }}',
             method: 'POST',
             data: {
                 producto_id: productoId,

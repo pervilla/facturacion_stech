@@ -1,4 +1,4 @@
-@extends('layouts.tienda')
+@extends($layout)
 
 @section('title', $producto->nombre_completo . ' - Farmacia Online')
 

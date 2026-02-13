@@ -19,7 +19,8 @@ class CategoriaEcommerce extends Model
         'imagen',
         'color',
         'activo',
-        'orden'
+        'orden',
+        'theme'
     ];
 
     protected $casts = [
@@ -48,6 +49,11 @@ class CategoriaEcommerce extends Model
     public function scopeActivas($query)
     {
         return $query->where('activo', true);
+    }
+
+    public function scopePorTema($query, $tema)
+    {
+        return $query->where('theme', $tema);
     }
 
     /**

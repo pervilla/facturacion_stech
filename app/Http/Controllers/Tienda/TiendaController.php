@@ -17,6 +17,7 @@ class TiendaController extends Controller
         // Producto en banner principal
         $productoBanner = ProductoEcommerce::with(['producto', 'categorias'])
                                           ->activos()
+                                          ->porTema('tienda')
                                           ->bannerPrincipal()
                                           ->conStock()
                                           ->first();
@@ -24,6 +25,7 @@ class TiendaController extends Controller
         // Productos destacados
         $productosDestacados = ProductoEcommerce::with(['producto', 'categorias'])
                                                ->activos()
+                                               ->porTema('tienda')
                                                ->destacados()
                                                ->conStock()
                                                ->orderBy('orden')
@@ -32,14 +34,16 @@ class TiendaController extends Controller
 
         // Productos más recientes
         $productosRecientes = ProductoEcommerce::with(['producto', 'categorias'])
-                                              ->activos()
-                                              ->conStock()
-                                              ->orderBy('created_at', 'desc')
-                                              ->limit(8)
-                                              ->get();
+                                             ->activos()
+                                             ->porTema('tienda')
+                                             ->conStock()
+                                             ->orderBy('created_at', 'desc')
+                                             ->limit(8)
+                                             ->get();
 
         // Categorías principales
         $categorias = CategoriaEcommerce::activas()
+                                       ->porTema('tienda')
                                        ->withCount(['productos' => function ($query) {
                                            $query->where('activo', true);
                                        }])
@@ -50,7 +54,7 @@ class TiendaController extends Controller
 
         // Estadísticas para mostrar
         $estadisticas = [
-            'total_productos' => ProductoEcommerce::activos()->conStock()->count(),
+            'total_productos' => ProductoEcommerce::activos()->porTema('tienda')->conStock()->count(),
             'categorias_disponibles' => $categorias->count(),
             'productos_destacados' => $productosDestacados->count(),
         ];
@@ -158,6 +162,7 @@ class TiendaController extends Controller
     {
         $query = ProductoEcommerce::with(['producto', 'categorias'])
                                  ->activos()
+                                 ->porTema('tienda')
                                  ->conStock();
 
         // Filtros
@@ -209,6 +214,7 @@ class TiendaController extends Controller
     public function categoriasAjax()
     {
         $categorias = CategoriaEcommerce::activas()
+                                       ->porTema('tienda')
                                        ->withCount(['productos' => function ($query) {
                                            $query->where('activo', true);
                                        }])
@@ -243,6 +249,7 @@ class TiendaController extends Controller
 
         $productos = ProductoEcommerce::with(['producto'])
                                      ->activos()
+                                     ->porTema('tienda')
                                      ->conStock()
                                      ->where(function ($query) use ($termino) {
                                          $query->whereHas('producto', function ($q) use ($termino) {

@@ -93,6 +93,13 @@ class ProductoEcommerce extends Model
         });
     }
 
+    public function scopePorTema($query, $tema)
+    {
+        return $query->whereHas('categorias', function ($q) use ($tema) {
+            $q->where('theme', $tema);
+        });
+    }
+
     /**
      * Atributos calculados
      */

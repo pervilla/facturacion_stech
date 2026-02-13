@@ -1,4 +1,4 @@
-@extends('layouts.tienda')
+@extends($layout)
 
 @section('title', 'Mis Favoritos')
 

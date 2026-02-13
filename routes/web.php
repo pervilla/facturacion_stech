@@ -79,6 +79,132 @@ Route::prefix('tienda')->name('tienda.')->group(function () {
     });
 });
 
+// Rutas de Pastelería
+Route::prefix('pasteleria')->name('pasteleria.')->group(function () {
+    // Página principal de la pastelería
+    Route::get('/', [App\Http\Controllers\Pasteleria\PasteleriaController::class, 'index'])->name('index');
+
+    // Productos
+    Route::get('productos', [App\Http\Controllers\Tienda\ProductoController::class, 'index'])->name('productos.index');
+    Route::get('productos/{slug}', [App\Http\Controllers\Tienda\ProductoController::class, 'show'])->name('productos.show');
+    Route::get('productos/vista-rapida', [App\Http\Controllers\Tienda\ProductoController::class, 'vistaRapida'])->name('productos.vista-rapida');
+    Route::get('categoria/{slug}', [App\Http\Controllers\Tienda\CategoriaController::class, 'show'])->name('categorias.show');
+    Route::get('buscar', [App\Http\Controllers\Tienda\BusquedaController::class, 'index'])->name('buscar');
+    Route::get('busqueda', [App\Http\Controllers\Tienda\BusquedaController::class, 'index'])->name('busqueda.index');
+    Route::get('busqueda/rapida', [App\Http\Controllers\Tienda\BusquedaController::class, 'busquedaRapida'])->name('busqueda.rapida');
+    Route::get('busqueda/autocompletar', [App\Http\Controllers\Tienda\BusquedaController::class, 'autocompletar'])->name('busqueda.autocompletar');
+
+    // Carrito (sin autenticación)
+    Route::get('carrito', [App\Http\Controllers\Tienda\CarritoController::class, 'index'])->name('carrito.index');
+    Route::post('carrito/agregar', [App\Http\Controllers\Tienda\CarritoController::class, 'agregar'])->name('carrito.agregar');
+    Route::put('carrito/{item}', [App\Http\Controllers\Tienda\CarritoController::class, 'actualizar'])->name('carrito.actualizar');
+    Route::delete('carrito/{item}', [App\Http\Controllers\Tienda\CarritoController::class, 'eliminar'])->name('carrito.eliminar');
+    Route::delete('carrito', [App\Http\Controllers\Tienda\CarritoController::class, 'vaciar'])->name('carrito.vaciar');
+    Route::get('carrito/info', [App\Http\Controllers\Tienda\CarritoController::class, 'info'])->name('carrito.info');
+
+    // Autenticación de clientes
+    Route::get('login', [App\Http\Controllers\Tienda\Auth\LoginController::class, 'showLoginForm'])->name('login');
+    Route::post('login', [App\Http\Controllers\Tienda\Auth\LoginController::class, 'login']);
+    Route::post('logout', [App\Http\Controllers\Tienda\Auth\LoginController::class, 'logout'])->name('logout');
+    Route::get('registro', [App\Http\Controllers\Tienda\Auth\RegisterController::class, 'showRegistrationForm'])->name('registro');
+    Route::post('registro', [App\Http\Controllers\Tienda\Auth\RegisterController::class, 'register']);
+
+    // Rutas protegidas para clientes autenticados
+    Route::middleware('auth:cliente')->group(function () {
+        // Checkout
+        Route::get('checkout', [App\Http\Controllers\Tienda\CheckoutController::class, 'index'])->name('checkout.index');
+        Route::post('checkout', [App\Http\Controllers\Tienda\CheckoutController::class, 'procesar'])->name('checkout.procesar');
+        Route::get('checkout/confirmacion/{pedido}', [App\Http\Controllers\Tienda\CheckoutController::class, 'confirmacion'])->name('checkout.confirmacion');
+
+        // Cuenta del cliente
+        Route::get('mi-cuenta', [App\Http\Controllers\Tienda\CuentaController::class, 'index'])->name('cuenta.index');
+        Route::get('mi-cuenta/pedidos', [App\Http\Controllers\Tienda\CuentaController::class, 'pedidos'])->name('cuenta.pedidos');
+        Route::get('mi-cuenta/pedidos/{pedido}', [App\Http\Controllers\Tienda\CuentaController::class, 'verPedido'])->name('cuenta.pedido');
+        Route::get('mi-cuenta/direcciones', [App\Http\Controllers\Tienda\CuentaController::class, 'direcciones'])->name('cuenta.direcciones');
+        Route::post('mi-cuenta/direcciones', [App\Http\Controllers\Tienda\CuentaController::class, 'guardarDireccion'])->name('cuenta.direcciones.guardar');
+        Route::get('mi-cuenta/favoritos', [App\Http\Controllers\Tienda\CuentaController::class, 'favoritos'])->name('cuenta.favoritos');
+        Route::post('favoritos/toggle', [App\Http\Controllers\Tienda\FavoritoController::class, 'toggle'])->name('favoritos.toggle');
+        Route::get('favoritos', [App\Http\Controllers\Tienda\FavoritoController::class, 'index'])->name('favoritos.index');
+        Route::post('favoritos/verificar', [App\Http\Controllers\Tienda\FavoritoController::class, 'verificar'])->name('favoritos.verificar');
+        Route::delete('favoritos/eliminar-multiples', [App\Http\Controllers\Tienda\FavoritoController::class, 'eliminarMultiples'])->name('favoritos.eliminar-multiples');
+        Route::delete('favoritos/limpiar', [App\Http\Controllers\Tienda\FavoritoController::class, 'limpiar'])->name('favoritos.limpiar');
+
+        // Notificaciones
+        Route::get('mi-cuenta/notificaciones', [App\Http\Controllers\Tienda\CuentaController::class, 'notificaciones'])->name('cuenta.notificaciones');
+        Route::post('mi-cuenta/notificaciones/{id}/leida', [App\Http\Controllers\Tienda\CuentaController::class, 'marcarNotificacionLeida'])->name('cuenta.notificaciones.leida');
+        Route::post('mi-cuenta/notificaciones/marcar-todas', [App\Http\Controllers\Tienda\CuentaController::class, 'marcarTodasLeidas'])->name('cuenta.notificaciones.marcar-todas');
+        Route::get('mi-cuenta/notificaciones/no-leidas', [App\Http\Controllers\Tienda\CuentaController::class, 'notificacionesNoLeidas'])->name('cuenta.notificaciones.no-leidas');
+
+        // Perfil
+        Route::get('mi-cuenta/perfil', [App\Http\Controllers\Tienda\CuentaController::class, 'perfil'])->name('cuenta.perfil');
+        Route::put('mi-cuenta/perfil', [App\Http\Controllers\Tienda\CuentaController::class, 'actualizarPerfil'])->name('cuenta.perfil.actualizar');
+        Route::put('mi-cuenta/password', [App\Http\Controllers\Tienda\CuentaController::class, 'cambiarPassword'])->name('cuenta.password');
+    });
+});
+
+// Rutas de Ropa
+Route::prefix('ropa')->name('ropa.')->group(function () {
+    // Página principal de la ropa
+    Route::get('/', [App\Http\Controllers\Ropa\RopaController::class, 'index'])->name('index');
+
+    // Productos
+    Route::get('productos', [App\Http\Controllers\Tienda\ProductoController::class, 'index'])->name('productos.index');
+    Route::get('productos/{slug}', [App\Http\Controllers\Tienda\ProductoController::class, 'show'])->name('productos.show');
+    Route::get('productos/vista-rapida', [App\Http\Controllers\Tienda\ProductoController::class, 'vistaRapida'])->name('productos.vista-rapida');
+    Route::get('categoria/{slug}', [App\Http\Controllers\Tienda\CategoriaController::class, 'show'])->name('categorias.show');
+    Route::get('buscar', [App\Http\Controllers\Tienda\BusquedaController::class, 'index'])->name('buscar');
+    Route::get('busqueda', [App\Http\Controllers\Tienda\BusquedaController::class, 'index'])->name('busqueda.index');
+    Route::get('busqueda/rapida', [App\Http\Controllers\Tienda\BusquedaController::class, 'busquedaRapida'])->name('busqueda.rapida');
+    Route::get('busqueda/autocompletar', [App\Http\Controllers\Tienda\BusquedaController::class, 'autocompletar'])->name('busqueda.autocompletar');
+
+    // Carrito (sin autenticación)
+    Route::get('carrito', [App\Http\Controllers\Tienda\CarritoController::class, 'index'])->name('carrito.index');
+    Route::post('carrito/agregar', [App\Http\Controllers\Tienda\CarritoController::class, 'agregar'])->name('carrito.agregar');
+    Route::put('carrito/{item}', [App\Http\Controllers\Tienda\CarritoController::class, 'actualizar'])->name('carrito.actualizar');
+    Route::delete('carrito/{item}', [App\Http\Controllers\Tienda\CarritoController::class, 'eliminar'])->name('carrito.eliminar');
+    Route::delete('carrito', [App\Http\Controllers\Tienda\CarritoController::class, 'vaciar'])->name('carrito.vaciar');
+    Route::get('carrito/info', [App\Http\Controllers\Tienda\CarritoController::class, 'info'])->name('carrito.info');
+
+    // Autenticación de clientes
+    Route::get('login', [App\Http\Controllers\Tienda\Auth\LoginController::class, 'showLoginForm'])->name('login');
+    Route::post('login', [App\Http\Controllers\Tienda\Auth\LoginController::class, 'login']);
+    Route::post('logout', [App\Http\Controllers\Tienda\Auth\LoginController::class, 'logout'])->name('logout');
+    Route::get('registro', [App\Http\Controllers\Tienda\Auth\RegisterController::class, 'showRegistrationForm'])->name('registro');
+    Route::post('registro', [App\Http\Controllers\Tienda\Auth\RegisterController::class, 'register']);
+
+    // Rutas protegidas para clientes autenticados
+    Route::middleware('auth:cliente')->group(function () {
+        // Checkout
+        Route::get('checkout', [App\Http\Controllers\Tienda\CheckoutController::class, 'index'])->name('checkout.index');
+        Route::post('checkout', [App\Http\Controllers\Tienda\CheckoutController::class, 'procesar'])->name('checkout.procesar');
+        Route::get('checkout/confirmacion/{pedido}', [App\Http\Controllers\Tienda\CheckoutController::class, 'confirmacion'])->name('checkout.confirmacion');
+
+        // Cuenta del cliente
+        Route::get('mi-cuenta', [App\Http\Controllers\Tienda\CuentaController::class, 'index'])->name('cuenta.index');
+        Route::get('mi-cuenta/pedidos', [App\Http\Controllers\Tienda\CuentaController::class, 'pedidos'])->name('cuenta.pedidos');
+        Route::get('mi-cuenta/pedidos/{pedido}', [App\Http\Controllers\Tienda\CuentaController::class, 'verPedido'])->name('cuenta.pedido');
+        Route::get('mi-cuenta/direcciones', [App\Http\Controllers\Tienda\CuentaController::class, 'direcciones'])->name('cuenta.direcciones');
+        Route::post('mi-cuenta/direcciones', [App\Http\Controllers\Tienda\CuentaController::class, 'guardarDireccion'])->name('cuenta.direcciones.guardar');
+        Route::get('mi-cuenta/favoritos', [App\Http\Controllers\Tienda\CuentaController::class, 'favoritos'])->name('cuenta.favoritos');
+        Route::post('favoritos/toggle', [App\Http\Controllers\Tienda\FavoritoController::class, 'toggle'])->name('favoritos.toggle');
+        Route::get('favoritos', [App\Http\Controllers\Tienda\FavoritoController::class, 'index'])->name('favoritos.index');
+        Route::post('favoritos/verificar', [App\Http\Controllers\Tienda\FavoritoController::class, 'verificar'])->name('favoritos.verificar');
+        Route::delete('favoritos/eliminar-multiples', [App\Http\Controllers\Tienda\FavoritoController::class, 'eliminarMultiples'])->name('favoritos.eliminar-multiples');
+        Route::delete('favoritos/limpiar', [App\Http\Controllers\Tienda\FavoritoController::class, 'limpiar'])->name('favoritos.limpiar');
+
+        // Notificaciones
+        Route::get('mi-cuenta/notificaciones', [App\Http\Controllers\Tienda\CuentaController::class, 'notificaciones'])->name('cuenta.notificaciones');
+        Route::post('mi-cuenta/notificaciones/{id}/leida', [App\Http\Controllers\Tienda\CuentaController::class, 'marcarNotificacionLeida'])->name('cuenta.notificaciones.leida');
+        Route::post('mi-cuenta/notificaciones/marcar-todas', [App\Http\Controllers\Tienda\CuentaController::class, 'marcarTodasLeidas'])->name('cuenta.notificaciones.marcar-todas');
+        Route::get('mi-cuenta/notificaciones/no-leidas', [App\Http\Controllers\Tienda\CuentaController::class, 'notificacionesNoLeidas'])->name('cuenta.notificaciones.no-leidas');
+
+        // Perfil
+        Route::get('mi-cuenta/perfil', [App\Http\Controllers\Tienda\CuentaController::class, 'perfil'])->name('cuenta.perfil');
+        Route::put('mi-cuenta/perfil', [App\Http\Controllers\Tienda\CuentaController::class, 'actualizarPerfil'])->name('cuenta.perfil.actualizar');
+        Route::put('mi-cuenta/password', [App\Http\Controllers\Tienda\CuentaController::class, 'cambiarPassword'])->name('cuenta.password');
+    });
+});
+
 // Ruta principal redirige a la tienda
 Route::get('/', function () {
     return redirect()->route('tienda.index');

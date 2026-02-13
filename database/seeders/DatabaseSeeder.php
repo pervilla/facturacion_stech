@@ -20,6 +20,12 @@ class DatabaseSeeder extends Seeder
         // ]);
         $this->call([
             GrupoClienteSeeder::class,
+            CategoriaEcommerceSeeder::class,
+            PasteleriaCategoriaSeeder::class,
+            ProductosFarmaciaSeeder::class,
+            TiendaProductoSeeder::class,
+            PasteleriaProductoSeeder::class,
+            // ProductoEcommerceSeeder::class, // Reemplazado por seeders específicos
         ]);
     }
 }

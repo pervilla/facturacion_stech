@@ -136,14 +136,14 @@ Route::controller(ComprobantesController::class)->group(function () {
 
 // Rutas para procesamiento de jobs vía web (sin autenticación para cron)
 Route::controller(App\Http\Controllers\Admin\QueueController::class)->group(function () {
-    Route::get('queue/process', 'processJobs')->name('queue.process');
-    Route::get('queue/status', 'status')->name('queue.status');
+    Route::get('queue/process', 'processJobs')->name('admin.queue.process');
+    Route::get('queue/status', 'status')->name('admin.queue.status');
 });
 
 // Ruta para monitor (con autenticación)
 Route::get('queue/monitor', function () {
     return view('admin.queue.monitor');
-})->name('queue.monitor')->middleware('auth');
+})->name('admin.queue.monitor')->middleware('auth');
 Route::controller(PosController::class)->group(function () {
     Route::get('vender', 'index')->name('admin.pos.index');
     Route::get('reenvio', 'reenvio');

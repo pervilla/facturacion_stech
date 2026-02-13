@@ -123,6 +123,8 @@ class EcommerceController extends Controller
      */
     public function update(Request $request, ProductoEcommerce $producto)
     {
+
+
         $request->validate([
             'activo' => 'boolean',
             'destacado' => 'boolean',
@@ -135,7 +137,8 @@ class EcommerceController extends Controller
             'categorias' => 'array',
             'categorias.*' => 'exists:categorias_ecommerce,id',
             'tags' => 'nullable|string',
-            'imagenes.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048'
+            'imagenes' => 'array',
+            'imagenes.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:2048'
         ]);
 
         // Actualizar datos básicos
@@ -190,8 +193,7 @@ class EcommerceController extends Controller
 
         $producto->delete();
 
-        return redirect()->route('admin.ecommerce.productos.index')
-                        ->with('success', 'Producto eliminado del e-commerce');
+        return response()->json(['success' => true, 'message' => 'Producto eliminado del e-commerce']);
     }
 
     /**

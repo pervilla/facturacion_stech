@@ -1,4 +1,4 @@
-@extends('layouts.tienda')
+@extends($layout)
 
 @section('title', 'Farmacia Online - Tu salud es nuestra prioridad')
 
@@ -25,7 +25,7 @@
             <div class="col-lg-6">
                 <div class="text-center fade-in">
                     <div class="position-relative d-inline-block">
-                        <img src="{{ $productoBanner->imagen_principal }}" 
+                         <img src="{{ asset($productoBanner->imagen_principal) }}" data-debug="{{ $productoBanner->imagen_principal }}" 
                              alt="{{ $productoBanner->nombre_completo }}" 
                              class="img-fluid rounded-3 shadow-lg"
                              style="max-height: 400px; object-fit: cover;">

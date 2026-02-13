@@ -19,7 +19,8 @@ class CategoriaEcommerceSeeder extends Seeder
                 'descripcion' => 'Medicamentos de venta libre y con receta',
                 'color' => '#007bff',
                 'activo' => true,
-                'orden' => 1
+                'orden' => 1,
+                'theme' => 'tienda'
             ],
             [
                 'nombre' => 'Vitaminas y Suplementos',
@@ -27,7 +28,8 @@ class CategoriaEcommerceSeeder extends Seeder
                 'descripcion' => 'Vitaminas, minerales y suplementos nutricionales',
                 'color' => '#28a745',
                 'activo' => true,
-                'orden' => 2
+                'orden' => 2,
+                'theme' => 'tienda'
             ],
             [
                 'nombre' => 'Cuidado Personal',
@@ -35,7 +37,8 @@ class CategoriaEcommerceSeeder extends Seeder
                 'descripcion' => 'Productos para el cuidado e higiene personal',
                 'color' => '#ffc107',
                 'activo' => true,
-                'orden' => 3
+                'orden' => 3,
+                'theme' => 'tienda'
             ],
             [
                 'nombre' => 'Bebé y Mamá',
@@ -43,7 +46,8 @@ class CategoriaEcommerceSeeder extends Seeder
                 'descripcion' => 'Productos para bebés y cuidado maternal',
                 'color' => '#e83e8c',
                 'activo' => true,
-                'orden' => 4
+                'orden' => 4,
+                'theme' => 'tienda'
             ],
             [
                 'nombre' => 'Primeros Auxilios',
@@ -51,7 +55,8 @@ class CategoriaEcommerceSeeder extends Seeder
                 'descripcion' => 'Productos para primeros auxilios y emergencias',
                 'color' => '#dc3545',
                 'activo' => true,
-                'orden' => 5
+                'orden' => 5,
+                'theme' => 'tienda'
             ],
             [
                 'nombre' => 'Belleza y Cosmética',
@@ -59,7 +64,8 @@ class CategoriaEcommerceSeeder extends Seeder
                 'descripcion' => 'Productos de belleza y cosmética',
                 'color' => '#6f42c1',
                 'activo' => true,
-                'orden' => 6
+                'orden' => 6,
+                'theme' => 'tienda'
             ],
             [
                 'nombre' => 'Equipos Médicos',
@@ -67,7 +73,8 @@ class CategoriaEcommerceSeeder extends Seeder
                 'descripcion' => 'Equipos y dispositivos médicos',
                 'color' => '#6c757d',
                 'activo' => true,
-                'orden' => 7
+                'orden' => 7,
+                'theme' => 'tienda'
             ],
             [
                 'nombre' => 'Nutrición Deportiva',
@@ -75,7 +82,8 @@ class CategoriaEcommerceSeeder extends Seeder
                 'descripcion' => 'Suplementos y productos para deportistas',
                 'color' => '#fd7e14',
                 'activo' => true,
-                'orden' => 8
+                'orden' => 8,
+                'theme' => 'tienda'
             ]
         ];
 

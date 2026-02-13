@@ -13,74 +13,74 @@
         .content-wrapper {
             background-color: #f4f6f9;
         }
-        
+
         .card {
-            box-shadow: 0 0 1px rgba(0,0,0,.125), 0 1px 3px rgba(0,0,0,.2);
+            box-shadow: 0 0 1px rgba(0, 0, 0, .125), 0 1px 3px rgba(0, 0, 0, .2);
             margin-bottom: 1rem;
         }
-        
+
         .card-header {
             background-color: transparent;
-            border-bottom: 1px solid rgba(0,0,0,.125);
+            border-bottom: 1px solid rgba(0, 0, 0, .125);
         }
-        
+
         .btn-group .btn {
             margin-right: 2px;
         }
-        
+
         .table th {
             border-top: none;
             font-weight: 600;
             background-color: #f8f9fa;
         }
-        
+
         .badge {
             font-size: 0.75em;
         }
-        
+
         .img-thumbnail {
             border: 1px solid #dee2e6;
             border-radius: 0.25rem;
         }
-        
+
         .handle {
             cursor: move;
             color: #6c757d;
         }
-        
+
         .handle:hover {
             color: #495057;
         }
-        
+
         .sortable-ghost {
             opacity: 0.4;
         }
-        
+
         .sortable-chosen {
             background-color: #e3f2fd;
         }
-        
+
         .product-image {
             width: 50px;
             height: 50px;
             object-fit: cover;
             border-radius: 4px;
         }
-        
+
         .status-badge {
             font-size: 0.8em;
             padding: 0.25em 0.5em;
         }
-        
+
         .action-buttons .btn {
             padding: 0.25rem 0.5rem;
             font-size: 0.875rem;
         }
-        
+
         .filter-form .form-control {
             height: calc(1.5em + 0.75rem + 2px);
         }
-        
+
         .page-header {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
@@ -88,43 +88,43 @@
             margin-bottom: 2rem;
             border-radius: 0.5rem;
         }
-        
+
         .stats-card {
             background: white;
             border-radius: 0.5rem;
             padding: 1.5rem;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
             border-left: 4px solid #007bff;
         }
-        
+
         .stats-card.success {
             border-left-color: #28a745;
         }
-        
+
         .stats-card.warning {
             border-left-color: #ffc107;
         }
-        
+
         .stats-card.danger {
             border-left-color: #dc3545;
         }
-        
+
         .stats-card.info {
             border-left-color: #17a2b8;
         }
-        
+
         .empty-state {
             text-align: center;
             padding: 3rem 1rem;
             color: #6c757d;
         }
-        
+
         .empty-state i {
             font-size: 4rem;
             margin-bottom: 1rem;
             opacity: 0.5;
         }
-        
+
         .loading-overlay {
             position: fixed;
             top: 0;
@@ -137,7 +137,7 @@
             align-items: center;
             z-index: 9999;
         }
-        
+
         .spinner {
             width: 40px;
             height: 40px;
@@ -146,28 +146,33 @@
             border-radius: 50%;
             animation: spin 1s linear infinite;
         }
-        
+
         @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
         }
-        
+
         /* Responsive adjustments */
         @media (max-width: 768px) {
             .btn-group {
                 display: flex;
                 flex-direction: column;
             }
-            
+
             .btn-group .btn {
                 margin-bottom: 0.25rem;
                 margin-right: 0;
             }
-            
+
             .table-responsive {
                 font-size: 0.875rem;
             }
-            
+
             .action-buttons {
                 display: flex;
                 flex-direction: column;
@@ -179,7 +184,7 @@
 
 @section('adminlte_js')
     <script src="{{ asset('vendor/adminlte/dist/js/adminlte.min.js') }}"></script>
-    
+
     <script>
         // Configuración global de toastr
         toastr.options = {
@@ -201,19 +206,19 @@
         };
 
         // Mostrar mensajes de sesión
-        @if(session('success'))
+        @if (session('success'))
             toastr.success('{{ session('success') }}');
         @endif
 
-        @if(session('error'))
+        @if (session('error'))
             toastr.error('{{ session('error') }}');
         @endif
 
-        @if(session('warning'))
+        @if (session('warning'))
             toastr.warning('{{ session('warning') }}');
         @endif
 
-        @if(session('info'))
+        @if (session('info'))
             toastr.info('{{ session('info') }}');
         @endif
 
@@ -291,9 +296,11 @@
         // Procesamiento automático de jobs SUNAT en background
         setInterval(function() {
             $.ajax({
-                url: '{{ route("admin.queue.process") }}',
+                url: '{{ route('admin.queue.process') }}',
                 method: 'GET',
-                data: { token: 'default-token' },
+                data: {
+                    token: '{{ config('queue.token') }}'
+                },
                 beforeSend: function() {},
                 complete: function() {},
                 success: function(response) {
