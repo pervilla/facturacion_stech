@@ -362,30 +362,37 @@ return [
             'header' => 'FINANZAS Y CAJA',
         ],
         [
-            'text' => 'Cockpit Financiero (P&L)',
-            'url' => 'admin/finanzas',
-            'icon' => 'fas fa-fw fa-tachometer-alt text-danger',
+            'text' => 'Finanzas',
+            'icon' => 'fas fa-fw fa-money-bill-wave text-default',
+            'submenu' => [
+                [
+                    'text' => 'Cockpit Financiero (P&L)',
+                    'url' => 'admin/finanzas',
+                    'icon' => 'fas fa-fw fa-tachometer-alt text-danger',
+                ],
+                [
+                    'text' => 'Registrar Gasto Rápido',
+                    'url' => 'admin/gastos/rapido',
+                    'icon' => 'fas fa-fw fa-bolt text-warning',
+                ],
+                [
+                    'text' => 'Movimientos de Caja',
+                    'url' => 'admin/finanzas/movimientos',
+                    'icon' => 'fas fa-fw fa-exchange-alt text-success',
+                ],
+                [
+                    'text' => 'Cuentas por Pagar',
+                    'url' => 'admin/finanzas/cuentas-por-pagar',
+                    'icon' => 'fas fa-fw fa-file-invoice-dollar text-danger',
+                ],
+                [
+                    'text' => 'Cuentas por Cobrar',
+                    'url' => 'admin/finanzas/cuentas-por-cobrar',
+                    'icon' => 'fas fa-fw fa-hand-holding-usd text-info',
+                ],
+            ],
         ],
-        [
-            'text' => 'Registrar Gasto Rápido',
-            'url' => 'admin/gastos/rapido',
-            'icon' => 'fas fa-fw fa-bolt text-warning',
-        ],
-        [
-            'text' => 'Movimientos de Caja',
-            'url' => 'admin/finanzas/movimientos',
-            'icon' => 'fas fa-fw fa-exchange-alt text-success',
-        ],
-        [
-            'text' => 'Cuentas por Pagar',
-            'url' => 'admin/finanzas/cuentas-por-pagar',
-            'icon' => 'fas fa-fw fa-file-invoice-dollar text-danger',
-        ],
-        [
-            'text' => 'Cuentas por Cobrar',
-            'url' => 'admin/finanzas/cuentas-por-cobrar',
-            'icon' => 'fas fa-fw fa-hand-holding-usd text-info',
-        ],
+
         [
             'text' => 'Caja de Ventas',
             'icon' => 'fas fa-fw fa-cash-register text-success',
@@ -435,6 +442,7 @@ return [
         [
             'text' => 'Seguridad y Acceso',
             'icon' => 'fas fa-fw fa-shield-alt text-secondary',
+            'can' => 'Crear Permisos',
             'submenu' => [
                 ['text' => 'Usuarios', 'url' => 'admin/seguridad/usuarios', 'icon' => 'fas fa-fw fa-users text-info'],
                 ['text' => 'Roles', 'url' => 'admin/seguridad/roles', 'icon' => 'fas fa-fw fa-user-tag text-warning'],

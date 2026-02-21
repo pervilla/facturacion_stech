@@ -4,10 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Comprobante;
-use Illuminate\Http\Request;
+use App\Models\Empresa;
 use App\Models\SerNum;
 use App\Models\TipoDocumento;
-use App\Models\Empresa;
+use Illuminate\Http\Request;
+
 class SeriesController extends Controller
 {
     /**
@@ -15,7 +16,7 @@ class SeriesController extends Controller
      */
     public function index()
     {
-        $empresas = Empresa::with(['almacenes' => function($q) {
+        $empresas = Empresa::with(['almacenes' => function ($q) {
             $q->where('alm_estado', 1);
         }])->get();
 
@@ -26,7 +27,7 @@ class SeriesController extends Controller
             ->get()
             ->groupBy('almacen_id');
 
-        $tiposDocumento = TipoDocumento::whereIn('codigo', ['01', '03', '07', '08'])
+        $tiposDocumento = TipoDocumento::whereIn('codigo', ['01', '03', '07', '08', '100', '101', '102', '103', '104'])
             ->orderBy('pos')
             ->get();
 
@@ -113,7 +114,7 @@ class SeriesController extends Controller
         $numero = Comprobante::where('tipo_documento_id', $request->tipo_documento_id)
             ->where('alm_id', session('almacen'))
             ->max('numero');
-        
+
         return $numero > 0 ? $numero + 1 : 1;
     }
 }

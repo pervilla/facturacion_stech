@@ -112,7 +112,7 @@ class CajaController extends Controller
             case 'importar':
                     return redirect()->route('admin.importar.index');   
             default:
-                return redirect()->action([CajaController::class, 'index']);                
+                return redirect()->back();                
         }
         
     }
