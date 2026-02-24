@@ -51,7 +51,7 @@ class User extends Authenticatable
 
     public function adminlte_desc()
     {
-        return 'Administrador';
+        return $this->roles->first()?->name ?? 'Usuario';
     }
 
     public function adminlte_profile_url()

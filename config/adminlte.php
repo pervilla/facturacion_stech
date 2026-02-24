@@ -304,6 +304,7 @@ return [
         // OPERACIONES
         [
             'header' => 'OPERACIONES',
+            'role' => ['admin', 'vendedor'],
         ],
         [
             'text' => 'Vender (POS)',
@@ -311,35 +312,41 @@ return [
             'icon' => 'fas fa-fw fa-cash-register text-success',
             'label' => '$',
             'label_color' => 'success',
+            'can' => 'pos.vender',
         ],
         [
             'text' => 'Comprobantes / Ventas',
             'url' => 'admin/comprobantes',
             'icon' => 'fas fa-fw fa-file-invoice text-primary',
+            'can' => 'ventas.listar',
         ],
         [
             'text' => 'Clientes y Proveedores',
             'url' => 'admin/entidades',
             'icon' => 'fas fa-fw fa-users',
+            'can' => 'entidades.ver',
         ],
 
         // LOGÍSTICA Y PRODUCCIÓN
         [
             'header' => 'LOGÍSTICA Y PRODUCCIÓN',
+            'role' => 'admin',
         ],
         [
             'text' => 'Almacén e Inventarios',
             'icon' => 'fas fa-fw fa-warehouse text-info',
+            'can' => 'logistica.inventario',
             'submenu' => [
                 ['text' => 'Stock Consolidado', 'url' => 'admin/inventario', 'icon' => 'fas fa-fw fa-boxes text-warning'],
-                ['text' => 'Traslados Internos', 'url' => 'admin/traslados', 'icon' => 'fas fa-fw fa-exchange-alt text-info'],
-                ['text' => 'Almacenes / Sedes', 'url' => 'admin/almacenes', 'icon' => 'fas fa-fw fa-map-marker-alt'],
+                ['text' => 'Traslados Internos', 'url' => 'admin/traslados', 'icon' => 'fas fa-fw fa-exchange-alt text-info', 'can' => 'logistica.traslados'],
+                ['text' => 'Almacenes / Sedes', 'url' => 'admin/almacenes', 'icon' => 'fas fa-fw fa-map-marker-alt', 'can' => 'logistica.almacenes'],
                 ['text' => 'Unidades de Medida', 'url' => 'admin/medida', 'icon' => 'fas fa-fw fa-ruler-combined'],
             ],
         ],
         [
             'text' => 'Productos y Catálogo',
             'icon' => 'fas fa-fw fa-tag text-purple',
+            'can' => 'logistica.productos',
             'submenu' => [
                 ['text' => 'Lista de Productos', 'url' => 'admin/productos', 'icon' => 'fas fa-fw fa-list'],
                 ['text' => 'Categorías de Producto', 'url' => 'admin/categoria', 'icon' => 'fas fa-fw fa-tags'],
@@ -350,20 +357,24 @@ return [
             'text' => 'Gestión de Recetas',
             'url' => 'admin/recetas',
             'icon' => 'fas fa-fw fa-scroll text-warning',
+            'can' => 'recetas.gestionar',
         ],
         [
             'text' => 'Orden de Producción',
             'url' => 'admin/produccion',
             'icon' => 'fas fa-fw fa-industry text-info',
+            'can' => 'produccion.gestionar',
         ],
 
         // FINANZAS Y CAJA
         [
             'header' => 'FINANZAS Y CAJA',
+            'role' => ['admin', 'vendedor'],
         ],
         [
             'text' => 'Finanzas',
             'icon' => 'fas fa-fw fa-money-bill-wave text-default',
+            'can' => 'finanzas.ver',
             'submenu' => [
                 [
                     'text' => 'Cockpit Financiero (P&L)',
@@ -396,6 +407,7 @@ return [
         [
             'text' => 'Caja de Ventas',
             'icon' => 'fas fa-fw fa-cash-register text-success',
+            'can' => 'caja.ver',
             'submenu' => [
                 ['text' => 'Ingreso Caja', 'url' => 'admin/caja/ingreso', 'icon' => 'fas fa-fw fa-plus-circle text-success'],
                 ['text' => 'Listado de Cajas', 'url' => 'admin/caja/listado', 'icon' => 'fas fa-fw fa-list text-primary'],
@@ -405,16 +417,19 @@ return [
             'text' => 'Caja Chica',
             'url' => 'admin/caja-chica',
             'icon' => 'fas fa-fw fa-coins text-warning',
+            'can' => 'finanzas.ver',
         ],
 
         // CONTABILIDAD Y SUNAT
         [
             'header' => 'CONTABILIDAD Y SUNAT',
+            'role' => 'admin',
         ],
         [
             'text' => 'SIRE Sunat (Importar)',
             'url' => 'admin/importar',
             'icon' => 'fas fa-fw fa-cloud-download-alt text-primary',
+            'role' => ['admin'],
         ],
         [
             'text' => 'Monitor Sunat',
@@ -425,24 +440,30 @@ return [
             'text' => 'Resumen de Boletas',
             'url' => 'admin/resumen',
             'icon' => 'fas fa-fw fa-file-archive text-purple',
+            'role' => ['admin'],
         ],
 
         // CONFIGURACIÓN Y SISTEMA
-        ['header' => 'CONFIGURACIÓN Y SISTEMA'],
+        [
+            'header' => 'CONFIGURACIÓN Y SISTEMA',
+            'can' => 'sistema.configuracion',
+        ],
         [
             'text' => 'Empresa y Sedes',
             'url' => 'admin/empresa',
             'icon' => 'fas fa-fw fa-building',
+            'role' => ['admin'],
         ],
         [
             'text' => 'Facturación (Series)',
             'url' => 'admin/series',
             'icon' => 'fas fa-fw fa-barcode',
+            'role' => ['admin'],
         ],
         [
             'text' => 'Seguridad y Acceso',
             'icon' => 'fas fa-fw fa-shield-alt text-secondary',
-            'can' => 'Crear Permisos',
+            'can' => 'sistema.roles',
             'submenu' => [
                 ['text' => 'Usuarios', 'url' => 'admin/seguridad/usuarios', 'icon' => 'fas fa-fw fa-users text-info'],
                 ['text' => 'Roles', 'url' => 'admin/seguridad/roles', 'icon' => 'fas fa-fw fa-user-tag text-warning'],
@@ -454,17 +475,17 @@ return [
             'text' => 'Hospitalidad',
             'url' => 'admin/hospitality',
             'icon' => 'fas fa-fw fa-bed',
-            'can' => 'gestionar-hospitality',
+            'can' => 'hospitality.ver',
         ],
 
         [
             'header' => 'E-COMMERCE',
-            'can' => 'gestionar-ecommerce',
+            'can' => 'ecommerce.gestionar',
         ],
         [
             'text' => 'Tienda Online',
             'icon' => 'fas fa-fw fa-shopping-cart text-success',
-            'can' => 'gestionar-ecommerce',
+            'can' => 'ecommerce.gestionar',
             'submenu' => [
                 ['text' => 'Dashboard', 'url' => 'admin/ecommerce/dashboard', 'icon' => 'fas fa-fw fa-tachometer-alt text-primary'],
                 ['text' => 'Productos', 'url' => 'admin/ecommerce/productos', 'icon' => 'fas fa-fw fa-box text-primary'],
@@ -475,7 +496,10 @@ return [
         ],
 
         // Additional options
-        ['header' => 'account_settings', 'can' => 'Administrador Configuracion'],
+        [
+            'header' => 'OTROS AJUSTES',
+            'can' => 'sistema.configuracion',
+        ],
     ],
 
     /*
@@ -492,6 +516,7 @@ return [
 
     'filters' => [
         JeroenNoten\LaravelAdminLte\Menu\Filters\GateFilter::class,
+        App\Filters\AdminLte\RoleFilter::class,
         JeroenNoten\LaravelAdminLte\Menu\Filters\HrefFilter::class,
         JeroenNoten\LaravelAdminLte\Menu\Filters\SearchFilter::class,
         JeroenNoten\LaravelAdminLte\Menu\Filters\ActiveFilter::class,

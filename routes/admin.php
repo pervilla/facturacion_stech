@@ -178,8 +178,8 @@ Route::controller(CajaController::class)->group(function () {
     Route::post('caja/cerrarcaja', 'cerrarcaja');
 });
 
-// Rutas del Módulo de Inventario (con middleware de permiso)
-Route::group(['middleware' => ['auth', 'can:gestionar-inventario']], function () {
+// Rutas del Módulo de Inventario (con permiso logistica.inventario)
+Route::group(['middleware' => ['auth', 'can:logistica.inventario']], function () {
     Route::controller(InventarioController::class)->group(function () {
         Route::get('inventario', 'index')->name('admin.inventario.index');
         Route::get('inventario/list', 'list')->name('admin.inventario.list');
@@ -289,8 +289,8 @@ Route::group(['middleware' => ['auth', 'can:gestionar-inventario']], function ()
     });
 });
 
-// Rutas de Productos (con permiso gestionar-productos)
-Route::group(['middleware' => ['auth', 'can:gestionar-productos']], function () {
+// Rutas de Productos (con permiso logistica.productos)
+Route::group(['middleware' => ['auth', 'can:logistica.productos']], function () {
     Route::controller(ProductosController::class)->group(function () {
         Route::get('productos', 'index');
         Route::post('productos/list', 'list');
@@ -304,7 +304,7 @@ Route::group(['middleware' => ['auth', 'can:gestionar-productos']], function () 
     });
 });
 
-Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
+Route::group(['middleware' => ['auth', 'role:admin']], function () {
     // Rutas del Módulo de Seguridad
     Route::controller(SeguridadController::class)->group(function () {
         Route::get('seguridad', 'index')->name('admin.seguridad.index');

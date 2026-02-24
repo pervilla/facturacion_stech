@@ -87,6 +87,11 @@
                 getsunat: "{{ route('admin.entidades.getsunat') }}",
                 destroy: "{{ route('admin.entidades.destroy', '') }}"
             },
+            can_delete: @can('entidades.eliminar')
+                true
+            @else
+                false
+            @endcan ,
             csrfToken: "{{ csrf_token() }}"
         };
     </script>

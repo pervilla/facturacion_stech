@@ -211,11 +211,10 @@ class SeguridadController extends Controller
     public function crearPermisosPos()
     {
         $permisos = [
-            'editar-precios-pos' => 'Editar precios en POS',
-            'gestionar-productos' => 'Gestionar productos',
-            'buscar-productos' => 'Buscar productos en POS',
-            'usar-pos' => 'Usar sistema POS',
-            'ver-productos' => 'Ver listado de productos'
+            'pos.precios' => 'Editar precios en POS',
+            'logistica.productos' => 'Gestionar productos',
+            'pos.vender' => 'Buscar productos y vender en POS',
+            'pos.ver' => 'Ver pantalla de POS'
         ];
         
         foreach ($permisos as $nombre => $descripcion) {
@@ -225,18 +224,18 @@ class SeguridadController extends Controller
             );
         }
         
-        // Crear rol Vendedor si no existe
+        // Crear rol vendedor si no existe
         $rolVendedor = Role::firstOrCreate(
-            ['name' => 'Vendedor', 'guard_name' => 'web']
+            ['name' => 'vendedor', 'guard_name' => 'web']
         );
         
-        // Asignar permisos básicos al rol Vendedor
-        $permisosVendedor = ['usar-pos', 'buscar-productos', 'ver-productos'];
+        // Asignar permisos básicos al rol vendedor
+        $permisosVendedor = ['pos.vender', 'pos.ver'];
         $rolVendedor->syncPermissions($permisosVendedor);
         
         return response()->json([
             'success' => true, 
-            'message' => 'Permisos y rol Vendedor creados correctamente',
+            'message' => 'Permisos y rol vendedor creados correctamente',
             'permisos_creados' => count($permisos),
             'rol_vendedor' => $rolVendedor->name
         ]);
@@ -245,11 +244,11 @@ class SeguridadController extends Controller
     public function crearPermisosEntidades()
     {
         $permisos = [
-            'ver-entidades' => 'Ver listado de entidades comerciales',
-            'crear-entidad' => 'Crear entidades comerciales (clientes/proveedores)',
-            'editar-entidad' => 'Editar entidades comerciales',
-            'eliminar-entidad' => 'Eliminar entidades comerciales',
-            'consultar-sunat' => 'Consultar datos de SUNAT/RENIEC'
+            'entidades.ver' => 'Ver listado de entidades comerciales',
+            'entidades.crear' => 'Crear entidades comerciales (clientes/proveedores)',
+            'entidades.editar' => 'Editar entidades comerciales',
+            'entidades.eliminar' => 'Eliminar entidades comerciales',
+            'sistema.sunat' => 'Consultar datos de SUNAT/RENIEC'
         ];
         
         foreach ($permisos as $nombre => $descripcion) {

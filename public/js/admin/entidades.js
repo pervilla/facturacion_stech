@@ -52,14 +52,19 @@ function inicializarDataTable() {
                 orderable: false, 
                 searchable: false, 
                 render: function(data, type, row) {
-                    return `
+                    let actions = `
                         <button class="btn btn-xs btn-warning btn-editar-entidad" data-id="${row.id}">
                             <i class="fas fa-edit"></i> Editar
-                        </button>
+                        </button>`;
+                    
+                    if (window.entidadesConfig.can_delete) {
+                        actions += `
                         <button class="btn btn-xs btn-danger btn-eliminar-entidad" data-id="${row.id}">
                             <i class="fas fa-trash"></i> Eliminar
-                        </button>
-                    `;
+                        </button>`;
+                    }
+                    
+                    return actions;
                 }
             }
         ],
