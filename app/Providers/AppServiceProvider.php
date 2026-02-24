@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Almacene;
+use App\Models\Licencia;
 use App\Services\EntidadService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\ServiceProvider;
@@ -55,8 +56,14 @@ class AppServiceProvider extends ServiceProvider
 
                 $almacen_actual = $almacenes_navbar->firstWhere('alm_id', $idAlmacenActual);
 
+                // Información de Licencia
+                $licencia = Licencia::first(); // Asumiendo una licencia por sistema/empresa principal
+                $es_soporte = Auth::user()->email === 'perezvillalta@gmail.com';
+
                 $view->with('almacenes_navbar', $almacenes_navbar);
                 $view->with('almacen_actual', $almacen_actual);
+                $view->with('licencia_info', $licencia);
+                $view->with('es_soporte', $es_soporte);
             }
         });
 

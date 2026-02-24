@@ -48,7 +48,12 @@
         @yield('content_top_nav_right')
 
         {{-- Configured right links --}}
-        @each('adminlte::partials.navbar.menu-item', $adminlte->menu('navbar-right'), 'item')
+        @foreach ($adminlte->menu('navbar-right') as $item)
+            @if (isset($item['type']) && $item['type'] == 'fullscreen-widget')
+                @include('admin.partials.navbar-licencia')
+            @endif
+            @include('adminlte::partials.navbar.menu-item', ['item' => $item])
+        @endforeach
 
         {{-- User menu link --}}
         @if (Auth::user())

@@ -443,6 +443,10 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
         Route::post('caja/print_caja', 'print_caja');
     });
 
+    // Rutas de Licencia
+    Route::post('licencia/{id}/update', [App\Http\Controllers\Admin\LicenciaController::class, 'update'])->name('admin.licencia.update');
+
+
     // Rutas para Resumen Diario
     Route::controller(\App\Http\Controllers\Admin\ResumenController::class)->group(function () {
         Route::get('resumen', 'index')->name('admin.resumen.index');
