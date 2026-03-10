@@ -327,6 +327,30 @@ return [
             'can' => 'entidades.ver',
         ],
 
+        // COMPRAS e INGRESOS
+        [
+            'header' => 'COMPRAS E INGRESOS',
+            'can' => 'compras.ver',
+        ],
+        [
+            'text' => 'Listado de Movimientos',
+            'url' => 'admin/movimientos',
+            'icon' => 'fas fa-fw fa-solid fa-list text-primary',
+            'can' => 'compras.ver',
+        ],
+        [
+            'text' => 'Crear Ingreso desde Sunat',
+            'url' => 'admin/importar',
+            'icon' => 'fas fa-fw fa fa-cart-arrow-down text-primary',
+            'can' => 'compras.crear',
+        ],
+        [
+            'text' => 'Crear Ingreso o Salida',
+            'url' => 'admin/movimientos/nuevo',
+            'icon' => 'fas fa-fw fa-caret-right text-primary',
+            'can' => 'compras.crear',
+        ],
+
         // LOGÍSTICA Y PRODUCCIÓN
         [
             'header' => 'LOGÍSTICA Y PRODUCCIÓN',
@@ -360,10 +384,13 @@ return [
             'can' => 'recetas.gestionar',
         ],
         [
-            'text' => 'Orden de Producción',
-            'url' => 'admin/produccion',
+            'text' => 'Gestión de Producción',
             'icon' => 'fas fa-fw fa-industry text-info',
             'can' => 'produccion.gestionar',
+            'submenu' => [
+                ['text' => 'Requerimientos', 'url' => 'admin/requerimientos-produccion', 'icon' => 'fas fa-fw fa-clipboard-list'],
+                ['text' => 'Ordenes de Trabajo', 'url' => 'admin/produccion', 'icon' => 'fas fa-fw fa-tools'],
+            ],
         ],
 
         // FINANZAS Y CAJA
@@ -420,16 +447,9 @@ return [
             'can' => 'finanzas.ver',
         ],
 
-        // CONTABILIDAD Y SUNAT
         [
             'header' => 'CONTABILIDAD Y SUNAT',
             'role' => 'admin',
-        ],
-        [
-            'text' => 'SIRE Sunat (Importar)',
-            'url' => 'admin/importar',
-            'icon' => 'fas fa-fw fa-cloud-download-alt text-primary',
-            'role' => ['admin'],
         ],
         [
             'text' => 'Monitor Sunat',

@@ -93,6 +93,14 @@ Route::resource('recetas', App\Http\Controllers\Admin\RecetaController::class)->
 ]);
 
 // Rutas de Produccion
+Route::controller(App\Http\Controllers\Admin\RequerimientoProduccionController::class)->group(function () {
+    Route::get('requerimientos-produccion', 'index')->name('admin.requerimientos.index');
+    Route::get('requerimientos-produccion/nuevo', 'create')->name('admin.requerimientos.create');
+    Route::post('requerimientos-produccion', 'store')->name('admin.requerimientos.store');
+    Route::post('requerimientos-produccion/consolidar', 'consolidar')->name('admin.requerimientos.consolidar');
+    Route::post('requerimientos-produccion/{id}/estado', 'cambiarEstado')->name('admin.requerimientos.estado');
+});
+
 Route::controller(App\Http\Controllers\Admin\OrdenProduccionController::class)->group(function () {
     Route::get('produccion', 'index')->name('admin.produccion.index');
     Route::get('produccion/nuevo', 'create')->name('admin.produccion.create');
