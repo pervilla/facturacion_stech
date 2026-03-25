@@ -553,7 +553,8 @@ class ImportarController extends Controller
         // Obtener la Entidad Comercial (antes Proveedor)
         $entidad_comercial_id = EntidadComercial::where('ruc', $dataFacturaCompleta['ruc_emisor'] ?? null)->value('id');
 
-        if ((string) $dataFacturaCompleta['ruc_cliente'] == config('services.sunat.empresa_ruc')) {
+        $empresa = Empresa::first(); // Asumiendo que se valida contra la empresa principal si no viene almacén
+        if ((string) $dataFacturaCompleta['ruc_cliente'] == $empresa->ruc) {
             // continue;
             if (empty($entidad_comercial_id)) {
                 $entidadComercial = EntidadComercial::create([

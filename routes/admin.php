@@ -488,8 +488,11 @@ Route::group(['middleware' => ['auth', 'role:admin']], function () {
         $output .= '<p>LINK CREADO: ';
         $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
         $output .= '</p>';
+        $exitCode = Artisan::call('migrate:legacy-systems');
+        $output .= '<p>MIGRACION DE COMPROBANTES: ';
+        $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
+        $output .= '</p>';
         $output .= '<p><a href="'.url('/home').'">Go to Home</a></p>';
-
         return $output;
     });
 });

@@ -11,7 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('licencias', function (Blueprint $table) {
+        if (!Schema::hasTable('licencias')) {
+            Schema::create('licencias', function (Blueprint $table) {
             $table->id();
             $table->unsignedInteger('empresa_id');
             $table->date('fecha_inicio');
@@ -19,9 +20,9 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('empresa_id')->references('id')->on('empresas')->onDelete('cascade');
-        });
+            });
+        }
     }
-
     /**
      * Reverse the migrations.
      */

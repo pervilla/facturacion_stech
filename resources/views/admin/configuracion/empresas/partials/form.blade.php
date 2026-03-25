@@ -95,6 +95,45 @@
                 </div>
 
                 <hr>
+                <h5 class="text-primary mt-3">Configuración SUNAT API</h5>
+                <div class="row">
+                    <div class="col-md-6 form-group">
+                        <label>SUNAT Client ID</label>
+                        <input type="text" name="sunat_client_id" class="form-control"
+                            value="{{ old('sunat_client_id', $empresa->sunat_client_id ?? '') }}" placeholder="Ej: d8821652-...">
+                    </div>
+                    <div class="col-md-6 form-group">
+                        <label>SUNAT Client Secret</label>
+                        <input type="text" name="sunat_client_secret" class="form-control"
+                            value="{{ old('sunat_client_secret', $empresa->sunat_client_secret ?? '') }}" placeholder="Ej: C2J9D1...">
+                    </div>
+                </div>
+
+                <hr>
+                <h5 class="text-danger mt-3">Configuración Factiliza</h5>
+                <div class="form-group">
+                    <label>URL API Factiliza</label>
+                    <input type="text" name="factiliza_api_url" class="form-control"
+                        value="{{ old('factiliza_api_url', $empresa->factiliza_api_url ?? 'https://api.factiliza.com/v1/sunat/json') }}">
+                </div>
+                <div class="form-group">
+                    <label>Bearer Token JWT Factiliza</label>
+                    <textarea name="factiliza_bearer_token" class="form-control" rows="2" placeholder="eyJhbGciOiJIUzI1Ni... (Token largo)">{{ old('factiliza_bearer_token', $empresa->factiliza_bearer_token ?? '') }}</textarea>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 form-group">
+                        <label>Usuario Factiliza</label>
+                        <input type="text" name="factiliza_usuario" class="form-control"
+                            value="{{ old('factiliza_usuario', $empresa->factiliza_usuario ?? '') }}">
+                    </div>
+                    <div class="col-md-6 form-group">
+                        <label>Password Factiliza</label>
+                        <input type="password" name="factiliza_password" class="form-control"
+                            value="{{ old('factiliza_password', $empresa->factiliza_password ?? '') }}">
+                    </div>
+                </div>
+
+                <hr>
                 <div class="form-group">
                     <label>Logo de la Sede</label>
                     <div class="d-flex align-items-center mb-2">
@@ -124,6 +163,16 @@
                         <input type="checkbox" class="custom-control-input" id="activoSwitch" name="activo"
                             value="1" {{ old('activo', $empresa->activo ?? '1') == '1' ? 'checked' : '' }}>
                         <label class="custom-control-label" for="activoSwitch">Unidad de Negocio Activa</label>
+                    </div>
+                </div>
+                <div class="form-group mt-2">
+                    <div class="custom-control custom-switch">
+                        <input type="hidden" name="pos_autorizacion_precio" value="0">
+                        <input type="checkbox" class="custom-control-input" id="posAutorizacionSwitch"
+                            name="pos_autorizacion_precio" value="1"
+                            {{ old('pos_autorizacion_precio', $empresa->pos_autorizacion_precio ?? '1') == '1' ? 'checked' : '' }}>
+                        <label class="custom-control-label" for="posAutorizacionSwitch">Requerir Autorización de Precios
+                            en POS</label>
                     </div>
                 </div>
             </div>

@@ -807,6 +807,7 @@
 
             // Check if user has permission to edit prices
             const canEditPrices = @json(auth()->user()->can('editar-precios-pos'));
+            const requiresAuthorization = @json($pos_autorizacion_precio ?? true);
 
             // Authorization modal functions
             function showAuthorizationModal(input, currentValue) {
@@ -870,8 +871,10 @@
                 // Check if this change is authorized
                 const isAuthorized = $(this).data('authorized');
 
-                if (($(this).hasClass('rowImporte') || $(this).hasClass('rowTotal')) && !canEditPrices && !
-                    isAuthorized) {
+                if (($(this).hasClass('rowImporte') || $(this).hasClass('rowTotal')) &&
+                    requiresAuthorization &&
+                    !canEditPrices &&
+                    !isAuthorized) {
 
                     e.preventDefault();
                     const currentValue = $(this).val();

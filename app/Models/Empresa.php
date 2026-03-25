@@ -64,7 +64,14 @@ class Empresa extends Model
 		'user_sunat',
 		'pwd_sunat',
 		'service',
-		'activo'
+		'activo',
+		'sunat_client_id',
+		'sunat_client_secret',
+		'factiliza_api_url',
+		'factiliza_bearer_token',
+		'factiliza_usuario',
+		'factiliza_password',
+		'pos_autorizacion_precio'
 	];
 
     public function almacenes()

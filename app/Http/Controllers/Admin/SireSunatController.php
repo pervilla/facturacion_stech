@@ -22,17 +22,22 @@ class SireSunatController extends Controller
                 return $cachedToken;
             }
 
-            $clientId = config('services.sunat.client_id');
-            $baseUrl = config('services.sunat.auth_url');
+            $empresa = \App\Models\Empresa::first();
+            if (!$empresa) {
+                return response()->json(['error' => 'No se encontró empresa configurada.'], 500);
+            }
+
+            $clientId = $empresa->sunat_client_id;
+            $baseUrl = 'https://api-seguridad.sunat.gob.pe/v1/clientessol/{client_id}/oauth2/token/';
             $url = str_replace('{client_id}', $clientId, $baseUrl);
 
             $response = Http::asForm()->post($url, [
                 'grant_type' => 'password',
-                'scope' => config('services.sunat.scope'),
+                'scope' => 'https://api-sire.sunat.gob.pe',
                 'client_id' => $clientId,
-                'client_secret' => config('services.sunat.client_secret'),
-                'username' => config('services.sunat.username'),
-                'password' => config('services.sunat.password'),
+                'client_secret' => $empresa->sunat_client_secret,
+                'username' => $empresa->ruc . $empresa->user_sunat,
+                'password' => $empresa->pwd_sunat,
             ]);
 
             $tokenData = $response->json();
@@ -145,7 +150,8 @@ class SireSunatController extends Controller
             Log::info("Procesando comprobante {$nroFactura}");
 
             // Validamos que el receptor sea nuestra empresa
-            if ((string) ($comprobante->datosReceptor->numDocIdeRecep ?? '') !== config('services.sunat.empresa_ruc')) {
+            $empresa = \App\Models\Empresa::first();
+            if ((string) ($comprobante->datosReceptor->numDocIdeRecep ?? '') !== $empresa->ruc) {
                 Log::warning("Comprobante {$nroFactura} no es para nuestra empresa, saltando...");
 
                 continue;
@@ -242,7 +248,8 @@ class SireSunatController extends Controller
 
     public function getDetalleComprobante($ruc, $tipoDoc, $serie, $numero, $rpta)
     {
-        $url = config('services.sunat.base_url')."/comprobantes/$ruc-$tipoDoc-$serie-$numero-$rpta";
+        $baseUrl = 'https://api-cpe.sunat.gob.pe/v1/contribuyente/consultacpe';
+        $url = $baseUrl."/comprobantes/$ruc-$tipoDoc-$serie-$numero-$rpta";
         $apiResponse = $this->getApiResponse($url);
 
         // Si es un JsonResponse, significa que hubo un error
@@ -262,7 +269,8 @@ class SireSunatController extends Controller
 
     public function getComprobantesPorFecha($codEstado, $codDocIde, $fecEmisionIni, $fecEmisionFin)
     {
-        $url = config('services.sunat.base_url')."/comprobantes/-{$codDocIde}-2?codEstado=$codEstado&codDocIde=$codDocIde&fecEmisionIni=$fecEmisionIni&fecEmisionFin=$fecEmisionFin";
+        $baseUrl = 'https://api-cpe.sunat.gob.pe/v1/contribuyente/consultacpe';
+        $url = $baseUrl."/comprobantes/-{$codDocIde}-2?codEstado=$codEstado&codDocIde=$codDocIde&fecEmisionIni=$fecEmisionIni&fecEmisionFin=$fecEmisionFin";
         $apiResponse = $this->getApiResponse($url);
 
         // Si es un JsonResponse, significa que hubo un error
@@ -397,7 +405,8 @@ class SireSunatController extends Controller
 
             // Validar que el receptor sea nuestra empresa
             $rucReceptor = $comprobante->numRuc ?? null;
-            if ((string) $rucReceptor !== config('services.sunat.empresa_ruc')) {
+            $empresa = \App\Models\Empresa::first();
+            if ((string) $rucReceptor !== $empresa->ruc) {
                 continue;
             }
 

@@ -56,9 +56,13 @@ class PosController extends Controller
             Session::put([
                 'igv' => $igv,
                 'tipo_igv_id' => $igv > 0 ? 1 : 8,
-                'comprobante_id' => $comprobante_id
             ]);
         }
+
+        // Obtener configuración de la empresa para autorización de precios
+        $almacenId = Session::get('almacen');
+        $almacen = \App\Models\Almacene::with('empresa')->find($almacenId);
+        $posAutorizacionPrecio = $almacen->empresa->pos_autorizacion_precio ?? true;
 
         // Obtener productos que no son insumos
         $productos = Producto::where('prod_estado', '1')
@@ -81,7 +85,8 @@ class PosController extends Controller
                 ->whereHas('productos', function($q) {
                     $q->where('prod_venta_rapida', 1);
                 })
-                ->get()
+                ->get(),
+            'pos_autorizacion_precio' => $posAutorizacionPrecio
         ];
 
         return view('admin.pos.index', $data);

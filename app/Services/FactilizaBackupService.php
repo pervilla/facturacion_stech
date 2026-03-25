@@ -13,15 +13,28 @@ class FactilizaBackupService
 {
     private $config;
 
-    public function __construct()
+    public function __construct(App\Models\Empresa $empresa = null)
     {
-        $this->config = [
-            'api_url' => config('services.factiliza.api_url') ?? 'https://api.factiliza.com/v1/sunat/json',
-            'bearer_token' => config('services.factiliza.bearer_token') ?? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1NTgiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJjb25zdWx0b3IifQ.K8PwFsfNIpIl2ve0KJ2F08JZYLdGaBEx6_PvMRCm_Mw',
-            'ruc' => config('services.sunat.empresa_ruc') ?? config('services.factiliza.ruc') ?? '20613974866',
-            'usuario' => config('services.factiliza.usuario') ?? '44282162',
-            'password' => config('services.factiliza.password') ?? 'Deimer04',
-        ];
+        if ($empresa) {
+            $this->config = [
+                'api_url' => $empresa->factiliza_api_url ?? 'https://api.factiliza.com/v1/sunat/json',
+                'bearer_token' => $empresa->factiliza_bearer_token ?? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1NTgiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJjb25zdWx0b3IifQ.K8PwFsfNIpIl2ve0KJ2F08JZYLdGaBEx6_PvMRCm_Mw',
+                'ruc' => $empresa->ruc ?? '20613974866',
+                'usuario' => $empresa->factiliza_usuario ?? '44282162',
+                'password' => $empresa->factiliza_password ?? 'Deimer04',
+                'empresa_ruc' => $empresa->ruc,
+            ];
+        } else {
+             // Fallback para no romper código antiguo que lo llame sin parámetros
+             $this->config = [
+                'api_url' => config('services.factiliza.api_url') ?? 'https://api.factiliza.com/v1/sunat/json',
+                'bearer_token' => config('services.factiliza.bearer_token') ?? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1NTgiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJjb25zdWx0b3IifQ.K8PwFsfNIpIl2ve0KJ2F08JZYLdGaBEx6_PvMRCm_Mw',
+                'ruc' => config('services.sunat.empresa_ruc') ?? config('services.factiliza.ruc') ?? '20613974866',
+                'usuario' => config('services.factiliza.usuario') ?? '44282162',
+                'password' => config('services.factiliza.password') ?? 'Deimer04',
+                'empresa_ruc' => config('services.sunat.empresa_ruc') ?? '20613974866',
+            ];
+        }
     }
 
     /**
@@ -199,7 +212,7 @@ class FactilizaBackupService
         }
 
         // Verificar si el RUC del receptor es el esperado
-        if ((string) $comprobante->numDocIdeRecep !== config('services.sunat.empresa_ruc')) {
+        if ((string) $comprobante->numDocIdeRecep !== $this->config['empresa_ruc']) {
             return ['status' => 403, 'message' => 'El RUC no corresponde a la empresa.'];
         }
 
