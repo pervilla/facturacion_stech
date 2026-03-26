@@ -11,95 +11,195 @@
             transform: rotate(90deg);
         }
 
-        /* Establece una altura mínima para las tarjetas */
-        .card-product {
-            min-height: 140px;
-            /* Ajusta este valor según necesites */
-            display: flex;
-            flex-direction: column;
+        /* ═══════════════════════════════════════════
+               POS PRODUCT GRID — MODERN RESPONSIVE DESIGN
+               ═══════════════════════════════════════════ */
+
+        /* ---------- Grid container ---------- */
+        /* Filterizr usa posición absoluta, por lo tanto usamos Bootstrap cols      */
+        /* Las columnas se definen en el HTML con col-xl-2 col-md-3 col-sm-4 col-6  */
+        .filter-container {
+            padding: 6px 6px 6px 10px;
         }
 
-        /* Controla el título del producto */
+        /* Asegurar que cada celda no tenga padding extra que rompa el cálculo */
+        .filtr-item {
+            padding: 3px 0 0 10px !important;
+        }
+
+        /* ---------- Tarjeta de producto ---------- */
+        .card-product {
+            height: 130px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            background: #fff;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, .07);
+            transition: box-shadow .15s ease, transform .15s ease;
+        }
+
+        .card-product:hover {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, .12);
+            transform: translateY(-1px);
+        }
+
+        /* ---------- Título del producto ---------- */
         .producto-title {
             flex: 0 0 auto;
-            min-height: 60px;
+            height: 44px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            line-height: 1.25;
+            padding: 6px 8px 4px;
+            background: #f8fafc;
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
             overflow: hidden;
+            white-space: normal;
+            color: #1e293b;
+            cursor: pointer;
+            width: 100%;
+            transition: background .12s ease;
         }
 
-        /* Contenedor de unidades ocupa el espacio restante */
+        .producto-title:hover {
+            background: #eff6ff;
+        }
+
+        /* ---------- Contenedor de botones de unidad ---------- */
         .unidades-container {
             flex: 1 1 auto;
+            display: flex;
+            flex-direction: column;
         }
 
-        /* Estilo para los botones de unidad */
+        /* ---------- Botón de unidad ---------- */
         .unidad-btn {
             flex: 1 1 auto;
-            min-height: 20px;
+            min-height: 0;
+            padding: 0 8px;
             display: flex;
-            flex-direction: column;
-            justify-content: center;
+            align-items: center;
+            justify-content: space-between;
+            background: #fff;
+            border: none;
+            border-top: 1px solid #e2e8f0;
+            cursor: pointer;
+            transition: background .12s ease;
         }
 
-        /* Asegura que el contenido interno de los botones ocupe todo el espacio */
-        .unidad-btn>div {
-            height: 100%;
+        .unidad-btn:first-child {
+            border-top: none;
+        }
+
+        .unidad-btn:hover {
+            background: #eff6ff;
+        }
+
+        .unidad-label {
             display: flex;
-            flex-direction: column;
-            justify-content: center;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: .3px;
         }
 
-        /* Alineación vertical del badge de precio */
-        .badge {
-            align-self: center;
+        .unidad-label i {
+            font-size: 0.6rem;
+            color: #94a3b8;
         }
 
-        /* Estilos para el filtro de categorías */
+        .unidad-price {
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #2563eb;
+            background: #eff6ff;
+            border-radius: 10px;
+            padding: 1px 6px;
+            white-space: nowrap;
+        }
+
+        /* ---------- Chips de Categoría ---------- */
         .category-filter-container {
             overflow-x: auto;
             white-space: nowrap;
             -webkit-overflow-scrolling: touch;
-            padding: 10px 0;
-            margin-bottom: 10px;
-            /* Ocultar barra de desplazamiento pero permitir scroll */
+            padding: 8px 10px 6px;
             scrollbar-width: none;
-            /* Firefox */
             -ms-overflow-style: none;
-            /* IE 10+ */
         }
 
         .category-filter-container::-webkit-scrollbar {
             display: none;
-            /* Chrome/Safari/Webkit */
         }
 
         .category-chip {
             display: inline-block;
-            padding: 6px 16px;
-            margin-right: 8px;
+            padding: 4px 14px;
+            margin-right: 6px;
             border-radius: 20px;
-            background-color: #f4f6f9;
-            color: #6c757d;
-            border: 1px solid #dee2e6;
+            background: #f1f5f9;
+            color: #64748b;
+            border: 1px solid #e2e8f0;
             cursor: pointer;
-            font-size: 0.9rem;
-            font-weight: 500;
-            transition: all 0.2s ease;
+            font-size: 0.78rem;
+            font-weight: 600;
+            transition: all .18s ease;
             user-select: none;
         }
 
         .category-chip:hover {
-            background-color: #e9ecef;
+            background: #e2e8f0;
             transform: translateY(-1px);
         }
 
         .category-chip.active {
-            background-color: #007bff;
-            color: white;
-            border-color: #007bff;
-            box-shadow: 0 2px 4px rgba(0, 123, 255, 0.25);
+            background: #2563eb;
+            color: #fff;
+            border-color: #2563eb;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, .28);
+        }
+
+        /* ---------- Responsive Tabletas (<=992px) --→ 3 columnas ---------- */
+        @media (max-width: 992px) {
+            .card-product {
+                height: 120px;
+            }
+        }
+
+        /* ---------- Responsive Celulares (<=576px) --→ 3 columnas ---------- */
+        @media (max-width: 576px) {
+            .filter-container {
+                padding: 4px 4px 4px 10px;
+            }
+
+            .card-product {
+                height: 115px;
+            }
+
+            .producto-title {
+                height: 40px;
+                font-size: 0.65rem;
+                padding: 5px 6px 3px;
+            }
+
+            .unidad-label {
+                font-size: 0.58rem;
+            }
+
+            .unidad-price {
+                font-size: 0.6rem;
+                padding: 1px 5px;
+            }
         }
     </style>
 @stop
@@ -191,42 +291,34 @@
                                     </div>
                                 </div>
 
-                                <div class="filter-container p-0 row">
+                                <div class="filter-container row">
                                     @foreach ($productos as $producto)
-                                        <div class="filtr-item col-xl-2 col-md-2 col-sm-3 col-4 p-1"
-                                            data-category="{{ $producto->prod_categoria_id }}">
-                                            <div class="card card-product h-100 d-flex flex-column">
-                                                <!-- Botón superior con nombre del producto -->
-                                                <button type="button"
-                                                    class="btn btn-light w-100 rounded-0 text-left producto-title flex-grow-0"
+                                        <div class="filtr-item col-xl-2 col-md-3 col-sm-4 col-6"
+                                            data-category="{{ $producto->prod_categoria_id }}"
+                                            data-search-text="{{ mb_strtolower($producto->prod_nombre) }} {{ $producto->unidades->take(2)->map(function ($u) {return mb_strtolower($u->medida->medida_nombre ?? '');})->join(' ') }}">
+                                            <div class="card-product">
+                                                {{-- Título del producto --}}
+                                                <button type="button" class="producto-title"
                                                     data-producto-id="{{ $producto->prod_id }}" data-toggle="tooltip"
-                                                    title="{{ $producto->prod_nombre }}"
-                                                    style="min-height: 60px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
-                                                    <strong>{{ Str::limit($producto->prod_nombre, 18, '') }}</strong>
+                                                    title="{{ $producto->prod_nombre }}">
+                                                    {{ Str::limit($producto->prod_nombre, 35, '') }}
                                                 </button>
 
-                                                <!-- Contenedor de unidades -->
-                                                <div class="unidades-container d-flex flex-column flex-grow-1">
+                                                {{-- Botones de unidad --}}
+                                                <div class="unidades-container">
                                                     @foreach ($producto->unidades->take(2) as $unidad)
-                                                        <button type="button"
-                                                            class="btn btn-outline-secondary w-100 rounded-0 text-left unidad-btn flex-grow-1"
+                                                        <button type="button" class="unidad-btn"
                                                             data-producto-id="{{ $producto->prod_id }}"
                                                             data-medida-id="{{ $unidad->medida_id }}"
-                                                            data-costo="{{ $unidad->costo }}"
-                                                            style="min-height: 30px; border-left: 0; border-right: 0;">
-                                                            <div class="d-flex flex-column h-100 justify-content-center">
-                                                                <div class="d-flex justify-content-between">
-                                                                    <span>
-                                                                        <i
-                                                                            class="fas {{ $unidad->medida->icono ?? 'fa-cube' }} mr-2"></i>
-                                                                        {{ Str::limit($unidad->medida->medida_nombre, 3, '') }}
-                                                                    </span>
-                                                                    <span
-                                                                        class="badge badge-light badge-pill align-self-center">
-                                                                        S/{{ number_format($unidad->precio, 2) }}
-                                                                    </span>
-                                                                </div>
-                                                            </div>
+                                                            data-costo="{{ $unidad->costo }}">
+                                                            <span class="unidad-label">
+                                                                <i
+                                                                    class="fas {{ $unidad->medida->icono ?? 'fa-cube' }}"></i>
+                                                                {{ Str::limit($unidad->medida->medida_nombre, 3, '') }}
+                                                            </span>
+                                                            <span class="unidad-price">
+                                                                S/{{ number_format($unidad->precio, 2) }}
+                                                            </span>
                                                         </button>
                                                     @endforeach
                                                 </div>
@@ -534,8 +626,16 @@
                 };
             };
 
-            // Update item in database
+            // Update item in database (Optimistic UI update)
             const updateItem = (data, updatedData) => {
+                // Actualizar interfaz local inmediatamente
+                Object.assign(data, updatedData);
+                const rowNode = dtableReque.row(`#${data.producto_id}`);
+                if (rowNode.length) {
+                    rowNode.data(data).draw(false);
+                }
+
+                // Enviar petición en background
                 $.post("{{ url('admin/items/store') }}", {
                     producto_id: data.producto_id,
                     descripcion: data.descripcion,
@@ -544,18 +644,11 @@
                     unidad_id: data.unidad_id,
                     tipo_igv_id: {{ session('tipo_igv_id') }},
                     ...updatedData
-                }, () => dtableReque.ajax.reload());
+                }).fail(function() {
+                    showAlert('Error', 'No se pudo guardar la modificación en el servidor', 'error');
+                });
             };
 
-            // Responsive adjustments for mobile
-            function adjustForMobile() {
-                const isMobile = $(window).width() < 768;
-                $('.card-product').css('min-height', isMobile ? '100px' : '140px');
-                $('.producto-title').css('min-height', isMobile ? '40px' : '60px');
-            }
-
-            adjustForMobile();
-            $(window).on('resize', adjustForMobile);
 
             // Initialize DataTable
             const dtableReque = $('#tabla_items').DataTable({
@@ -753,7 +846,7 @@
                         dataType: 'json',
                         success: function(response) {
                             if (response.success) {
-                                dtableReque.ajax.reload();
+                                dtableReque.ajax.reload(null, false);
                                 showProductAddedFeedback(productName);
                             } else {
                                 showAlert('Error', 'No se pudo añadir el producto', 'error');
@@ -798,11 +891,19 @@
             });
 
             $('#tabla_items tbody').on('click', '.item_elim', function() {
-                const data = dtableReque.row($(this).closest('tr')).data();
+                const row = dtableReque.row($(this).closest('tr'));
+                const data = row.data();
+
+                // Remover fila localmente
+                row.remove().draw(false);
+
+                // Enviar petición en background
                 $.post("{{ url('admin/items/destroy') }}", {
                     comprobante_id: {{ $comprobante_id }},
                     producto_id: data.producto_id
-                }, () => dtableReque.ajax.reload());
+                }).fail(function() {
+                    showAlert('Error', 'No se pudo eliminar el item del servidor', 'error');
+                });
             });
 
             // Check if user has permission to edit prices
@@ -1231,7 +1332,7 @@
                 const firstUnitBtn = cardProduct.find('.unidad-btn').first();
                 const unitId = firstUnitBtn.data('medida-id');
                 const costo = firstUnitBtn.data('costo');
-                const unitPrice = parseFloat(firstUnitBtn.find('.badge').text().replace('S/', ''));
+                const unitPrice = parseFloat(firstUnitBtn.find('.unidad-price').text().replace('S/', '').trim());
 
                 addProductToList(productId, productName, unitPrice, unitId, 1, costo);
             });
@@ -1241,27 +1342,28 @@
                 const unitId = $(this).data('medida-id');
                 const costo = $(this).data('costo');
                 const productName = $(this).closest('.card-product').find('.producto-title').attr('title');
-                const unitPrice = parseFloat($(this).find('.badge').text().replace('S/', ''));
+                const unitPrice = parseFloat($(this).find('.unidad-price').text().replace('S/', '').trim());
 
                 addProductToList(productId, productName, unitPrice, unitId, 1, costo);
             });
 
-            // Realtime product search
+            // Realtime product search with debounce
+            let searchTimeout;
             $('[data-search]').on('input', function() {
                 const searchTerm = $(this).val().toLowerCase();
 
-                $('.filtr-item').each(function() {
-                    const productName = $(this).find('.producto-title').attr('title').toLowerCase();
-                    const unitNames = $(this).find('.unidad-btn').map(function() {
-                        return $(this).text().toLowerCase();
-                    }).get().join(' ');
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => {
+                    $('.filtr-item').each(function() {
+                        const searchText = $(this).attr('data-search-text') || '';
 
-                    if (productName.includes(searchTerm) || unitNames.includes(searchTerm)) {
-                        $(this).show();
-                    } else {
-                        $(this).hide();
-                    }
-                });
+                        if (searchText.includes(searchTerm)) {
+                            $(this).show();
+                        } else {
+                            $(this).hide();
+                        }
+                    });
+                }, 250); // 250ms delay
             });
 
             // Handle document type change

@@ -87,90 +87,57 @@ class ProductosController extends Controller
             }
         }
 
-        $productos = $query->get()
-            ->map(function ($producto) {
-                // Procesamiento de unidades
-                $unidades = $producto->unidades->map(function ($unidad) {
-                    return [
-                        'id' => $unidad->prod_unidad_id,
-                        'medida_id' => $unidad->medida_id,
-                        'medida_nombre' => optional($unidad->medida)->medida_nombre ?? 'Sin medida',
-                        'precio' => $unidad->precio,
-                        'costo' => $unidad->costo,
-                        'factor' => $unidad->factor_conversion,
-                    ];
-                });
-
-                // Procesamiento de stock
-                $stock = $producto->productoAlmacen->map(function ($almacen) {
-                    return [
-                        'almacen' => optional($almacen->almacene)->alm_nombre ?? 'Sin almacén',
-                        'saldo' => $almacen->saldo,
-                    ];
-                });
-
-                // Calcular stock total
-                $stockTotal = $producto->productoAlmacen->sum('saldo');
-
-                return [
-                    'DT_RowId' => 'row_'.$producto->prod_id,
-                    'prod_id' => $producto->prod_id,
-                    'prod_nombre' => $producto->prod_nombre,
-                    'prod_codigo' => $producto->prod_codigo,
-                    'prod_estado' => $producto->prod_estado,
-                    'prod_categoria_id' => $producto->prod_categoria_id,
-                    'prod_cantidad_minima' => $producto->prod_cantidad_minima,
-                    'categoria' => optional($producto->categoria)->cat_nombre ?? 'Sin categoría',
-                    'unidades' => $unidades,
-                    'stock' => $stock,
-                    'stock_total' => $stockTotal,
-                    'prod_es_insumo' => $producto->prod_es_insumo,
-                    'prod_venta_rapida' => $producto->prod_venta_rapida,
-                ];
-            });
-
-        return DataTables::of($productos)
+        return DataTables::of($query)
+            ->addColumn('categoria', function ($producto) {
+                return optional($producto->categoria)->cat_nombre ?? 'Sin categoría';
+            })
             ->addColumn('unidades_formateadas', function ($producto) {
-                return $producto['unidades']->map(function ($unidad) {
-                    $unidadCorto = substr($unidad['medida_nombre'], 0, 4);
+                return $producto->unidades->map(function ($unidad) {
+                    $medidaNombre = optional($unidad->medida)->medida_nombre ?? 'Sin medida';
+                    $unidadCorto = substr($medidaNombre, 0, 4);
                     $margen = '';
-                    if ($unidad['costo'] > 0) {
-                        $margenPct = (($unidad['precio'] - $unidad['costo']) / $unidad['costo']) * 100;
+                    if ($unidad->costo > 0) {
+                        $margenPct = (($unidad->precio - $unidad->costo) / $unidad->costo) * 100;
                         $color = $margenPct < 0 ? 'text-danger' : ($margenPct < 20 ? 'text-warning' : 'text-success');
                         $margen = " <small class='$color'>(".number_format($margenPct, 0).'%)</small>';
                     }
 
-                    return "{$unidadCorto} - S/.{$unidad['precio']}{$margen}";
+                    return "{$unidadCorto} - S/.{$unidad->precio}{$margen}";
                 })->implode('<br>');
             })
             ->addColumn('stock_formateado', function ($producto) {
-                $stockHtml = $producto['stock']->map(function ($item) {
-                    return "{$item['almacen']}: {$item['saldo']}";
+                $stockHtml = $producto->productoAlmacen->map(function ($item) {
+                     $almNombre = optional($item->almacene)->alm_nombre ?? 'Sin almacén';
+                     return "{$almNombre}: {$item->saldo}";
                 })->implode('<br>');
 
+                $stockTotal = $producto->productoAlmacen->sum('saldo');
+
                 // Agregar alerta si stock bajo
-                if ($producto['stock_total'] < $producto['prod_cantidad_minima'] && $producto['stock_total'] > 0) {
+                if ($stockTotal < $producto->prod_cantidad_minima && $stockTotal > 0) {
                     $stockHtml .= '<br><small class="badge badge-warning">Stock Bajo</small>';
-                } elseif ($producto['stock_total'] == 0) {
+                } elseif ($stockTotal == 0) {
                     $stockHtml .= '<br><small class="badge badge-danger">Sin Stock</small>';
                 }
 
                 return $stockHtml;
             })
             ->addColumn('estado_formateado', function ($producto) {
-                return $producto['prod_estado'] ?
+                return $producto->prod_estado ?
                     '<span class="badge bg-success">Activo</span>' :
                     '<span class="badge bg-danger">Inactivo</span>';
             })
             ->addColumn('action', function ($producto) {
                 return '<div class="btn-group btn-group-sm">
-                <button class="btn btn-sm btn-primary btn-edit" data-id="'.$producto['prod_id'].'">
+                <button class="btn btn-sm btn-primary btn-edit" data-id="'.$producto->prod_id.'">
                     <i class="fas fa-edit"></i>
                 </button>
-                <button class="btn btn-sm btn-danger btn-delete" data-id="'.$producto['prod_id'].'">
+                <button class="btn btn-sm btn-danger btn-delete" data-id="'.$producto->prod_id.'">
                     <i class="fas fa-trash"></i>
-                </button></div>
-            ';
+                </button></div>';
+            })
+            ->setRowId(function ($producto) {
+                return 'row_' . $producto->prod_id;
             })
             ->rawColumns(['unidades_formateadas', 'stock_formateado', 'estado_formateado', 'action'])
             ->toJson();
