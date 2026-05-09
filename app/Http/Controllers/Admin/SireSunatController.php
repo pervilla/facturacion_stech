@@ -843,7 +843,7 @@ class SireSunatController extends Controller
                     unlink($tempZipPath);
 
                     if ($foundTxt) {
-                        return $this->procesarTxtPropuesta($txtContent);
+                        return $this->procesarTxtPropuesta($txtContent, $periodo);
                     }
 
                     return response()->json(['success' => false, 'message' => 'No se encontró archivo TXT dentro del ZIP.']);
@@ -884,11 +884,13 @@ class SireSunatController extends Controller
         return $this->descargarArchivo($filename, $periodo, $numTicket);
     }
 
-    private function procesarTxtPropuesta($content)
+    private function procesarTxtPropuesta($content, $periodo)
     {
         $lines = explode("\n", $content);
         $count = 0;
         $matches = 0;
+        $foundIds = [];
+
         Log::info('SIRE: Procesando TXT con '.count($lines).' lineas.');
 
         foreach ($lines as $line) {
@@ -931,8 +933,24 @@ class SireSunatController extends Controller
                         ->first();
 
                     if ($comprobante) {
+                        $foundIds[] = $comprobante->id;
+                        $updated = false;
+
                         if ($comprobante->estado_sire != 1) {
                             $comprobante->estado_sire = 1;
+                            $updated = true;
+                        }
+
+                        // Si está en SIRE, está aceptado en SUNAT
+                        if ($comprobante->estado_sunat != 1) {
+                            $comprobante->estado_sunat = 1;
+                            $comprobante->enviado_sunat = 1;
+                            $comprobante->cod_sunat = 0;
+                            $comprobante->des_sunat = 'Sincronizado via SIRE';
+                            $updated = true;
+                        }
+
+                        if ($updated) {
                             $comprobante->save();
                             $matches++;
                         }
@@ -942,13 +960,40 @@ class SireSunatController extends Controller
             $count++;
         }
 
-        if ($matches > 0) {
-            Log::info("SIRE: Se actualizaron $matches comprobantes.");
+        // Identificar documentos del periodo que NO están en la propuesta
+        $year = substr($periodo, 0, 4);
+        $month = substr($periodo, 4, 2);
+
+        $missingComprobantes = \App\Models\Comprobante::whereYear('fecha_de_emision', $year)
+            ->whereMonth('fecha_de_emision', $month)
+            ->whereIn('tipo_documento_id', [1, 3])
+            ->whereNotIn('id', $foundIds)
+            ->where('estado_sunat', '!=', 1)
+            ->where('anulado', 0)
+            ->where('eliminado', 0)
+            ->get();
+
+        $anulados = 0;
+        foreach ($missingComprobantes as $missing) {
+            // Si pasaron más de 7 días desde la emisión, marcar como rechazado/anulado por plazo
+            // SUNAT permite 3 días para facturas y similar para boletas en SIRE
+            if ($missing->fecha_de_emision && $missing->fecha_de_emision->diffInDays(now()) > 7) {
+                $missing->update([
+                    'estado_sunat' => 2, // Anulado/Rechazado
+                    'enviado_sunat' => 1,
+                    'des_sunat' => 'No encontrado en SIRE (Fuera de plazo)',
+                ]);
+                $anulados++;
+            }
+        }
+
+        if ($matches > 0 || $anulados > 0) {
+            Log::info("SIRE: Se actualizaron $matches comprobantes y se anularon $anulados por plazo.");
         }
 
         return response()->json([
             'success' => true,
-            'message' => "Proceso completado. Se analizaron {$count} líneas y se validaron {$matches} comprobantes en el sistema.",
+            'message' => "Proceso completado. Se analizaron {$count} líneas, se validaron {$matches} comprobantes y se marcaron {$anulados} como fuera de plazo.",
         ]);
     }
 }

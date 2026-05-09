@@ -320,17 +320,40 @@ class SunatIntegration
     {
         $error = $result->getError();
         $errorCode = is_numeric($error->getCode()) ? (int) $error->getCode() : 500;
+        $errorMessage = $error->getMessage();
+
+        // 1032: El comprobante ya esta informado y se encuentra en estado ACEPTADO
+        // 1033: El comprobante fue aceptado anteriormente
+        // O si el mensaje contiene "ha sido aceptada" (para boletas)
+        if ($errorCode == 1032 || $errorCode == 1033 || 
+            str_contains(strtolower($errorMessage), 'ya esta informado') ||
+            str_contains(strtolower($errorMessage), 'ha sido aceptada')) {
+            
+            $comprobante->update([
+                'cod_sunat' => 0, // Reset to 0 (Success)
+                'enviado_sunat' => 1,
+                'estado_sunat' => 1, // Aceptado
+                'des_sunat' => Str::limit($errorMessage, 47),
+            ]);
+
+            return [
+                'success' => true,
+                'message' => $errorMessage,
+                'code' => 0,
+                'hash' => $this->extractHash(),
+            ];
+        }
 
         $comprobante->update([
             'cod_sunat' => $errorCode,
             'enviado_sunat' => 1,
             'estado_sunat' => $this->determineState($errorCode),
-            'des_sunat' => Str::limit($error->getMessage(), 47),
+            'des_sunat' => Str::limit($errorMessage, 47),
         ]);
 
         return [
             'success' => false,
-            'message' => $error->getMessage(),
+            'message' => $errorMessage,
             'code' => $errorCode,
             'hash' => '',
         ];
