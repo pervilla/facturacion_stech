@@ -177,6 +177,8 @@ Route::controller(ProductosController::class)->group(function () {
     Route::post('productos/unidades', 'obtenerUnidades')->name('productos.unidades');
 });
 
+Route::post('series/selecMaximoNumero', [SeriesController::class, 'selecMaximoNumero'])->name('series.selecMaximoNumero');
+
 Route::resource('caja/ingreso', CajaController::class)->names('admin.caja.ingreso');
 Route::controller(CajaController::class)->group(function () {
     Route::post('caja/responsable/{id}', 'responsable');
@@ -360,7 +362,6 @@ Route::group(['middleware' => ['auth', 'role:admin']], function () {
         Route::post('series', 'store')->name('admin.series.store');
         Route::put('series/{id}', 'update')->name('admin.series.update');
         Route::delete('series/{id}', 'destroy')->name('admin.series.destroy');
-        Route::post('series/selecMaximoNumero', 'selecMaximoNumero')->name('series.selecMaximoNumero');
     });
 
     Route::get('tipocambio', [ComprobantesController::class, 'index']);

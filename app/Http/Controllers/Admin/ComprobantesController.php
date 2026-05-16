@@ -26,22 +26,32 @@ class ComprobantesController extends Controller
 {
     public function index()
     {
-        $data['almacenes'] = Almacene::join('almacen_user', 'almacen_user.alm_id', '=', 'almacenes.alm_id')
-            ->where('almacen_user.id_user', '=', auth()->user()->id)
-            ->where('almacenes.alm_estado', 1)
-            ->get();
+        $user = auth()->user();
+        // Si es admin, ve todos los almacenes. Si no, solo los suyos.
+        if ($user->hasAnyRole(['admin', 'Administrador'])) {
+            $data['almacenes'] = Almacene::where('alm_estado', 1)->get();
+        } else {
+            $data['almacenes'] = $user->almacenes()->where('alm_estado', 1)->get();
+        }
 
         return view('admin.comprobante.index', $data);
     }
 
     public function list(Request $request)
     {
+        $user = auth()->user();
         $query = Comprobante::with(['entidadComercial', 'tipoDocumento', 'almacen'])
             ->whereBetween('fecha_de_emision', [
                 Carbon::createFromFormat('d/m/Y', explode(' - ', $request->drCustomRanges)[0])->startOfDay(),
                 Carbon::createFromFormat('d/m/Y', explode(' - ', $request->drCustomRanges)[1])->endOfDay(),
             ])
             ->whereIn('tipo_documento_id', [1, 3, 100]);
+
+        // Si no es admin, filtramos solo los comprobantes de sus almacenes permitidos
+        if (! $user->hasAnyRole(['admin', 'Administrador'])) {
+            $almacenesIds = $user->almacenes()->pluck('almacenes.alm_id')->toArray();
+            $query->whereIn('alm_id', $almacenesIds);
+        }
 
         // Filtro por número de comprobante
         if ($request->filled('busqueda')) {
@@ -534,9 +544,17 @@ class ComprobantesController extends Controller
         $month = $date->month;
         $daysInMonth = $date->daysInMonth;
 
+        $user = auth()->user();
         $comprobantes = Comprobante::query()
-            ->with('tipoDocumento')
-            ->whereIn('tipo_documento_id', [1, 3, 100])
+            ->with('tipoDocumento');
+
+        // Si no es admin, filtramos las estadísticas por sus almacenes permitidos
+        if (! $user->hasAnyRole(['admin', 'Administrador'])) {
+            $almacenesIds = $user->almacenes()->pluck('almacenes.alm_id')->toArray();
+            $comprobantes->whereIn('alm_id', $almacenesIds);
+        }
+
+        $comprobantes->whereIn('tipo_documento_id', [1, 3, 100])
             ->whereYear('fecha_de_emision', $year)
             ->whereMonth('fecha_de_emision', $month)
             ->selectRaw('

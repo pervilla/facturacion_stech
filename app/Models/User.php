@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
@@ -81,7 +82,7 @@ class User extends Authenticatable
      */
     public function almacenPrincipalMarcado()
     {
-        return $this->almacenes()->where('alm_principal', 1)->first();
+        return $this->almacenes()->where('almacenes.alm_principal', 1)->first();
     }
     
     /**
@@ -89,6 +90,9 @@ class User extends Authenticatable
      */
     public function tieneAccesoAlmacen($almacenId): bool
     {
-        return $this->almacenes()->where('alm_id', $almacenId)->exists();
+        return DB::table('almacen_user')
+            ->where('id_user', $this->id)
+            ->where('alm_id', $almacenId)
+            ->exists();
     }
 }
