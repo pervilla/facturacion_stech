@@ -560,15 +560,17 @@ function crearTarjetaProducto(detalle) {
         </button>`;
     
     return `
-        <div class="product-card ${estadoClass}" data-detalle-id="${detalle.id}">
+        <div class="product-card ${estadoClass}" data-detalle-id="${detalle.id}"
+             data-stock-sistema="${detalle.stock_sistema}"
+             data-stock-fisico="${detalle.stock_fisico ?? ''}">
             <div class="card-body">
                 <div class="row align-items-center">
                     <div class="col">
                         <h6 class="mb-1 text-primary">${detalle.producto_codigo}</h6>
                         <p class="mb-1">${detalle.producto_nombre}</p>
                         <small class="text-muted">
-                            Stock sistema: <span class="fw-bold">${detalle.stock_sistema}</span>
-                            ${detalle.estado === 'contado' ? `| Stock físico: <span class="fw-bold">${detalle.stock_fisico}</span>` : ''}
+                            Stock sistema: <span class="fw-bold stock-sistema-valor">${detalle.stock_sistema}</span>
+                            ${detalle.estado === 'contado' ? `| Stock físico: <span class="fw-bold stock-fisico-valor">${detalle.stock_fisico}</span>` : ''}
                         </small>
                     </div>
                     <div class="col-auto text-end">
@@ -587,15 +589,29 @@ function crearTarjetaProducto(detalle) {
 function abrirConteo(detalleId) {
     const tarjeta = $(`.product-card[data-detalle-id="${detalleId}"]`);
     const codigo = tarjeta.find('h6').text();
-    const nombre = tarjeta.find('p').text();
-    const stockSistema = tarjeta.find('.fw-bold').first().text();
+    const nombre = tarjeta.find('p').first().text();
 
     $('#detalleId').val(detalleId);
     $('#productoCodigo').text(codigo);
     $('#productoNombre').text(nombre);
-    $('#stockSistema').text(stockSistema);
     $('#stockFisico').val('');
     $('#observacionesConteo').val('');
+    $('#stockSistema').text('Consultando...');
+
+    // Obtener stock actual en tiempo real desde producto_almacen
+    $.get(`/admin/inventario/${inventarioId}/stock-actual/${detalleId}`)
+        .done(function(response) {
+            if (response.success) {
+                $('#stockSistema').text(response.stock_sistema);
+                // Actualizar también el data-attribute de la tarjeta
+                tarjeta.data('stock-sistema', response.stock_sistema);
+            }
+        })
+        .fail(function() {
+            // Fallback al valor del data-attribute si falla la consulta
+            const stockSistema = tarjeta.data('stock-sistema');
+            $('#stockSistema').text(stockSistema);
+        });
 
     $('#modalConteo').modal('show');
 }
@@ -603,12 +619,9 @@ function abrirConteo(detalleId) {
 function abrirCorreccion(detalleId) {
     const tarjeta = $(`.product-card[data-detalle-id="${detalleId}"]`);
     const codigo = tarjeta.find('h6').text();
-    const nombre = tarjeta.find('p').text();
-    const stockTexto = tarjeta.find('small').text();
-
-    // Extraer stock sistema y físico del texto
-    const stockSistema = stockTexto.match(/Stock sistema: (\d+)/)[1];
-    const stockFisico = stockTexto.match(/Stock físico: (\d+)/)[1];
+    const nombre = tarjeta.find('p').first().text();
+    const stockSistema = tarjeta.data('stock-sistema');
+    const stockFisico = tarjeta.data('stock-fisico');
 
     $('#detalleIdCorreccion').val(detalleId);
     $('#productoCodigoCorreccion').text(codigo);
@@ -617,6 +630,15 @@ function abrirCorreccion(detalleId) {
     $('#stockActualCorreccion').text(stockFisico);
     $('#nuevoStockFisico').val(stockFisico);
     $('#observacionesCorreccion').val('');
+
+    // También mostrar el stock actual del sistema como referencia
+    $.get(`/admin/inventario/${inventarioId}/stock-actual/${detalleId}`)
+        .done(function(response) {
+            if (response.success) {
+                $('#stockSistemaCorreccion').text(response.stock_sistema);
+                tarjeta.data('stock-sistema', response.stock_sistema);
+            }
+        });
 
     $('#modalCorreccion').modal('show');
 }
@@ -791,31 +813,6 @@ function verEstadisticas() {
         });
 }
 
-function mostrarExito(mensaje) {
-    Swal.fire({
-        icon: 'success',
-        title: 'Éxito',
-        text: mensaje,
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        timer: 3000
-    });
-}
-
-function mostrarError(mensaje) {
-    Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: mensaje,
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        timer: 5000
-    });
-}
-
-// Función para mostrar toasts de AdminLTE
 function mostrarExito(mensaje) {
     $(document).Toasts('create', {
         class: 'bg-success',

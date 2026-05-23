@@ -342,7 +342,60 @@ class InventarioController extends Controller
 
         $productos = $query->paginate(20);
 
+        // Sincronizar stock_sistema con producto_almacen para productos pendientes
+        // El inventario puede durar días y el stock real sigue cambiando
+        $detallesPendientes = $productos->filter(fn($d) => $d->estado === 'pendiente');
+        if ($detallesPendientes->isNotEmpty()) {
+            $prodIds = $detallesPendientes->pluck('prod_id');
+            $stocksActuales = ProductoAlmacen::whereIn('prod_id', $prodIds)
+                ->where('alm_id', $inventario->alm_id)
+                ->pluck('saldo', 'prod_id');
+
+            foreach ($detallesPendientes as $detalle) {
+                $nuevoStock = $stocksActuales[$detalle->prod_id] ?? 0;
+                if ($nuevoStock != $detalle->stock_sistema) {
+                    $detalle->stock_sistema = $nuevoStock;
+                    InventarioDetalle::where('id', $detalle->id)
+                        ->update(['stock_sistema' => $nuevoStock]);
+                }
+            }
+        }
+
         return response()->json($productos);
+    }
+
+    /**
+     * Obtener stock actual de un producto en el almacén del inventario
+     */
+    public function stockActual($id, $detalleId)
+    {
+        try {
+            $inventario = Inventario::findOrFail($id);
+            $detalle = InventarioDetalle::where('inventario_id', $id)
+                ->where('id', $detalleId)
+                ->firstOrFail();
+
+            $stockActual = ProductoAlmacen::where('prod_id', $detalle->prod_id)
+                ->where('alm_id', $inventario->alm_id)
+                ->value('saldo') ?? 0;
+
+            // Solo actualizar el stock_sistema en BD si está pendiente
+            // Si ya fue contado, el stock_sistema debe quedar congelado
+            if ($detalle->estado === 'pendiente' && $stockActual != $detalle->stock_sistema) {
+                $detalle->stock_sistema = $stockActual;
+                $detalle->save();
+            }
+
+            return response()->json([
+                'success' => true,
+                'stock_sistema' => (int) $stockActual,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
     }
 
     /**
@@ -563,10 +616,8 @@ class InventarioController extends Controller
                     continue;
                 }
 
-                // Determinar si es ingreso o salida según el tipo de movimiento y la diferencia
+                // Determinar cantidad a mover (valor absoluto de la diferencia)
                 $cantidad = abs($detalle->diferencia);
-                $esIngreso = ($request->tipo_movimiento === 'ingreso' && $detalle->diferencia > 0) ||
-                           ($request->tipo_movimiento === 'salida' && $detalle->diferencia < 0);
 
                 // Crear item
                 $costoUnitario = (float) ($detalle->costo_unitario ?? 0);
@@ -599,25 +650,12 @@ class InventarioController extends Controller
                 $productoExiste = DB::table('productos')->where('prod_id', $prodId)->exists();
 
                 if ($productoExiste) {
-                    // Obtener saldo actual
-                    $saldoActual = DB::table('producto_almacen')
-                        ->where('prod_id', $prodId)
-                        ->where('alm_id', $almId)
-                        ->value('saldo') ?? 0;
+                    // Calcular nuevo saldo basado en el stock físico real
+                    // stock_sistema (snapshot) + diferencia = stock_fisico
+                    // Ejemplo: stock_sistema=10, diferencia=-2 → nuevo saldo=8
+                    $nuevoSaldo = $detalle->stock_sistema + $detalle->diferencia;
 
-                    // Calcular nuevo saldo
-                    // Si es ingreso (tipo 102), SUMA al stock. Si es salida (tipo 101), RESTA del stock.
-                    // Ya hemos filtrado los items:
-                    // - En Ingreso: solo entran los que tienen diff > 0 (sobrantes). Cantidad es abs(diff). Se debe SUMAR.
-                    // - En Salida: solo entran los que tienen diff < 0 (faltantes). Cantidad es abs(diff). Se debe RESTAR.
-
-                    if ($request->tipo_movimiento === 'ingreso') {
-                        $nuevoSaldo = $saldoActual + $cantidad;
-                    } else {
-                        $nuevoSaldo = $saldoActual - $cantidad;
-                    }
-
-                    Log::info("Actualizando Stock: Producto=$prodId, alm_id=$almId, SaldoActual=$saldoActual, Cantidad=$cantidad, NuevoSaldo=$nuevoSaldo, EsIngreso=".($esIngreso ? 'SI' : 'NO'));
+                    Log::info("Actualizando Stock: Producto=$prodId, alm_id=$almId, stock_sistema={$detalle->stock_sistema}, diferencia={$detalle->diferencia}, NuevoSaldo=$nuevoSaldo");
 
                     // Usar updateOrInsert para manejar la clave compuesta
                     DB::table('producto_almacen')->updateOrInsert(

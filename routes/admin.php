@@ -290,6 +290,7 @@ Route::group(['middleware' => ['auth', 'can:logistica.inventario']], function ()
         Route::get('inventario/{id}', 'show')->name('admin.inventario.show');
         Route::get('inventario/{id}/contar', 'contar')->name('admin.inventario.contar');
         Route::get('inventario/{id}/productos-pendientes', 'productosPendientes')->name('admin.inventario.productos-pendientes');
+        Route::get('inventario/{id}/stock-actual/{detalleId}', 'stockActual')->name('admin.inventario.stock-actual');
         Route::post('inventario/{id}/registrar-conteo', 'registrarConteo')->name('admin.inventario.registrar-conteo');
         Route::post('inventario/{id}/corregir-conteo', 'corregirConteo')->name('admin.inventario.corregir-conteo');
         Route::get('inventario/{id}/estadisticas', 'estadisticas')->name('admin.inventario.estadisticas');
