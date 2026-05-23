@@ -143,9 +143,8 @@ class InventarioController extends Controller
      */
     public function create()
     {
-        $almacenes = Auth::user()->almacenes;
-
-        return view('admin.inventario.create', compact('almacenes'));
+        // La creación se maneja desde el modal en index.blade.php
+        return redirect()->route('admin.inventario.index');
     }
 
     /**
@@ -225,6 +224,11 @@ class InventarioController extends Controller
     {
         $query = Producto::where('prod_estado', 1);
 
+        // Siempre filtrar por almacén: solo productos que existen en el almacén seleccionado
+        $query->whereHas('productoAlmacen', function ($q) use ($request) {
+            $q->where('alm_id', $request->alm_id);
+        });
+
         switch ($request->incluir_productos) {
             case 'con_stock':
                 $query->whereHas('productoAlmacen', function ($q) use ($request) {
@@ -244,7 +248,7 @@ class InventarioController extends Controller
                 $query->where('prod_categoria_id', $request->categoria_id);
                 break;
 
-                // 'todos' no necesita filtro adicional
+                // 'todos' ya tiene filtro por almacén arriba
         }
 
         return $query->get();

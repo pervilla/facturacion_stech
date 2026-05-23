@@ -39,9 +39,11 @@
                             <label for="filtroAlmacen">Almacén</label>
                             <select id="filtroAlmacen" class="form-control">
                                 <option value="">Todos los almacenes</option>
-                                @foreach($almacenes as $almacen)
+                                @forelse($almacenes as $almacen)
                                     <option value="{{ $almacen->alm_id }}">{{ $almacen->alm_nombre }}</option>
-                                @endforeach
+                                @empty
+                                    <option value="" disabled>No hay almacenes disponibles</option>
+                                @endforelse
                             </select>
                         </div>
                     </div>
@@ -116,10 +118,15 @@
                                 <label for="alm_id">Almacén *</label>
                                 <select class="form-control" id="alm_id" name="alm_id" required>
                                     <option value="">Seleccionar almacén</option>
-                                    @foreach($almacenes as $almacen)
+                                    @forelse($almacenes as $almacen)
                                         <option value="{{ $almacen->alm_id }}">{{ $almacen->alm_nombre }}</option>
-                                    @endforeach
+                                    @empty
+                                        <option value="" disabled>No tienes almacenes asignados</option>
+                                    @endforelse
                                 </select>
+                                @if($almacenes->isEmpty())
+                                    <small class="text-danger"><i class="fas fa-exclamation-triangle"></i> No tienes almacenes asignados. Contacta al administrador para asignarte almacenes.</small>
+                                @endif
                             </div>
                         </div>
                     </div>
