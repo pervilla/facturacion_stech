@@ -74,9 +74,11 @@ class PosController extends Controller
 
         $data = [
             'comprobante_id' => $comprobante_id,
+            'almacen_actual' => $almacen,
             'tipo_documentos' => TipoDocumento::where('pos', 1)
                 ->join('ser_nums', 'ser_nums.tipo_documento_id', '=', 'tipo_documentos.id')
                 ->where('ser_nums.almacen_id', Session::get('almacen'))
+                ->select('tipo_documentos.*', 'ser_nums.serie', 'ser_nums.almacen_id')
                 ->get(),
             'tipo_clientes' => TipoCliente::all(),
             'grupos_clientes' => GrupoCliente::where('activo', true)->get(),

@@ -30,9 +30,14 @@ class TicketController extends Controller
 
         $local = Almacene::where('alm_id', session('almacen'))->first();
 
+        // Si no hay sesión de almacén, usar el del comprobante
+        if (!$local) {
+            $local = Almacene::find($comprobante->alm_id);
+        }
+
         $datos['local'] = [
-            'direccion' => $local->alm_direccion,
-            'telefono' => $local->alm_telefono,
+            'direccion' => $local->alm_direccion ?? '',
+            'telefono' => $local->alm_telefono ?? '',
         ];
 
         $datos['empresa'] = [

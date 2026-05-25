@@ -333,6 +333,19 @@
 
                 <div class="col-md-4">
                     <div class="card card-primary card-outline">
+                        {{-- Cabecera del almacén --}}
+                        <div class="card-header bg-{{ $almacen_actual->alm_color ?? 'primary' }}">
+                            <h3 class="card-title text-white">
+                                <i class="fas fa-warehouse"></i>
+                                {{ $almacen_actual->alm_nombre ?? 'Sin almacén' }}
+                                <span class="badge badge-light ml-2">{{ $almacen_actual->alm_direccion ?? '' }}</span>
+                            </h3>
+                            <div class="card-tools">
+                                <span class="badge badge-light">
+                                    <i class="fas fa-box"></i> Almacén #{{ Session::get('almacen') }}
+                                </span>
+                            </div>
+                        </div>
                         <div class="card-body">
                             <input id="comprobante_id" name="comprobante_id" type="hidden" value="{{ $comprobante_id }}">
                             <div class="form-group">
@@ -345,10 +358,13 @@
                                             <select class="form-control" name="tipo_documento" id="tipo_documento" required>
                                                 <option data-tclie="">Seleccionar</option>
                                                 @foreach ($tipo_documentos as $value_tipo_documentos)
-                                                    <option value="{{ $value_tipo_documentos['tipo_documento_id'] }}"
+                                                    <option value="{{ $value_tipo_documentos['id'] }}"
                                                         data-serie="{{ $value_tipo_documentos['serie'] }}"
-                                                        data-tclie="{{ $value_tipo_documentos['tipo_documento_id'] == 1 ? 2 : ($value_tipo_documentos['tipo_documento_id'] == 3 ? 1 : '') }}">
+                                                        data-tclie="{{ $value_tipo_documentos['id'] == 1 ? 2 : ($value_tipo_documentos['id'] == 3 ? 1 : '') }}">
                                                         {{ $value_tipo_documentos['tipo_documento'] }}
+                                                        <span class="badge badge-{{ $almacen_actual->alm_color ?? 'secondary' }} ml-1">
+                                                            {{ $value_tipo_documentos['serie'] }}
+                                                        </span>
                                                     </option>
                                                 @endforeach
                                             </select>
@@ -376,10 +392,10 @@
                                             <div class="input-group-prepend">
                                                 <span class="input-group-text"><i class="fa fa-id-badge"></i></span>
                                             </div>
-                                            <input type="text" class="form-control" id="serie" name="serie"
-                                                placeholder="Serie" />
-                                            <input type="numeric" class="form-control" id="numero" name="numero"
-                                                placeholder="Número" />
+                                            <input type="text" class="form-control bg-light font-weight-bold" id="serie" name="serie"
+                                                placeholder="Serie" readonly style="max-width: 90px;" />
+                                            <input type="numeric" class="form-control font-weight-bold" id="numero" name="numero"
+                                                placeholder="Número" style="font-size: 1.1rem;" />
                                         </div>
                                     </div>
                                 </div>
@@ -1146,7 +1162,7 @@
             function handleSuccessResponse(rpta, accion, comp_id) {
                 if (accion === 'print') {
                     $.ajax({
-                        url: "http://localhost/printermax/public/api/printer",
+                        url: "http://localhost:3000/api/print",
                         type: "POST",
                         data: {
                             datos: JSON.stringify(rpta.datos)
@@ -1374,7 +1390,8 @@
                 $('#cliente').empty().append(newOption).trigger('change');
                 $('#serie').val($(this).find(':selected').data('serie'));
                 $.post("{{ url('admin/series/selecMaximoNumero') }}", {
-                        tipo_documento_id: tdoc
+                        tipo_documento_id: tdoc,
+                        almacen_id: {{ Session::get('almacen') }}
                     },
                     rpta => $('#numero').val(rpta)
                 );

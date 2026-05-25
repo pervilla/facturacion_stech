@@ -452,7 +452,7 @@
                     _token: "{{ csrf_token() }}",
                     id: idcaja
                 }, function(rpta) {                    
-                    $.post( "https://localhost/printermax/public/api/printer2", {datos : JSON.stringify(rpta.datos) });
+                    $.post( "http://localhost:3000/api/print2", {datos : JSON.stringify(rpta.datos) });
                     Swal.fire({
                             title: "Imprimir",
                             text: "ticket ...",

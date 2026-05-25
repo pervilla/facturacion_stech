@@ -223,7 +223,7 @@
                             reenvio: 1
                         },
                         function(rpta) {
-                            $.post("http://localhost/printermax/public/api/printer", {
+                            $.post("http://localhost:3000/api/print", {
                                 datos: JSON.stringify(rpta.datos)
                             });
                         }, "json").done(function(rpta) {

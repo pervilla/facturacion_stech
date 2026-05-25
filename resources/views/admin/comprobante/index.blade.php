@@ -581,7 +581,7 @@
             $('#lista_comprobantes tbody').on('click', '.print_ticket', function() {
                 var data = dtable.row($(this).parents('tr')).data();
                 $.get("{{ url('admin/ticket/printid/') }}/" + data.id, function(rpta, status) {
-                    $.post("http://localhost/printermax/public/api/printer", {
+                    $.post("http://localhost:3000/api/print", {
                         datos: JSON.stringify(rpta.datos)
                     });
                     Swal.fire({

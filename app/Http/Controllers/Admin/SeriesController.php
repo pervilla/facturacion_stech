@@ -111,8 +111,16 @@ class SeriesController extends Controller
      */
     public function selecMaximoNumero(Request $request)
     {
+        // Prioridad: 1) parámetro POST, 2) sesión, 3) comprobante actual
+        $almacenId = $request->almacen_id ?? session('almacen');
+
+        if (!$almacenId && $request->filled('comprobante_id')) {
+            $comprobante = Comprobante::find($request->comprobante_id);
+            $almacenId = $comprobante->alm_id ?? null;
+        }
+
         $numero = Comprobante::where('tipo_documento_id', $request->tipo_documento_id)
-            ->where('alm_id', session('almacen'))
+            ->where('alm_id', $almacenId)
             ->max('numero');
 
         return $numero > 0 ? $numero + 1 : 1;
