@@ -5,7 +5,7 @@ ini_set('log_errors', 1);
 
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, GET, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
+header('Access-Control-Allow-Headers: Content-Type, X-CSRF-TOKEN, x-csrf-token');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit(0);
@@ -110,7 +110,8 @@ if ($uri === '/api/test-no-logo' && $method === 'POST') {
             $data = json_decode(json_encode($data));
         }
         
-        $connector = new Mike42\Escpos\PrintConnectors\WindowsPrintConnector("smb://asesor:159357@ventas2/6-EPSON TM-T20III Receipt");
+        $configPrint = require __DIR__ . '/config.php';
+        $connector = new Mike42\Escpos\PrintConnectors\WindowsPrintConnector($configPrint['printer_connection']);
         $printerObj = new Mike42\Escpos\Printer($connector);
         $printerObj->setFont(Mike42\Escpos\Printer::FONT_B);
         
@@ -163,7 +164,13 @@ if ($uri === '/api/test' && $method === 'POST') {
 
 // Endpoint de impresión
 if ($uri === '/api/print' && $method === 'POST') {
-    $input = json_decode(file_get_contents('php://input'), true);
+    $input = null;
+    // El cliente envía como form-data (jQuery por defecto), no JSON
+    if (isset($_POST['datos'])) {
+        $input = ['datos' => $_POST['datos']];
+    } else {
+        $input = json_decode(file_get_contents('php://input'), true);
+    }
     
     // Guardar datos recibidos para diagnóstico
     $debugFile = 'received_data.json';
@@ -175,26 +182,46 @@ if ($uri === '/api/print' && $method === 'POST') {
         exit;
     }
 
-    // Modo de prueba si se especifica
-    $testMode = isset($_GET['test']) && $_GET['test'] === 'true';
-    
     try {
-        if ($testMode) {
-            if (!file_exists('TestPrintController.php')) {
-                throw new Exception('TestPrintController no disponible');
-            }
-            require_once 'TestPrintController.php';
-            $printer = new TestPrintController();
-            $result = $printer->print($input['datos']);
-            echo json_encode($result);
-        } else {
-            if (!class_exists('PrintController')) {
-                throw new Exception('PrintController no disponible - verificar dependencias');
-            }
-            $printer = new PrintController();
-            $printer->print($input['datos']);
-            echo json_encode(['success' => true, 'message' => 'Impresión exitosa']);
+        if (!class_exists('PrintController')) {
+            throw new Exception('PrintController no disponible - verificar dependencias');
         }
+        $printer = new PrintController();
+        $printer->print($input['datos']);
+        echo json_encode(['success' => true, 'message' => 'Impresión exitosa']);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        echo json_encode([
+            'error' => $e->getMessage(),
+            'type' => get_class($e),
+            'line' => $e->getLine()
+        ]);
+    }
+    exit;
+}
+
+// Endpoint de impresión de cierre de caja (printer2)
+if ($uri === '/api/print2' && $method === 'POST') {
+    $input = null;
+    if (isset($_POST['datos'])) {
+        $input = ['datos' => $_POST['datos']];
+    } else {
+        $input = json_decode(file_get_contents('php://input'), true);
+    }
+    
+    if (!$input || !isset($input['datos'])) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Datos inválidos']);
+        exit;
+    }
+
+    try {
+        if (!class_exists('PrintController')) {
+            throw new Exception('PrintController no disponible - verificar dependencias');
+        }
+        $printer = new PrintController();
+        $printer->printCierreCaja($input['datos']);
+        echo json_encode(['success' => true, 'message' => 'Impresión de cierre exitosa']);
     } catch (Throwable $e) {
         http_response_code(500);
         echo json_encode([

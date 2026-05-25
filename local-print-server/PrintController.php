@@ -1,5 +1,6 @@
 <?php
 require_once 'vendor/autoload.php';
+$config = require 'config.php';
 
 use Mike42\Escpos\EscposImage;
 use Mike42\Escpos\PrintConnectors\WindowsPrintConnector;
@@ -10,7 +11,8 @@ class PrintController
 {
     private function getConnection()
     {
-        return "smb://asesor:159357@ventas2/6-EPSON TM-T20III Receipt";
+        $config = require 'config.php';
+        return $config['printer_connection'];
     }
 
     public function print($datos)
@@ -35,6 +37,67 @@ class PrintController
         $this->printTotals($printer, $data);
         $this->printFooter($printer, $data);
 
+        $printer->close();
+    }
+
+    /**
+     * Imprimir reporte de cierre de caja
+     */
+    public function printCierreCaja($datos)
+    {
+        if (is_string($datos)) {
+            $data = json_decode($datos);
+        } else if (is_array($datos)) {
+            $data = json_decode(json_encode($datos));
+        } else {
+            $data = $datos;
+        }
+
+        $connector = new WindowsPrintConnector($this->getConnection());
+        $printer = new Printer($connector);
+
+        $printer->setJustification(Printer::JUSTIFY_CENTER);
+        $printer->text("REPORTE DE CIERRE DE CAJA\n");
+        $printer->feed();
+        $printer->setTextSize(2, 2);
+        $printer->text($data->local . "\n");
+        $printer->setTextSize(1, 1);
+        $printer->setJustification(Printer::JUSTIFY_LEFT);
+        $printer->text(str_repeat("-", 42) . "\n");
+        $printer->text("FECHA: " . date('d-m-Y', strtotime($data->caja->CAJ_FECHA)) . "\n");
+        $printer->text("CAJA: " . $data->nrocaja . "  DOCUMENTOS: " . $data->caja->CAJ_NUMFAC . "\n");
+        $printer->text("CLIENTES: " . $data->caja->CAJ_NUMOPER . "\n");
+        $printer->text(str_repeat("-", 42) . "\n");
+        $printer->setJustification(Printer::JUSTIFY_CENTER);
+        $printer->setTextSize(2, 2);
+        $printer->text("S/. " . number_format($data->caja->CAJ_EFECTIVO, 2) . "\n");
+        $printer->setTextSize(1, 1);
+        $printer->feed();
+
+        $printer->setJustification(Printer::JUSTIFY_LEFT);
+        $printer->text("MOVIMIENTOS:\n");
+        $printer->text(str_repeat("-", 42) . "\n");
+        $tot_mov = 0;
+        foreach ($data->movimientos as $val) {
+            $descr = $val->name . ": " . $val->CMV_DESCRIPCION;
+            $descr = str_pad(substr($descr, 0, 30), 30, " ");
+            $monto = "S/. " . str_pad(number_format($val->CMV_MONTO, 2), 8, " ", STR_PAD_LEFT);
+            $printer->text($descr . " " . $monto . "\n");
+            $tot_mov += $val->CMV_MONTO;
+        }
+
+        $printer->text(str_repeat("-", 42) . "\n");
+        $totalConMov = $tot_mov + $data->caja->CAJ_EFECTIVO;
+        $printer->text(str_pad("TOTAL CAJA:", 30) . " S/. " . number_format($totalConMov, 2) . "\n");
+        $printer->text(str_pad("TOTAL SISTEMA:", 30) . " S/. " . number_format($data->total, 2) . "\n");
+        $diferencia = $totalConMov - $data->total;
+        $printer->text(str_pad("DIFERENCIA:", 30) . " S/. " . number_format($diferencia, 2) . "\n");
+        $printer->text(str_repeat("-", 42) . "\n");
+        $printer->text("CAJERO: " . $data->usuario . "\n");
+        $printer->text("FIRMA: __________________________\n");
+        $printer->feed(2);
+        $printer->cut();
+        $printer->pulse();
         $printer->close();
     }
 
