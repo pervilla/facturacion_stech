@@ -728,7 +728,7 @@ class ProductosController extends Controller
         }
     }
 
-    public function listaPreciosPdf()
+    public function listaPreciosPdf(Request $request)
     {
         // Obtener los productos con sus relaciones
         $productos = Producto::with([
@@ -739,6 +739,52 @@ class ProductosController extends Controller
             ->where('prod_estado', true) // Solo productos activos
             ->orderBy('prod_nombre')
             ->get();
+
+        // Verificar si se solicita formato Excel
+        $format = $request->input('format', 'pdf');
+        if ($format === 'excel') {
+            $filename = 'lista_precios_' . now()->format('d-m-Y') . '.csv';
+
+            $headers = [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+                'Pragma' => 'no-cache',
+                'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
+                'Expires' => '0',
+            ];
+
+            $callback = function () use ($productos) {
+                $file = fopen('php://output', 'w');
+                
+                // Escribir BOM de UTF-8 para soporte de caracteres en español (tildes, Ñ)
+                fwrite($file, "\xEF\xBB\xBF");
+                
+                // Indicar a Excel que el delimitador es punto y coma
+                fwrite($file, "sep=;\n");
+
+                // Cabeceras de columnas
+                fputcsv($file, ['Código', 'Artículo', 'Categoría', 'Unidad', 'Precio'], ';');
+
+                foreach ($productos as $producto) {
+                    $unidad = $producto->unidades->first();
+                    $unidadNombre = $unidad && $unidad->medida ? substr($unidad->medida->medida_nombre, 0, 3) : 'UND';
+                    $precio = $unidad ? number_format($unidad->precio, 2, '.', '') : '0.00';
+                    $categoriaNombre = $producto->categoria ? $producto->categoria->cat_nombre : 'Sin categoría';
+
+                    fputcsv($file, [
+                        $producto->prod_codigo,
+                        $producto->prod_nombre,
+                        $categoriaNombre,
+                        $unidadNombre,
+                        $precio
+                    ], ';');
+                }
+
+                fclose($file);
+            };
+
+            return response()->stream($callback, 200, $headers);
+        }
 
         // Procesar los datos para el PDF
         $data = [

@@ -372,10 +372,11 @@ return [
             'icon' => 'fas fa-fw fa-tag text-purple',
             'can' => 'logistica.productos',
             'submenu' => [
-                ['text' => 'Lista de Productos', 'url' => 'admin/productos', 'icon' => 'fas fa-fw fa-list'],
-                ['text' => 'Categorías de Producto', 'url' => 'admin/categoria', 'icon' => 'fas fa-fw fa-tags'],
-                ['text' => 'Lista de Precios (PDF)', 'url' => 'admin/productos/listaPreciosPdf', 'icon' => 'fas fa-fw fa-file-pdf text-danger'],
-            ],
+                 ['text' => 'Lista de Productos', 'url' => 'admin/productos', 'icon' => 'fas fa-fw fa-list'],
+                 ['text' => 'Categorías de Producto', 'url' => 'admin/categoria', 'icon' => 'fas fa-fw fa-tags'],
+                 ['text' => 'Lista de Precios (PDF)', 'url' => 'admin/productos/listaPreciosPdf?format=pdf', 'icon' => 'fas fa-fw fa-file-pdf text-danger'],
+                 ['text' => 'Lista de Precios (Excel)', 'url' => 'admin/productos/listaPreciosPdf?format=excel', 'icon' => 'fas fa-fw fa-file-excel text-success'],
+             ],
         ],
         [
             'text' => 'Gestión de Recetas',
