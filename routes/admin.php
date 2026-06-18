@@ -159,6 +159,9 @@ Route::controller(PosController::class)->group(function () {
     Route::post('vender/listprod', 'listprod');
     Route::post('vender/store', 'store')->name('vender.store.producto');
 });
+
+// Asistente de Voz
+Route::get('voz', [\App\Http\Controllers\Admin\VozController::class, 'index'])->name('admin.voz.index');
 Route::controller(ItemsController::class)->group(function () {
     Route::post('items/store', 'store')->name('admin.items.store');
     Route::post('items/destroy', 'destroy')->name('admin.items.destroy');

@@ -326,6 +326,11 @@ return [
             'icon' => 'fas fa-fw fa-users',
             'can' => 'entidades.ver',
         ],
+        [
+            'text' => 'Asistente de Voz',
+            'url' => 'admin/voz',
+            'icon' => 'fas fa-fw fa-microphone-alt text-info',
+        ],
 
         // COMPRAS e INGRESOS
         [

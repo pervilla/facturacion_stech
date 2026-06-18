@@ -26,3 +26,8 @@ Route::prefix('grupos-clientes')->group(function () {
     Route::get('/{grupo}', [GrupoClienteController::class, 'show']);
     Route::get('/{grupo}/clientes', [EntidadComercialController::class, 'porGrupo']);
 });
+
+// Asistente de Voz - endpoints públicos para web y WhatsApp
+use App\Http\Controllers\Api\VoiceAssistantController;
+Route::post('voice/message', [VoiceAssistantController::class, 'message']);
+Route::post('voice/reset', [VoiceAssistantController::class, 'reset']);
