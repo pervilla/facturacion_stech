@@ -24,7 +24,7 @@ class Traslado extends Model
 
     public function destino()
     {
-        return $this->belongsTo(Almacen_destino_id::class, 'almacen_destino_id', 'alm_id');
+        return $this->belongsTo(Almacene::class, 'almacen_destino_id', 'alm_id');
     }
 
     // Fix: destino relationship was wrong in thought

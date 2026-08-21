@@ -215,10 +215,25 @@ class Comprobante extends Model
 	{
 		return $this->hasMany(Item::class, 'comprobante_id');
 	}
-	public function scopeConEntidadComercial($query)
-	{
-		return $query->with(['entidadComercial' => function ($q) {
-			$q->select('id', 'razon_social', 'ruc', 'direccion');
-		}]);
-	}
+    public function scopeConEntidadComercial($query)
+    {
+        return $query->with(['entidadComercial' => function ($q) {
+            $q->select('id', 'razon_social', 'ruc', 'direccion');
+        }]);
+    }
+
+    public function origenBadge(): string
+    {
+        $import = ImportFact::where('nro_guia', $this->serie . '-' . $this->numero)->first();
+        if ($import) {
+            return '<span class="badge badge-info">SUNAT</span>';
+        }
+        $traslado = Traslado::where('almacen_destino_id', $this->alm_id)
+            ->whereDate('fecha', Carbon::parse($this->fecha_de_emision)->toDateString())
+            ->first();
+        if ($traslado) {
+            return '<span class="badge badge-warning">TRASLADO</span>';
+        }
+        return '<span class="badge badge-secondary">MANUAL</span>';
+    }
 }

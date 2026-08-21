@@ -510,7 +510,7 @@ class ImportarController extends Controller
             det.precio = (det.total_sist / NULLIF(det.cantidad_ini, 0)) / NULLIF(art.factor, 0),
             det.cantidad = det.cantidad_ini * art.factor
         WHERE fact.estado = 1
-        AND det.prod_id IS NULL
+        -- AND det.prod_id IS NULL
         AND fact.prov_id = ?
         AND det.cod_prod = ?
     ';
@@ -1448,7 +1448,7 @@ class ImportarController extends Controller
     /**
      * Genera HTML para visualizar comprobante desde datos de Factiliza
      */
-    private function generarHtmlDesdeFactiliza($data)
+    public function generarHtmlDesdeFactiliza($data)
     {
         // Extraer datos del comprobante
         $rucEmisor = $data['numeroRuc'] ?? 'N/A';

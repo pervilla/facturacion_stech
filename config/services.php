@@ -31,6 +31,7 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
     'sunat' => [
+        'enabled'       => env('SUNAT_API_ENABLED', true),
         'auth_url'      => env('SUNAT_AUTH_URL', 'https://api-seguridad.sunat.gob.pe/v1/clientessol/{client_id}/oauth2/token/'),
         'scope'         => env('SUNAT_SCOPE', 'https://api-sire.sunat.gob.pe'),
         'client_id'     => env('SUNAT_CLIENT_ID', 'd8821652-3e68-46dd-9714-05be6e414b15'),
@@ -42,6 +43,7 @@ return [
         // Ajusta este valor según tu empresa
     ],
     'factiliza' => [
+        'backup_enabled' => env('FACTILIZA_BACKUP_ENABLED', true),
         'api_url'       => env('FACTILIZA_API_URL', 'https://api.factiliza.com/v1/sunat/json'),
         'bearer_token'  => env('FACTILIZA_TOKEN', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1NTgiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJjb25zdWx0b3IifQ.K8PwFsfNIpIl2ve0KJ2F08JZYLdGaBEx6_PvMRCm_Mw'),
         'ruc'           => env('FACTILIZA_RUC', '20613974866'),  // Usar el RUC de la empresa desde SUNAT

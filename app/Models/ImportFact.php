@@ -11,6 +11,7 @@ class ImportFact extends Model
     protected $primaryKey = 'id';
     protected $fillable = [
         'prov_id',
+        'empresa_id',
         'ruc',
         'nro_factura',
         'fecha',
@@ -30,5 +31,10 @@ class ImportFact extends Model
     public function detalles()
     {
         return $this->hasMany(ImportFactDet::class, 'idfact', 'id');
+    }
+
+    public function empresa()
+    {
+        return $this->belongsTo(Empresa::class, 'empresa_id');
     }
 }

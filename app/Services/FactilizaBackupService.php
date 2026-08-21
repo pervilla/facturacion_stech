@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Empresa;
 use App\Models\EntidadComercial;
 use App\Models\ImportFact;
 use App\Models\ImportFactDet;
@@ -13,15 +14,19 @@ class FactilizaBackupService
 {
     private $config;
 
-    public function __construct(App\Models\Empresa $empresa = null)
+    public function __construct(Empresa $empresa = null)
     {
         if ($empresa) {
+            $apiUrl = $empresa->factiliza_api_url;
+            if (! $apiUrl || str_contains($apiUrl, '/xml')) {
+                $apiUrl = 'https://api.factiliza.com/v1/sunat/json';
+            }
             $this->config = [
-                'api_url' => $empresa->factiliza_api_url ?? 'https://api.factiliza.com/v1/sunat/json',
-                'bearer_token' => $empresa->factiliza_bearer_token ?? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1NTgiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJjb25zdWx0b3IifQ.K8PwFsfNIpIl2ve0KJ2F08JZYLdGaBEx6_PvMRCm_Mw',
-                'ruc' => $empresa->ruc ?? '20613974866',
-                'usuario' => $empresa->factiliza_usuario ?? '44282162',
-                'password' => $empresa->factiliza_password ?? 'Deimer04',
+                'api_url' => $apiUrl,
+                'bearer_token' => $empresa->factiliza_bearer_token ?: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1NTgiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJjb25zdWx0b3IifQ.K8PwFsfNIpIl2ve0KJ2F08JZYLdGaBEx6_PvMRCm_Mw',
+                'ruc' => $empresa->ruc,
+                'usuario' => $empresa->factiliza_usuario ?: $empresa->user_sunat ?: '44282162',
+                'password' => $empresa->factiliza_password ?: $empresa->pwd_sunat ?: 'Deimer04',
                 'empresa_ruc' => $empresa->ruc,
             ];
         } else {
@@ -58,6 +63,12 @@ class FactilizaBackupService
             'correlativo' => $numero,
         ];
 
+        Log::info('FACTILIZA REQUEST', [
+            'url'      => $this->config['api_url'],
+            'body'     => array_merge($requestBody, ['password' => '***']),
+            'token_preview' => substr($this->config['bearer_token'], 0, 20) . '...',
+        ]);
+
         try {
             $response = Http::withHeaders([
                 'Authorization' => 'Bearer '.$this->config['bearer_token'],
@@ -69,6 +80,11 @@ class FactilizaBackupService
 
             $statusCode = $response->status();
             $data = $response->json();
+
+            Log::info('FACTILIZA RESPONSE', [
+                'status'   => $statusCode,
+                'body'     => $data,
+            ]);
 
             if ($statusCode !== 200) {
                 $errorMsg = "Error HTTP desde Factiliza: {$statusCode}";
@@ -206,21 +222,23 @@ class FactilizaBackupService
      */
     private function procesarRespuestaYGuardar($comprobante)
     {
-        // Verificar si 'comprobantes' existe (aunque en este caso ya viene transformado)
         if (! isset($comprobante->informacionItems) || empty($comprobante->informacionItems)) {
+            Log::warning('FACTILIZA: sin informacionItems en respuesta', ['keys' => array_keys((array) $comprobante)]);
             return ['status' => 400, 'message' => 'No se encontraron items en la respuesta de Factiliza.'];
         }
 
-        // Verificar si el RUC del receptor es el esperado
         if ((string) $comprobante->numDocIdeRecep !== $this->config['empresa_ruc']) {
+            Log::warning('FACTILIZA: RUC receptor no coincide', [
+                'receptor' => $comprobante->numDocIdeRecep ?? 'null',
+                'empresa_ruc' => $this->config['empresa_ruc'],
+            ]);
             return ['status' => 403, 'message' => 'El RUC no corresponde a la empresa.'];
         }
 
-        // Buscar el cliente en la base de datos
         $cliente = EntidadComercial::where('ruc', $comprobante->numRuc)->first();
-
         if (! $cliente) {
-            return ['status' => 404, 'message' => 'Cliente no encontrado.'];
+            Log::warning('FACTILIZA: proveedor no encontrado', ['ruc_proveedor' => $comprobante->numRuc]);
+            return ['status' => 404, 'message' => 'Proveedor no encontrado en BD (RUC: '.($comprobante->numRuc ?? '?').')'];
         }
 
         // Calcular la fecha de vencimiento (30 días después de la emisión)

@@ -74,6 +74,16 @@ class Item extends Model
 			->where('prod_id', $this->producto_id);
 	}
 
+	public function producto()
+	{
+		return $this->belongsTo(Producto::class, 'producto_id', 'prod_id');
+	}
+
+	public function unidad()
+	{
+		return $this->belongsTo(ProductoUnidad::class, 'unidad_id', 'prod_unidad_id');
+	}
+
 	public function getSaldoAttribute()
 	{
 		if (array_key_exists('saldo', $this->attributes)) {

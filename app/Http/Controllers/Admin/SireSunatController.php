@@ -14,15 +14,31 @@ use Illuminate\Support\Str;
 
 class SireSunatController extends Controller
 {
-    private function getToken()
+    private function getToken(?int $empresaId = null)
     {
         try {
-            $cachedToken = Cache::get('sunat_token');
+            $cacheKey = 'sunat_token' . ($empresaId ? '_' . $empresaId : '');
+            $cachedToken = Cache::get($cacheKey);
             if ($cachedToken) {
+                Log::info('TOKEN CACHEADO usado', ['empresa_id' => $empresaId, 'key' => $cacheKey]);
                 return $cachedToken;
             }
 
-            $empresa = \App\Models\Empresa::first();
+            if ($empresaId) {
+                $empresa = \App\Models\Empresa::find($empresaId);
+            } else {
+                $empresa = \App\Models\Empresa::first();
+            }
+
+            Log::info('SOLICITANDO TOKEN SUNAT', [
+                'empresa_id'   => $empresa ? $empresa->id : 'null',
+                'empresa'      => $empresa ? $empresa->empresa : 'null',
+                'ruc'          => $empresa ? $empresa->ruc : 'null',
+                'user_sunat'   => $empresa ? $empresa->user_sunat : 'null',
+                'client_id_ok' => $empresa && !empty($empresa->sunat_client_id),
+                'secret_ok'    => $empresa && !empty($empresa->sunat_client_secret),
+            ]);
+
             if (!$empresa) {
                 return response()->json(['error' => 'No se encontró empresa configurada.'], 500);
             }
@@ -30,6 +46,8 @@ class SireSunatController extends Controller
             $clientId = $empresa->sunat_client_id;
             $baseUrl = 'https://api-seguridad.sunat.gob.pe/v1/clientessol/{client_id}/oauth2/token/';
             $url = str_replace('{client_id}', $clientId, $baseUrl);
+
+            Log::info('POST TOKEN URL', ['url' => $url]);
 
             $response = Http::asForm()->post($url, [
                 'grant_type' => 'password',
@@ -40,16 +58,24 @@ class SireSunatController extends Controller
                 'password' => $empresa->pwd_sunat,
             ]);
 
+            Log::info('RESPUESTA TOKEN', [
+                'status' => $response->status(),
+                'body'   => Str::limit($response->body(), 300),
+            ]);
+
             $tokenData = $response->json();
 
             if (isset($tokenData['expires_in'])) {
                 $cacheDuration = $tokenData['expires_in'] - 600; // 10 minutos menos que la expiración
-                Cache::put('sunat_token', $tokenData, $cacheDuration);
+                Cache::put($cacheKey, $tokenData, $cacheDuration);
             }
 
             return $tokenData;
         } catch (\Exception $e) {
-            Log::error('Error obteniendo token de SUNAT: '.$e->getMessage());
+            Log::error('Error obteniendo token de SUNAT: '.$e->getMessage(), [
+                'exception' => get_class($e),
+                'trace'     => $e->getTraceAsString(),
+            ]);
 
             return response()->json(['error' => 'No se pudo obtener el token.'], 500);
         }
@@ -128,7 +154,7 @@ class SireSunatController extends Controller
      * @param  \stdClass  $data  Objeto con la respuesta de la API SUNAT
      * @return \Illuminate\Http\JsonResponse Respuesta JSON con el resultado del procesamiento
      */
-    private function procesarRespuestaYGuardar($data)
+    private function procesarRespuestaYGuardar($data, ?int $empresaId = null, bool $validarReceptor = true)
     {
         // Verificamos que sea un objeto con la propiedad comprobantes
         if (! is_object($data) || ! property_exists($data, 'comprobantes')) {
@@ -143,15 +169,31 @@ class SireSunatController extends Controller
             return response()->json(['status' => 400, 'message' => 'No se encontraron comprobantes.'], 400);
         }
 
-        Log::info('Iniciando procesamiento de comprobantes', ['cantidad' => count($data->comprobantes)]);
+        // Obtener la empresa correcta para validar RUC receptor
+        $empresa = null;
+        if ($validarReceptor) {
+            if ($empresaId) {
+                $empresa = \App\Models\Empresa::find($empresaId);
+            } else {
+                $empresa = \App\Models\Empresa::first();
+            }
+            if (! $empresa) {
+                return response()->json(['status' => 500, 'message' => 'Empresa no encontrada.'], 500);
+            }
+        }
+
+        Log::info('Iniciando procesamiento de comprobantes', [
+            'cantidad' => count($data->comprobantes),
+            'validarReceptor' => $validarReceptor,
+            'keys_primer_comprobante' => array_keys((array) ($data->comprobantes[0] ?? [])),
+        ]);
 
         foreach ($data->comprobantes as $comprobante) {
             $nroFactura = "{$comprobante->numSerie}-{$comprobante->numCpe}";
             Log::info("Procesando comprobante {$nroFactura}");
 
             // Validamos que el receptor sea nuestra empresa
-            $empresa = \App\Models\Empresa::first();
-            if ((string) ($comprobante->datosReceptor->numDocIdeRecep ?? '') !== $empresa->ruc) {
+            if ($validarReceptor && (string) ($comprobante->datosReceptor->numDocIdeRecep ?? '') !== $empresa->ruc) {
                 Log::warning("Comprobante {$nroFactura} no es para nuestra empresa, saltando...");
 
                 continue;
@@ -186,6 +228,7 @@ class SireSunatController extends Controller
                     'fecha' => Carbon::createFromFormat('d/m/Y', $comprobante->fecEmision)->format('Y-m-d'),
                     'total' => $comprobante->procedenciaMasiva?->mtoImporteTotal ?? $comprobante->procedenciaIndivual?->mtoImporteTotal,
                     'prov_id' => $entidad_comercial_id,
+                    'empresa_id' => $empresaId ?: null,
                     'desRazonSocialEmis' => substr($comprobante->datosEmisor->desRazonSocialEmis ?? '', 0, 50),
                     'codCpe' => $comprobante->codCpe ?? null,
                 ]
@@ -237,7 +280,7 @@ class SireSunatController extends Controller
                     Log::info("Factura {$nroFactura} ya tiene items, no se insertan nuevamente");
                 }
             } else {
-                Log::warning("Comprobante {$nroFactura} no tiene informacionItems");
+                Log::warning("Comprobante {$nroFactura} no tiene informacionItems (API CPE no devolvió items)");
             }
         }
 
@@ -246,10 +289,11 @@ class SireSunatController extends Controller
         return response()->json(['status' => 200, 'message' => 'Comprobantes importados con éxito.'], 200);
     }
 
-    public function getDetalleComprobante($ruc, $tipoDoc, $serie, $numero, $rpta)
+    public function getDetalleComprobante($ruc, $tipoDoc, $serie, $numero, $rpta, ?int $empresaId = null)
     {
         $baseUrl = 'https://api-cpe.sunat.gob.pe/v1/contribuyente/consultacpe';
-        $url = $baseUrl."/comprobantes/$ruc-$tipoDoc-$serie-$numero-$rpta";
+        $rptaValor = $rpta ?: '2';
+        $url = $baseUrl."/comprobantes/$ruc-$tipoDoc-$serie-$numero-$rptaValor";
         $apiResponse = $this->getApiResponse($url);
 
         // Si es un JsonResponse, significa que hubo un error
@@ -264,7 +308,7 @@ class SireSunatController extends Controller
 
         Log::debug('Datos recibidos en getDetalleComprobante', ['apiResponse' => $apiResponse]);
 
-        return $this->procesarRespuestaYGuardar($apiResponse);
+        return $this->procesarRespuestaYGuardar($apiResponse, $empresaId, false);
     }
 
     public function getComprobantesPorFecha($codEstado, $codDocIde, $fecEmisionIni, $fecEmisionFin)
@@ -302,8 +346,14 @@ class SireSunatController extends Controller
         return response()->json(['status' => 200, 'message' => 'Lista de comprobantes almacenada/actualizada correctamente.'], 200);
     }
 
-    public function getComprobantesPorFechaSire($codEstado, $codDocIde, $fecEmisionIni, $fecEmisionFin)
+    public function getComprobantesPorFechaSire($codEstado, $codDocIde, $fecEmisionIni, $fecEmisionFin, ?int $empresaId = null)
     {
+        Log::info('INI getComprobantesPorFechaSire', [
+            'empresa_id' => $empresaId,
+            'codDocIde'  => $codDocIde,
+            'ini' => $fecEmisionIni,
+            'fin' => $fecEmisionFin,
+        ]);
 
         try {
             $fecEmisionIniDate = Carbon::createFromFormat('Y-m-d', $fecEmisionIni);
@@ -322,21 +372,47 @@ class SireSunatController extends Controller
             $url .= "&codTipoCDP={$codDocIde}";
         }
 
-        $apiResponse = $this->getApiResponseSire($url);
+        $apiResponse = $this->getApiResponseSire($url, $empresaId);
 
         if ($apiResponse->status !== 200) {
             return $this->apiResponse($apiResponse->status, $apiResponse->message, $apiResponse->data);
         }
-        $this->procesarRespuestaSireYGuardar($apiResponse, $codDocIde);
+        $this->procesarRespuestaSireYGuardar($apiResponse, $codDocIde, $empresaId);
 
-        return $this->apiResponse(200, 'Comprobantes importados con éxito.');
+        // Obtener los registros recien importados para devolverlos
+        $empresaRuc = null;
+        if ($empresaId) {
+            $empresaRuc = \App\Models\Empresa::find($empresaId)?->ruc;
+        }
+
+        $importados = ImportFact::whereBetween('fecha', [$fecEmisionIni, $fecEmisionFin])
+            ->when($empresaRuc, fn($q) => $q->where('ruc', $empresaRuc))
+            ->orderBy('fecha', 'desc')
+            ->take(200)
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'id'                   => $item->id,
+                    'ruc'                  => $item->ruc,
+                    'desRazonSocialEmis'   => $item->desRazonSocialEmis,
+                    'codCpe'               => $item->codCpe,
+                    'serie'                => explode('-', $item->nro_factura)[0] ?? '',
+                    'numero'               => explode('-', $item->nro_factura)[1] ?? '',
+                    'fecha'                => $item->fecha,
+                    'total'                => $item->total ?? $item->tot_fact,
+                    'estado'               => $item->estado,
+                ];
+            });
+
+        return $this->apiResponse(200, 'Comprobantes importados con exito.', $importados);
     }
 
-    private function getApiResponseSire($url)
+    private function getApiResponseSire($url, ?int $empresaId = null)
     {
-        $tokenData = $this->getToken(); // Asegúrate de tener este método en tu controlador o moverlo a un servicio
+        $tokenData = $this->getToken($empresaId);
 
         if (! isset($tokenData['access_token'])) {
+            Log::warning('SIN ACCESS TOKEN', ['token_keys' => array_keys($tokenData ?? [])]);
             return (object) [
                 'status' => 404,
                 'message' => 'No se pudo obtener token.',
@@ -345,21 +421,30 @@ class SireSunatController extends Controller
         }
 
         try {
+            Log::info('LLAMANDO API SIRE', ['url' => $url]);
 
             $response = Http::withToken($tokenData['access_token'])
                 ->acceptJson()
                 ->timeout(30)
                 ->get($url);
-            // dd($response);
+
+            Log::info('RESPUESTA SIRE', [
+                'status' => $response->status(),
+                'body_preview' => Str::limit($response->body(), 500),
+            ]);
+
             $data = $response->object();
 
             if (! $data || ! isset($data->paginacion->totalRegistros)) {
+                Log::warning('RESPUESTA SIRE INVÁLIDA', ['data' => json_encode($data)]);
                 return (object) [
                     'status' => 500,
                     'message' => 'Respuesta inválida del servicio externo.',
                     'data' => (object) [],
                 ];
             }
+
+            Log::info('SIRE TOTAL REGISTROS', ['total' => $data->paginacion->totalRegistros]);
 
             if ($data->paginacion->totalRegistros === 0) {
                 return (object) [
@@ -375,6 +460,7 @@ class SireSunatController extends Controller
                 'data' => $data,
             ];
         } catch (\Exception $e) {
+            Log::error('EXCEPCION API SIRE', ['msg' => $e->getMessage(), 'url' => $url]);
             return (object) [
                 'status' => 500,
                 'message' => 'Error en la conexión: '.$e->getMessage(),
@@ -383,13 +469,22 @@ class SireSunatController extends Controller
         }
     }
 
-    public function procesarRespuestaSireYGuardar(object $apiResponse, $codDocIde = null): bool
+    public function procesarRespuestaSireYGuardar(object $apiResponse, $codDocIde = null, ?int $empresaId = null): bool
     {
         $data = $apiResponse->data ?? null;
 
         if (! $data || ! isset($data->registros) || ! is_array($data->registros)) {
             return false;
         }
+
+        // Obtener la empresa correcta
+            if ($empresaId) {
+                $empresa = \App\Models\Empresa::find($empresaId);
+            } else {
+                $empresa = \App\Models\Empresa::whereNotNull('sunat_client_id')->where('sunat_client_id', '!=', '')->first()
+                    ?? \App\Models\Empresa::first();
+            }
+        if (! $empresa) return false;
 
         foreach ($data->registros as $comprobante) {
             if (
@@ -405,7 +500,6 @@ class SireSunatController extends Controller
 
             // Validar que el receptor sea nuestra empresa
             $rucReceptor = $comprobante->numRuc ?? null;
-            $empresa = \App\Models\Empresa::first();
             if ((string) $rucReceptor !== $empresa->ruc) {
                 continue;
             }
@@ -446,6 +540,7 @@ class SireSunatController extends Controller
                     'fecha' => $fechaEmision,
                     'total' => $total,
                     'prov_id' => $entidad_comercial_id,
+                    'empresa_id' => $empresa->id,
                     'desRazonSocialEmis' => Str::limit(trim($razonSocial), 47),
                     'codCpe' => $codDocIde ?? $comprobante->codTipoCDP ?? null,
                     // NO incluir 'estado' aquí para no sobrescribir el estado existente
@@ -514,9 +609,9 @@ class SireSunatController extends Controller
         ], $status);
     }
 
-    public function getComprobanteHtml($ruc, $tipoDoc, $nroFactura, $tipoData = '2')
+    public function getComprobanteHtml($ruc, $tipoDoc, $nroFactura, $tipoData = '2', ?int $empresaId = null)
     {
-        $tokenData = $this->getToken();
+        $tokenData = $this->getToken($empresaId);
         if ($tokenData instanceof \Illuminate\Http\JsonResponse || ! isset($tokenData['access_token'])) {
             return false;
         }

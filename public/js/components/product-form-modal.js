@@ -407,6 +407,9 @@ class ProductFormModal {
                 if (typeof this.options.onSave === 'function') {
                     this.options.onSave(response.product);
                 }
+
+                // Evento global para que otras vistas se enteren
+                jQuery(document).trigger('productCreated.productFormModal', [response.product]);
             } else {
                 const errorMessage = response && response.message ? response.message : 'Error al guardar el producto';
                 if (window.toastr) {

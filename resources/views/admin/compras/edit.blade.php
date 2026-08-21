@@ -1,0 +1,352 @@
+@extends('adminlte::page')
+@section('title', 'Editar Compra')
+@section('plugins.Select2', true)
+@section('plugins.Sweetalert2', true)
+@section('plugins.Toastr', true)
+
+@section('content_header')
+    <div class="d-flex justify-content-between align-items-center">
+        <h1>Editar Compra {{ $comprobante->serie }}-{{ $comprobante->numero }}</h1>
+        <a href="{{ route('admin.compras.index') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Volver
+        </a>
+    </div>
+@stop
+
+@section('content')
+<div class="row">
+    <div class="col-md-8">
+        <div class="card card-outline card-warning">
+            <div class="card-header">
+                <h3 class="card-title">Datos de la compra</h3>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>Fecha <span class="text-danger">*</span></label>
+                            <input type="date" id="fecha" class="form-control" value="{{ $comprobante->fecha_de_emision->format('Y-m-d') }}">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>Nro Comprobante</label>
+                            <input type="text" id="nroComprobante" class="form-control" value="{{ $comprobante->observaciones ? str_replace('Compra manual - ', '', $comprobante->observaciones) : '' }}">
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="form-group">
+                            <label>Proveedor</label>
+                            <select id="proveedorId" class="form-control select2-proveedor" style="width:100%">
+                                @if ($comprobante->entidadComercial)
+                                    <option value="{{ $comprobante->cliente_id }}" selected>
+                                        {{ $comprobante->entidadComercial->razon_social }}
+                                    </option>
+                                @endif
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="button" id="btnClearProveedor" class="btn btn-sm btn-outline-secondary mb-3">
+                            <i class="fas fa-times"></i> Limpiar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card card-outline card-success">
+            <div class="card-header">
+                <h3 class="card-title">Productos</h3>
+                <div class="card-tools">
+                    <span class="badge badge-info" id="contadorItems">0 items</span>
+                </div>
+            </div>
+            <div class="card-body table-responsive p-0">
+                <table class="table table-sm table-hover mb-0" id="tablaItems">
+                    <thead class="bg-light">
+                        <tr>
+                            <th style="width:35%">Producto</th>
+                            <th style="width:15%">Unidad</th>
+                            <th style="width:12%">Cantidad</th>
+                            <th style="width:15%">P. Unit. (inc IGV)</th>
+                            <th style="width:15%">Total</th>
+                            <th style="width:8%"></th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="card-footer">
+                <div class="row">
+                    <div class="col-md-6">
+                        <strong>Total: </strong><span id="totalGeneral" class="text-success font-weight-bold">S/ 0.00</span>
+                    </div>
+                    <div class="col-md-6 text-right">
+                        <button id="btnGuardar" class="btn btn-warning btn-lg">
+                            <i class="fas fa-save"></i> GUARDAR CAMBIOS
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card card-outline card-info">
+            <div class="card-header">
+                <h3 class="card-title">Buscar productos</h3>
+            </div>
+            <div class="card-body">
+                <input type="text" id="buscarProducto" class="form-control" placeholder="Buscar por nombre...">
+                <div id="resultadosBusqueda" class="mt-2" style="max-height:500px;overflow-y:auto">
+                    <p class="text-muted text-center mt-4">Escriba al menos 2 caracteres</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@stop
+
+@section('js')
+@php
+$igvVal = \App\Models\Igv::where('activo', 'activo')->value('valor') ?? 0.18;
+$itemsJson = $comprobante->items->map(function($item) use ($igvVal) {
+    $precioConIgv = round(($item->precio_base ?? 0) * (1 + $igvVal), 2);
+    $unidades = optional($item->producto)->unidades->map(function($u) {
+        return [
+            'prod_unidad_id' => $u->prod_unidad_id,
+            'nombre'         => optional($u->medida)->medida_nombre ?? 'UND',
+            'costo'          => (float) ($u->costo ?? 0),
+            'factor'         => (float) ($u->factor_conversion ?? 1),
+        ];
+    })->values() ?? [];
+    return [
+        'producto_id'     => $item->producto_id,
+        'producto_nombre' => optional($item->producto)->prod_nombre ?? 'Producto #'.$item->producto_id,
+        'unidad_id'       => $item->unidad_id,
+        'unidad_nombre'   => optional(optional($item->unidad)->medida)->medida_nombre ?? 'UND',
+        'cantidad'        => (float) $item->cantidad,
+        'precio'          => $precioConIgv,
+        'costo'           => (float) ($item->precio_base ?? 0),
+        'unidades'        => $unidades,
+    ];
+});
+@endphp
+<script>
+var items = [];
+var contador = 0;
+var igvRate = {{ $igvVal ?? 0.18 }};
+var productosCache = {};
+var compId = {{ $comprobante->id }};
+
+// Precargar items existentes
+var itemsIniciales = @json($itemsJson);
+
+$(document).ready(function() {
+    $('.select2-proveedor').select2({
+        theme: 'bootstrap4',
+        ajax: {
+            url: '{{ route("admin.entidades.select2") }}',
+            dataType: 'json',
+            type: 'POST',
+            headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+            data: function(p) { return { q: p.term }; },
+            processResults: function(d) { return { results: d }; }
+        },
+        placeholder: 'Buscar proveedor...',
+        allowClear: true,
+        minimumInputLength: 2
+    });
+
+    $('#btnClearProveedor').click(function() {
+        $('#proveedorId').val(null).trigger('change');
+    });
+
+    var searchTimeout;
+    $('#buscarProducto').on('input', function() {
+        clearTimeout(searchTimeout);
+        var q = $(this).val().trim();
+        if (q.length < 2) {
+            $('#resultadosBusqueda').html('<p class="text-muted text-center mt-4">Escriba al menos 2 caracteres</p>');
+            return;
+        }
+        searchTimeout = setTimeout(function() { buscarProductos(q); }, 300);
+    });
+
+    $('#btnGuardar').click(function() { guardarCambios(); });
+
+    $(document).on('click', '.producto-item', function() {
+        var prodId = parseInt($(this).data('id'));
+        var p = productosCache[prodId];
+        if (p) agregarProducto(p);
+    });
+
+    $(document).on('input', '.cantidad-input', function() {
+        var idx = parseInt($(this).data('idx'));
+        if (items[idx]) {
+            items[idx].cantidad = parseFloat($(this).val()) || 0;
+            actualizarFila(idx);
+            actualizarTotales();
+        }
+    });
+
+    $(document).on('change', '.unidad-select', function() {
+        var idx = parseInt($(this).data('idx'));
+        var unidId = parseInt($(this).val());
+        var $opt = $(this).find(':selected');
+        if (items[idx]) {
+            items[idx].unidad_id = unidId;
+            items[idx].costo = parseFloat($opt.data('costo') || 0);
+            items[idx].unidad_nombre = $opt.text();
+            items[idx].precio = items[idx].costo || items[idx].precio;
+            actualizarFila(idx);
+            actualizarTotales();
+        }
+    });
+
+    $(document).on('input', '.precio-input', function() {
+        var idx = parseInt($(this).data('idx'));
+        if (items[idx]) {
+            items[idx].precio = parseFloat($(this).val()) || 0;
+            actualizarFila(idx);
+            actualizarTotales();
+        }
+    });
+
+    $(document).on('click', '.btn-eliminar', function() {
+        var idx = parseInt($(this).data('idx'));
+        items.splice(idx, 1);
+        reindexTabla();
+        actualizarTotales();
+    });
+
+    // Precargar items
+    itemsIniciales.forEach(function(it) { agregarProducto(it, true); });
+});
+
+function buscarProductos(q) {
+    productosCache = {};
+    $.get('{{ route("admin.compras.buscar-productos") }}', { q: q, alm_id: {{ $comprobante->alm_id }} })
+        .done(function(data) {
+            if (!data || data.length === 0) {
+                $('#resultadosBusqueda').html('<p class="text-muted text-center mt-4">Sin resultados</p>');
+                return;
+            }
+            var html = '';
+            $.each(data, function(i, p) {
+                productosCache[p.prod_id] = p;
+                var stockBadge = p.stock > 10
+                    ? '<span class="badge badge-success float-right">'+parseFloat(p.stock).toFixed(0)+'</span>'
+                    : p.stock > 0
+                    ? '<span class="badge badge-warning float-right">'+parseFloat(p.stock).toFixed(0)+'</span>'
+                    : '<span class="badge badge-danger float-right">0</span>';
+                html += '<div class="border rounded p-2 mb-1 producto-item" style="cursor:pointer" data-id="'+p.prod_id+'">'+
+                    '<strong>'+p.nombre+'</strong> '+stockBadge+'</div>';
+            });
+            $('#resultadosBusqueda').html(html);
+        });
+}
+
+function agregarProducto(p, isPreload) {
+    isPreload = isPreload || false;
+    var unid = (p.unidades && p.unidades.length > 0) ? p.unidades[0] : null;
+    var unidId = isPreload ? (p.unidad_id || (unid ? unid.prod_unidad_id : null)) : (unid ? unid.prod_unidad_id : null);
+    var precio = p.precio || (unid ? unid.costo : 0);
+    var cant  = p.cantidad || 1;
+
+    items.push({
+        producto_id: p.prod_id || p.producto_id,
+        producto_nombre: p.nombre || p.producto_nombre,
+        unidad_id: unidId,
+        unidad_nombre: p.unidad_nombre || (unid ? unid.nombre : 'UND'),
+        cantidad: cant,
+        precio: precio,
+        costo: p.costo || (unid ? unid.costo : 0),
+        unidades: p.unidades || []
+    });
+
+    var idx = items.length - 1;
+    var optsUnidad = (p.unidades || []).map(function(u) {
+        var sel = u.prod_unidad_id == unidId ? 'selected' : '';
+        return '<option value="'+u.prod_unidad_id+'" data-costo="'+u.costo+'" '+sel+'>'+u.nombre+'</option>';
+    }).join('');
+
+    var totalItem = cant * precio;
+    var html = '<tr id="itemRow'+idx+'">'+
+        '<td>'+items[idx].producto_nombre+'</td>'+
+        '<td><select class="form-control form-control-sm unidad-select" data-idx="'+idx+'">'+optsUnidad+'</select></td>'+
+        '<td><input type="number" class="form-control form-control-sm cantidad-input" data-idx="'+idx+'" value="'+cant+'" min="0.001" step="0.001"></td>'+
+        '<td><input type="number" class="form-control form-control-sm precio-input" data-idx="'+idx+'" value="'+precio.toFixed(2)+'" min="0" step="0.01"></td>'+
+        '<td class="text-right" id="itemTotal'+idx+'">S/ '+totalItem.toFixed(2)+'</td>'+
+        '<td><button class="btn btn-xs btn-danger btn-eliminar" data-idx="'+idx+'"><i class="fas fa-trash"></i></button></td>'+
+        '</tr>';
+    $('#tablaItems tbody').append(html);
+    $('#contadorItems').text(items.length + ' items').show();
+    actualizarTotales();
+}
+
+function actualizarFila(idx) {
+    var it = items[idx];
+    var total = it.cantidad * it.precio;
+    $('#itemTotal'+idx).text('S/ ' + total.toFixed(2));
+}
+
+function reindexTabla() {
+    $('#tablaItems tbody').empty();
+    var temp = items.slice();
+    items = [];
+    temp.forEach(function(it) { agregarProducto(it, true); });
+}
+
+function actualizarTotales() {
+    var total = 0;
+    items.forEach(function(it) { total += (it.cantidad || 0) * (it.precio || 0); });
+    $('#totalGeneral').text('S/ ' + total.toFixed(2));
+    $('#contadorItems').text(items.length + ' items');
+}
+
+function guardarCambios() {
+    if (items.length === 0) { toastr.warning('Agregue al menos un producto'); return; }
+
+    Swal.fire({
+        title: 'Guardar cambios?',
+        text: 'Se revertira el stock anterior y se aplicara el nuevo.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Si, guardar'
+    }).then(function(result) {
+        if (!result.isConfirmed) return;
+
+        Swal.fire({ title: 'Guardando...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
+        $.ajax({
+            url: '{{ route("admin.compras.update", $comprobante->id) }}',
+            type: 'PUT',
+            headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+            data: {
+                proveedor_id: $('#proveedorId').val(),
+                fecha: $('#fecha').val(),
+                nro_comprobante: $('#nroComprobante').val(),
+                items: items.map(function(it) {
+                    return {
+                        producto_id: it.producto_id,
+                        unidad_id: it.unidad_id,
+                        cantidad: it.cantidad,
+                        precio: it.precio
+                    };
+                })
+            }
+        }).done(function(res) {
+            Swal.fire({ icon: 'success', title: res.message })
+                .then(function() { window.location = '{{ route("admin.compras.index") }}'; });
+        }).fail(function(err) {
+            var msg = err.responseJSON ? err.responseJSON.message : 'Error';
+            Swal.fire('Error', msg, 'error');
+        });
+    });
+}
+</script>
+@stop

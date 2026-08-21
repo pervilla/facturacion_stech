@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AlmacenController;
 use App\Http\Controllers\Admin\AsignarController;
 use App\Http\Controllers\Admin\CajaController;
 use App\Http\Controllers\Admin\CategoriaController;
+use App\Http\Controllers\Admin\CompraController;
 use App\Http\Controllers\Admin\ComprobantesController;
 use App\Http\Controllers\Admin\EmpresaController;
 use App\Http\Controllers\Admin\EntidadComercialController;
@@ -64,14 +65,44 @@ Route::controller(ImportarController::class)->group(function () {
 
 });
 
-// Rutas de Compras e Insumos
+// Rutas de Compras e Insumos (NUEVO MODULO UNIFICADO)
 Route::controller(App\Http\Controllers\Admin\CompraController::class)->group(function () {
     Route::get('compras-insumos', 'index')->name('admin.compras.index');
+    Route::post('compras-insumos/list', 'list')->name('admin.compras.list');
     Route::get('compras-insumos/create', 'create')->name('admin.compras.create');
     Route::post('compras-insumos', 'store')->name('admin.compras.store');
-    Route::get('compras-insumos/{id}', 'show')->name('admin.compras.show');
-    Route::post('compras-insumos/{id}/finalizar', 'finalizar')->name('admin.compras.finalizar');
     Route::get('compras-insumos/buscar-productos', 'buscarProductos')->name('admin.compras.buscar-productos');
+    Route::get('compras-insumos/stats', 'stats')->name('admin.compras.stats');
+    Route::get('compras-insumos/{id}/edit', 'edit')->name('admin.compras.edit');
+    Route::put('compras-insumos/{id}', 'update')->name('admin.compras.update');
+    Route::delete('compras-insumos/{id}', 'destroy')->name('admin.compras.destroy');
+
+    // SUNAT
+    Route::get('compras-insumos/sunat/importar', 'sunatImportar')->name('admin.compras.sunat.importar');
+    Route::get('compras-insumos/sunat/visor', 'sunatVisorComprobante')->name('admin.compras.sunat.visor');
+    Route::get('compras-insumos/sunat/procesar', 'sunatProcesar')->name('admin.compras.sunat.procesar');
+    Route::get('compras-insumos/sunat/importados', 'sunatImportados')->name('admin.compras.sunat.importados');
+    Route::post('compras-insumos/sunat/lista', 'sunatLista')->name('admin.compras.sunat.lista');
+    Route::post('compras-insumos/sunat/detalle/{idfact}', 'sunatDetalle')->name('admin.compras.sunat.detalle');
+    Route::post('compras-insumos/sunat/vincular', 'sunatVincular')->name('admin.compras.sunat.vincular');
+    Route::post('compras-insumos/sunat/eliminar-item', 'sunatEliminarItem')->name('admin.compras.sunat.eliminar-item');
+    Route::post('compras-insumos/sunat/eliminar-items', 'sunatEliminarItems')->name('admin.compras.sunat.eliminar-items');
+    Route::post('compras-insumos/sunat/actualizar-unidad', 'sunatActualizarUnidad')->name('admin.compras.sunat.actualizar-unidad');
+    Route::post('compras-insumos/sunat/promediar-costos', 'sunatPromediarCostos')->name('admin.compras.sunat.promediar-costos');
+    Route::post('compras-insumos/sunat/cambiar-monto', 'sunatCambiarMonto')->name('admin.compras.sunat.cambiar-monto');
+    Route::post('compras-insumos/sunat/regenerar-codigos', 'sunatRegenerarCodigos')->name('admin.compras.sunat.regenerar-codigos');
+    Route::post('compras-insumos/sunat/bonificacion-producto', 'sunatBonificacionProducto')->name('admin.compras.sunat.bonificacion-producto');
+    Route::post('compras-insumos/sunat/adicionales', 'sunatAplicarAdicionales')->name('admin.compras.sunat.adicionales');
+    Route::post('compras-insumos/sunat/bonificacion', 'sunatAplicarBonificacion')->name('admin.compras.sunat.bonificacion');
+    Route::post('compras-insumos/sunat/crear-guia', 'sunatCrearGuia')->name('admin.compras.sunat.crear-guia');
+
+    // TRASLADO
+    Route::get('compras-insumos/traslado/nuevo', 'trasladoCreate')->name('admin.compras.traslado.create');
+    Route::post('compras-insumos/traslado/store', 'trasladoStore')->name('admin.compras.traslado.store');
+    Route::post('compras-insumos/traslado/docs/{id}', 'trasladoGenerarDocs')->name('admin.compras.traslado.docs');
+
+    // Parametrizadas al final
+    Route::get('compras-insumos/{id}', 'show')->name('admin.compras.show');
 });
 
 // Rutas de Caja Chica

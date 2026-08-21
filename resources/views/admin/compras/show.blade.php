@@ -2,118 +2,87 @@
 @section('title', 'Detalle de Compra')
 
 @section('content_header')
-    <h1>Detalle de Compra #{{ $compra->id }}</h1>
-@stop
-
-@section('content')
-    <div class="card">
-        <div class="card-header">
-            <h3 class="card-title">
-                Datos de la Compra
-                @if ($compra->estado === 'BORRADOR')
-                    <span class="badge badge-warning">BORRADOR</span>
-                @elseif($compra->estado === 'FINALIZADO')
-                    <span class="badge badge-success">FINALIZADO</span>
-                @else
-                    <span class="badge badge-danger">{{ $compra->estado }}</span>
-                @endif
-            </h3>
-            <div class="card-tools">
-                <a href="{{ route('admin.compras.index') }}" class="btn btn-secondary btn-sm">
-                    <i class="fas fa-arrow-left"></i> Volver
-                </a>
-                @if ($compra->estado === 'BORRADOR')
-                    <button onclick="finalizarCompra({{ $compra->id }})" class="btn btn-success btn-sm">
-                        <i class="fas fa-check"></i> Finalizar y Actualizar Stock
-                    </button>
-                @endif
-            </div>
-        </div>
-        <div class="card-body">
-            <div class="row invoice-info">
-                <div class="col-sm-4 invoice-col">
-                    Proveedor
-                    <address>
-                        <strong>{{ $compra->proveedor->razon_social ?? 'Sin Proveedor Registrado' }}</strong><br>
-                        RUC: {{ $compra->proveedor->ruc ?? '-' }}<br>
-                        {{ $compra->proveedor->direccion ?? '' }}
-                    </address>
-                </div>
-                <!-- /.col -->
-                <div class="col-sm-4 invoice-col">
-                    Documento
-                    <address>
-                        <strong>{{ $compra->tipo_doc }}</strong><br>
-                        Serie: {{ $compra->serie_doc }}<br>
-                        Número: {{ $compra->numero_doc }}<br>
-                        Fecha: {{ $compra->fecha->format('d/m/Y') }}
-                    </address>
-                </div>
-                <!-- /.col -->
-                <div class="col-sm-4 invoice-col">
-                    <b>ID Compra: #{{ $compra->id }}</b><br>
-                    <b>Registrado por:</b> {{ $compra->usuario->name ?? 'Sistema' }}<br>
-                    <b>Observaciones:</b> {{ $compra->observaciones }}
-                </div>
-                <!-- /.col -->
-            </div>
-
-            <div class="row mt-4">
-                <div class="col-12 table-responsive">
-                    <table class="table table-striped">
-                        <thead>
-                            <tr>
-                                <th>Producto</th>
-                                <th>Unidad</th>
-                                <th>Cantidad</th>
-                                <th>Precio Unitario</th>
-                                <th>Subtotal</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($compra->detalles as $detalle)
-                                <tr>
-                                    <td>{{ $detalle->producto->prod_nombre }}</td>
-                                    <td>{{ $detalle->unidad->medida->medida_nombre ?? 'N/A' }}
-                                        (x{{ $detalle->unidad->factor_conversion ?? 1 }})</td>
-                                    <td>{{ number_format($detalle->cantidad, 2) }}</td>
-                                    <td>{{ number_format($detalle->precio_unitario, 2) }}</td>
-                                    <td>{{ number_format($detalle->subtotal, 2) }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                        <tfoot>
-                            <tr>
-                                <th colspan="4" class="text-right">Total:</th>
-                                <th>S/ {{ number_format($compra->total, 2) }}</th>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-            </div>
+    <div class="d-flex justify-content-between">
+        <h1>Compra {{ $comprobante->serie }}-{{ $comprobante->numero }}</h1>
+        <div>
+            <a href="{{ route('admin.compras.index') }}" class="btn btn-secondary btn-sm">
+                <i class="fas fa-arrow-left"></i> Volver
+            </a>
+            <a href="{{ url('admin/ticket/printpdf/' . $comprobante->id) }}" target="_blank" class="btn btn-default btn-sm">
+                <i class="fas fa-file-pdf"></i> PDF
+            </a>
         </div>
     </div>
 @stop
 
-@section('js')
-    <script>
-        function finalizarCompra(id) {
-            if (confirm('¿Está seguro de finalizar esta compra? Esto actualizara el stock y costos.')) {
-                $.post("{{ url('admin/compras-insumos') }}/" + id + "/finalizar", {
-                        _token: "{{ csrf_token() }}"
-                    })
-                    .done(function(res) {
-                        if (res.success) {
-                            toastr.success(res.message);
-                            location.reload();
-                        } else {
-                            toastr.error(res.message);
-                        }
-                    })
-                    .fail(function(err) {
-                        toastr.error('Error al finalizar');
-                    });
-            }
-        }
-    </script>
+@section('content')
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header"><h3 class="card-title">Datos generales</h3></div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-5">Almacen</dt>
+                    <dd class="col-sm-7">{{ $comprobante->almacen->alm_nombre ?? '—' }}</dd>
+
+                    <dt class="col-sm-5">Origen</dt>
+                    <dd class="col-sm-7">{!! $comprobante->origenBadge() !!}</dd>
+
+                    <dt class="col-sm-5">Proveedor</dt>
+                    <dd class="col-sm-7">{{ $comprobante->entidadComercial->razon_social ?? '—' }}</dd>
+
+                    <dt class="col-sm-5">RUC</dt>
+                    <dd class="col-sm-7">{{ $comprobante->entidadComercial->ruc ?? '—' }}</dd>
+
+                    <dt class="col-sm-5">Fecha</dt>
+                    <dd class="col-sm-7">{{ \Carbon\Carbon::parse($comprobante->fecha_de_emision)->format('d/m/Y') }}</dd>
+
+                    <dt class="col-sm-5">Observaciones</dt>
+                    <dd class="col-sm-7">{{ $comprobante->observaciones ?? '—' }}</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h3 class="card-title">Totales</h3></div>
+            <div class="card-body">
+                <table class="table table-sm">
+                    <tr><td>Total Gravada</td><td class="text-right">S/ {{ number_format($comprobante->total_gravada ?? 0, 2) }}</td></tr>
+                    <tr><td>IGV</td><td class="text-right">S/ {{ number_format($comprobante->total_igv ?? 0, 2) }}</td></tr>
+                    <tr class="font-weight-bold"><td>TOTAL</td><td class="text-right">S/ {{ number_format($comprobante->total_a_pagar ?? 0, 2) }}</td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header"><h3 class="card-title">Productos ({{ $comprobante->items->count() }})</h3></div>
+            <div class="card-body table-responsive p-0">
+                <table class="table table-sm table-striped">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Unidad</th>
+                            <th class="text-right">Cantidad</th>
+                            <th class="text-right">P. Unitario</th>
+                            <th class="text-right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($comprobante->items as $item)
+                        <tr>
+                            <td>{{ optional($item->producto)->prod_nombre ?? '—' }}</td>
+                            <td>{{ optional(optional($item->unidad)->medida)->medida_nombre ?? 'UND' }}</td>
+                            <td class="text-right">{{ number_format($item->cantidad, 2) }}</td>
+                            <td class="text-right">S/ {{ number_format($item->precio_base, 2) }}</td>
+                            <td class="text-right">S/ {{ number_format($item->total, 2) }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
 @stop

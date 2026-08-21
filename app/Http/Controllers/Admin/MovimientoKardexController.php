@@ -143,26 +143,28 @@ class MovimientoKardexController extends Controller
                 'fecha_insert' => now()
             ]);
             
-            // Solo actualizar costos, el stock se maneja en store_io
-            foreach ($items as $item) {
-                // Obtener la unidad usada en el item para saber su factor
-                $unidadMovimiento = \App\Models\ProductoUnidad::where('prod_id', $item->producto_id)
-                                        ->where('medida_id', $item->unidad_id)
-                                        ->first();
-                
-                $factor = $unidadMovimiento ? $unidadMovimiento->factor_conversion : 1;
-                
-                // El precio_base del item es el costo para esta unidad en el movimiento
-                // Calculamos el costo base (factor = 1)
-                $costoBase = ($factor > 0) ? ($item->precio_base / $factor) : $item->precio_base;
-                
-                // Actualizar costo en TODAS las unidades del producto
-                $todasLasUnidades = \App\Models\ProductoUnidad::where('prod_id', $item->producto_id)->get();
-                
-                foreach($todasLasUnidades as $unidad) {
-                    $nuevoCostoUnidad = $costoBase * $unidad->factor_conversion;
-                    $unidad->costo = $nuevoCostoUnidad;
-                    $unidad->save();
+            // Solo actualizar costos si es una compra (103)
+            if ($request->tipo_documento_id == 103) {
+                foreach ($items as $item) {
+                    // Obtener la unidad usada en el item para saber su factor
+                    $unidadMovimiento = \App\Models\ProductoUnidad::where('prod_id', $item->producto_id)
+                                            ->where('medida_id', $item->unidad_id)
+                                            ->first();
+                    
+                    $factor = $unidadMovimiento ? $unidadMovimiento->factor_conversion : 1;
+                    
+                    // El precio_base del item es el costo para esta unidad en el movimiento
+                    // Calculamos el costo base (factor = 1)
+                    $costoBase = ($factor > 0) ? ($item->precio_base / $factor) : $item->precio_base;
+                    
+                    // Actualizar costo en TODAS las unidades del producto
+                    $todasLasUnidades = \App\Models\ProductoUnidad::where('prod_id', $item->producto_id)->get();
+                    
+                    foreach($todasLasUnidades as $unidad) {
+                        $nuevoCostoUnidad = $costoBase * $unidad->factor_conversion;
+                        $unidad->costo = $nuevoCostoUnidad;
+                        $unidad->save();
+                    }
                 }
             }
             

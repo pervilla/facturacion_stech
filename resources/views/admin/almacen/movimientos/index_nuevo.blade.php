@@ -391,7 +391,7 @@
                     const selectedOption = $(this).find('option:selected');
                     const updatedData = calculateItemValues(
                         data.cantidad,
-                        parseFloat(selectedOption.data('precio')),
+                        parseFloat(selectedOption.data('costo') || selectedOption.data('precio')),
                         1
                     );
                     updatedData.unidad_id = $(this).val();
@@ -512,14 +512,14 @@
                         <a href="#" class="list-group-item list-group-item-action producto-item" 
                            data-id="${producto.prod_id}" 
                            data-nombre="${producto.prod_nombre}"
-                           data-precio="${unidadMenor.precio}"
+                           data-precio="${unidadMenor.costo || unidadMenor.precio}"
                            data-unidad="${unidadMenor.medida_id}">
                             <div class="d-flex w-100 justify-content-between">
                                 <h6 class="mb-1">${producto.prod_nombre}</h6>
                                 <small>Stock: ${producto.stock || 0}</small>
                             </div>
                             <p class="mb-1">Código: ${producto.prod_id}</p>
-                            <small>Precio: S/. ${unidadMenor.precio}</small>
+                            <small>Costo: S/. ${unidadMenor.costo || unidadMenor.precio}</small>
                         </a>
                     `);
                     
@@ -813,7 +813,7 @@
                 addProductToList(
                     rowData.prod_id,
                     rowData.prod_nombre,
-                    unidadConMenorFactor.precio,
+                    unidadConMenorFactor.costo || unidadConMenorFactor.precio,
                     unidadConMenorFactor.medida_id,
                     unidadConMenorFactor.factor_conversion
                 );

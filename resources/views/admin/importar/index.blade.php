@@ -581,18 +581,18 @@
                                                 const factorParaMostrar = (unidad.factor_conversion / factorActual).toFixed(2);
                                                 const esActual = unidad.prod_unidad_id === row.prod_unidad_id;
                                                 return `
-                                                                                            <a href="#" class="list-group-item list-group-item-action cambiar-unidad ${esActual ? 'active' : ''}"
-                                                                                            data-prod-unidad-id="${unidad.prod_unidad_id}"
-                                                                                            data-factor="${factorParaMostrar}">
-                                                                                                <i class="${unidad.medida.icono} mr-2"></i>
-                                                                                                ${unidad.medida.medida_codigo_unidad} 
-                                                                                                ${esActual ? '<i class="fas fa-check float-right text-success"></i>' : ''}
-                                                                                                <br>
-                                                                                                <small class="text-muted">
-                                                                                                    1 ${unidad.medida.medida_codigo_unidad} = ${factorParaMostrar} ${textoUnidad !== 'SIN UNIDAD' ? textoUnidad : 'unidades'}
-                                                                                                </small>
-                                                                                            </a>
-                                                                                        `;
+                                                                                                <a href="#" class="list-group-item list-group-item-action cambiar-unidad ${esActual ? 'active' : ''}"
+                                                                                                data-prod-unidad-id="${unidad.prod_unidad_id}"
+                                                                                                data-factor="${factorParaMostrar}">
+                                                                                                    <i class="${unidad.medida.icono} mr-2"></i>
+                                                                                                    ${unidad.medida.medida_codigo_unidad} 
+                                                                                                    ${esActual ? '<i class="fas fa-check float-right text-success"></i>' : ''}
+                                                                                                    <br>
+                                                                                                    <small class="text-muted">
+                                                                                                        1 ${unidad.medida.medida_codigo_unidad} = ${factorParaMostrar} ${textoUnidad !== 'SIN UNIDAD' ? textoUnidad : 'unidades'}
+                                                                                                    </small>
+                                                                                                </a>
+                                                                                            `;
                                             }).join('') || '<div class="list-group-item text-danger"><small>No hay unidades configuradas para este producto</small></div>'}
                                         </div>
                                     </div>
@@ -682,7 +682,7 @@
                                 .slice(0, 10)
                                 .map(item =>
                                     `• ${item.des_prod || 'Sin descripción'} <span class="text-muted">(${item.cod_prod || 'vacío'})</span>`
-                                    )
+                                )
                                 .join('<br>');
 
                             mensajeHtml += `
@@ -919,7 +919,7 @@
                         html: `
                             <div class="text-left">
                                 <p>Producto: <strong>${data.des_prod}</strong></p>
-                                <p>Unidad actual: <strong>${data.producto_unidad.medida.medida_codigo_unidad}</strong></p>
+                                <p>Unidad actual: <strong>${data?.producto_unidad?.medida?.medida_codigo_unidad ?? 'No disponible'}</strong></p>
                                 <p>Nueva unidad: <strong>${$(this).text().trim()}</strong></p>
                                 <p>Factor de conversión: 
                                     <input type="number" id="factorInput" class="swal2-input" value="${factor}" min="1" step="1" 

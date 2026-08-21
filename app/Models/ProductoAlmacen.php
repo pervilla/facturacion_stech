@@ -94,18 +94,87 @@ class ProductoAlmacen extends Model
 	/**
 	 * Actualizar saldo de manera segura
 	 */
-	public static function actualizarSaldo($prodId, $almId, $nuevoSaldo)
-	{
-		return DB::table('producto_almacen')->updateOrInsert(
-			[
-				'prod_id' => (int)$prodId,
-				'alm_id' => (int)$almId
-			],
-			[
-				'saldo' => $nuevoSaldo,
-				'creation_time' => now(),
-				'modification_time' => now()
-			]
-		);
-	}
+    public static function actualizarSaldo($prodId, $almId, $nuevoSaldo)
+    {
+        $exists = DB::table('producto_almacen')
+            ->where('prod_id', (int) $prodId)
+            ->where('alm_id', (int) $almId)
+            ->exists();
+
+        if ($exists) {
+            return DB::table('producto_almacen')
+                ->where('prod_id', (int) $prodId)
+                ->where('alm_id', (int) $almId)
+                ->update([
+                    'saldo'             => $nuevoSaldo,
+                    'modification_time' => now(),
+                ]);
+        }
+
+        return DB::table('producto_almacen')->insert([
+            'prod_id'           => (int) $prodId,
+            'alm_id'            => (int) $almId,
+            'saldo'             => $nuevoSaldo,
+            'minimo'            => 0,
+            'maximo'            => 0,
+            'creation_time'     => now(),
+            'modification_time' => now(),
+        ]);
+    }
+
+    public static function incrementarSaldo($prodId, $almId, $cantidad)
+    {
+        $exists = DB::table('producto_almacen')
+            ->where('prod_id', (int) $prodId)
+            ->where('alm_id', (int) $almId)
+            ->exists();
+
+        if ($exists) {
+            return DB::table('producto_almacen')
+                ->where('prod_id', (int) $prodId)
+                ->where('alm_id', (int) $almId)
+                ->update([
+                    'saldo'             => DB::raw("saldo + {$cantidad}"),
+                    'modification_time' => now(),
+                ]);
+        }
+
+        return DB::table('producto_almacen')->insert([
+            'prod_id'           => (int) $prodId,
+            'alm_id'            => (int) $almId,
+            'saldo'             => $cantidad,
+            'minimo'            => 0,
+            'maximo'            => 0,
+            'creation_time'     => now(),
+            'modification_time' => now(),
+        ]);
+    }
+
+    public static function decrementarSaldo($prodId, $almId, $cantidad)
+    {
+        $exists = DB::table('producto_almacen')
+            ->where('prod_id', (int) $prodId)
+            ->where('alm_id', (int) $almId)
+            ->exists();
+
+        if ($exists) {
+            return DB::table('producto_almacen')
+                ->where('prod_id', (int) $prodId)
+                ->where('alm_id', (int) $almId)
+                ->update([
+                    'saldo'             => DB::raw("saldo - {$cantidad}"),
+                    'modification_time' => now(),
+                ]);
+        }
+
+        return DB::table('producto_almacen')->insert([
+            'prod_id'           => (int) $prodId,
+            'alm_id'            => (int) $almId,
+            'saldo'             => -$cantidad,
+            'minimo'            => 0,
+            'maximo'            => 0,
+            'creation_time'     => now(),
+            'modification_time' => now(),
+        ]);
+    }
 }
