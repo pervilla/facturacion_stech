@@ -13,6 +13,8 @@
 @section('body_data', $layoutHelper->makeBodyData())
 
 @section('body')
+    @php( $useTopNav = session('ui_layout', 'sidebar') === 'topnav' )
+
     <div class="wrapper">
 
         {{-- Preloader Animation (fullscreen mode) --}}
@@ -21,14 +23,14 @@
         @endif
 
         {{-- Top Navbar --}}
-        @if($layoutHelper->isLayoutTopnavEnabled())
+        @if($useTopNav)
             @include('adminlte::partials.navbar.navbar-layout-topnav')
         @else
             @include('adminlte::partials.navbar.navbar')
         @endif
 
         {{-- Left Main Sidebar --}}
-        @if(!$layoutHelper->isLayoutTopnavEnabled())
+        @if(!$useTopNav)
             @include('adminlte::partials.sidebar.left-sidebar')
         @endif
 
@@ -50,6 +52,9 @@
         @endif
 
     </div>
+
+    {{-- Panel Customize (tema, densidad, layout, contenedor) --}}
+    @include('admin.partials.customize-panel')
 @stop
 
 @section('adminlte_js')

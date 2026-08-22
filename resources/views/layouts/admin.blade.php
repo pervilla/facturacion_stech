@@ -10,28 +10,8 @@
 
 @section('adminlte_css')
     <style>
-        .content-wrapper {
-            background-color: #f4f6f9;
-        }
-
-        .card {
-            box-shadow: 0 0 1px rgba(0, 0, 0, .125), 0 1px 3px rgba(0, 0, 0, .2);
-            margin-bottom: 1rem;
-        }
-
-        .card-header {
-            background-color: transparent;
-            border-bottom: 1px solid rgba(0, 0, 0, .125);
-        }
-
         .btn-group .btn {
             margin-right: 2px;
-        }
-
-        .table th {
-            border-top: none;
-            font-weight: 600;
-            background-color: #f8f9fa;
         }
 
         .badge {

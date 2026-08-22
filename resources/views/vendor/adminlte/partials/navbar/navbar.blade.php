@@ -55,6 +55,12 @@
             @include('adminlte::partials.navbar.menu-item', ['item' => $item])
         @endforeach
 
+        {{-- Toggle del tema de la barra lateral (claro/oscuro) --}}
+        @include('admin.partials.sidebar-theme-toggle')
+
+        {{-- Panel Customize --}}
+        @include('admin.partials.customize-trigger')
+
         {{-- User menu link --}}
         @if (Auth::user())
             @if (config('adminlte.usermenu_enabled'))

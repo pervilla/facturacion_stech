@@ -31,6 +31,9 @@
         @if(config('adminlte.google_fonts.allowed', true))
             <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,600,700,300italic,400italic,600italic">
         @endif
+
+        {{-- Zenith Skin --}}
+        <link rel="stylesheet" href="{{ asset('css/zenith.css') }}">
     @else
         <link rel="stylesheet" href="{{ mix(config('adminlte.laravel_mix_css_path', 'css/app.css')) }}">
     @endif
@@ -75,7 +78,35 @@
 
 </head>
 
-<body class="@yield('classes_body')" @yield('body_data')>
+@php
+    $uiTheme = session('ui_theme', 'light');
+    $uiDensity = session('ui_density', 'comfortable');
+    $uiLayout = session('ui_layout', 'sidebar');
+    $uiContainer = session('ui_container', 'fluid');
+
+    $uiBodyClasses = ' density-' . $uiDensity;
+    if ($uiTheme === 'dark') {
+        $uiBodyClasses .= ' dark-mode';
+    } elseif ($uiTheme === 'system') {
+        $uiBodyClasses .= ' theme-system';
+    }
+    if ($uiLayout === 'topnav') {
+        $uiBodyClasses .= ' layout-top-nav';
+    }
+    if ($uiContainer === 'boxed') {
+        $uiBodyClasses .= ' layout-boxed';
+    }
+    if (session('adminlte_sidebar_theme') === 'light') {
+        $uiBodyClasses .= ' sidebar-light';
+    }
+@endphp
+
+<body class="@yield('classes_body'){{ $uiBodyClasses }}" @yield('body_data')>
+
+    {{-- Aplicar el tema "System" lo antes posible para evitar parpadeos --}}
+    @if($uiTheme === 'system')
+        <script>document.body.classList.toggle('dark-mode', window.matchMedia('(prefers-color-scheme: dark)').matches);</script>
+    @endif
 
     {{-- Body Content --}}
     @yield('body')

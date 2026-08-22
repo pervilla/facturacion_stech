@@ -1,7 +1,9 @@
 @inject('layoutHelper', 'JeroenNoten\LaravelAdminLte\Helpers\LayoutHelper')
 @inject('preloaderHelper', 'JeroenNoten\LaravelAdminLte\Helpers\preloaderHelper')
 
-@if($layoutHelper->isLayoutTopnavEnabled())
+@php( $useTopNav = session('ui_layout', 'sidebar') === 'topnav' )
+
+@if($useTopNav)
     @php( $def_container_class = 'container' )
 @else
     @php( $def_container_class = 'container-fluid' )

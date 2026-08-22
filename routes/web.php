@@ -274,3 +274,11 @@ Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
         // Route::get('clientes/{cliente}', [App\Http\Controllers\Admin\ClienteEcommerceController::class, 'show'])->name('clientes.show');
     });
 });
+
+// Preferencia del tema de la barra lateral (claro/oscuro)
+Route::post('admin/sidebar-theme/toggle', [App\Http\Controllers\Admin\SidebarThemeController::class, 'toggle'])
+    ->name('admin.sidebar-theme.toggle');
+
+// Preferencias de la interfaz (panel Customize)
+Route::post('admin/ui-settings', [App\Http\Controllers\Admin\UiSettingsController::class, 'store'])
+    ->name('admin.ui-settings.store');

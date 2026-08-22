@@ -9,7 +9,7 @@
 @endif
 
 <a href="{{ $dashboard_url }}"
-    @if($layoutHelper->isLayoutTopnavEnabled())
+    @if(session('ui_layout', 'sidebar') === 'topnav')
         class="navbar-brand {{ config('adminlte.classes_brand') }}"
     @else
         class="brand-link {{ config('adminlte.classes_brand') }}"
