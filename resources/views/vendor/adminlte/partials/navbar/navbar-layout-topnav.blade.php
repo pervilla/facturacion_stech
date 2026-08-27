@@ -24,31 +24,35 @@
             <ul class="nav navbar-nav">
                 @foreach ($adminlte->menu('sidebar') as $item)
 
+                    {{-- Header items --}}
                     @if(isset($item['header']))
                         <li class="nav-item topnav-header">
                             <span class="nav-text">
-                                {{ is_string($item) ? $item : $item['header'] }}
+                                {{ $item['header'] }}
                             </span>
                         </li>
                     @elseif(isset($item['submenu']))
+                        {{-- Submenu items --}}
                         <li class="nav-item dropdown">
                             <a href="#" class="nav-link dropdown-toggle {{ $item['class'] ?? '' }}"
                                data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                @isset($item['icon'])
+                                @if(isset($item['icon']))
                                     <i class="{{ $item['icon'] }}"></i>
-                                @endisset
+                                @endif
                                 <span class="ml-1">{{ $item['text'] }}</span>
                             </a>
                             <div class="dropdown-menu">
                                 @foreach ($item['submenu'] as $sub)
                                     @if(isset($sub['header']))
-                                        <div class="dropdown-header">{{ is_string($sub) ? $sub : $sub['header'] }}</div>
+                                        <div class="dropdown-header">
+                                            {{ $sub['header'] }}
+                                        </div>
                                     @else
                                         <a class="dropdown-item {{ $sub['class'] ?? '' }}" href="{{ $sub['href'] }}"
-                                           @isset($sub['target']) target="{{ $sub['target'] }}" @endisset>
-                                            @isset($sub['icon'])
+                                           @if(isset($sub['target'])) target="{{ $sub['target'] }}" @endif>
+                                            @if(isset($sub['icon']))
                                                 <i class="{{ $sub['icon'] }} mr-1"></i>
-                                            @endisset
+                                            @endif
                                             {{ $sub['text'] }}
                                         </a>
                                     @endif
@@ -56,12 +60,13 @@
                             </div>
                         </li>
                     @else
+                        {{-- Regular menu items --}}
                         <li class="nav-item">
                             <a href="{{ $item['href'] }}" class="nav-link {{ $item['class'] ?? '' }}"
-                               @isset($item['target']) target="{{ $item['target'] }}" @endisset>
-                                @isset($item['icon'])
+                               @if(isset($item['target'])) target="{{ $item['target'] }}" @endif>
+                                @if(isset($item['icon']))
                                     <i class="{{ $item['icon'] }}"></i>
-                                @endisset
+                                @endif
                                 <span class="ml-1">{{ $item['text'] }}</span>
                             </a>
                         </li>

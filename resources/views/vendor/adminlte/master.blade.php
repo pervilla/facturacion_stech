@@ -83,6 +83,7 @@
     $uiDensity = session('ui_density', 'comfortable');
     $uiLayout = session('ui_layout', 'sidebar');
     $uiContainer = session('ui_container', 'fluid');
+    $uiSidebarTheme = session('ui_sidebar_theme', 'light');
 
     $uiBodyClasses = ' density-' . $uiDensity;
     if ($uiTheme === 'dark') {
@@ -96,7 +97,7 @@
     if ($uiContainer === 'boxed') {
         $uiBodyClasses .= ' layout-boxed';
     }
-    if (session('adminlte_sidebar_theme') === 'light') {
+    if ($uiSidebarTheme === 'light') {
         $uiBodyClasses .= ' sidebar-light';
     }
 @endphp
@@ -135,6 +136,26 @@
 
     {{-- Custom Scripts --}}
     @yield('adminlte_js')
+
+    {{-- TopNav nested dropdowns (submenus) support --}}
+    <script>
+        (function () {
+            var $body = $('body');
+            if (!$body.hasClass('layout-top-nav')) {
+                return;
+            }
+            // Show/hide nested submenus on hover
+            $body.on('mouseenter', '.dropdown-submenu', function (e) {
+                e.stopPropagation();
+                $(this).children('.dropdown-menu').addClass('show');
+                $(this).children('.dropdown-toggle').attr('aria-expanded', 'true');
+            });
+            $body.on('mouseleave', '.dropdown-submenu', function (e) {
+                $(this).children('.dropdown-menu').removeClass('show');
+                $(this).children('.dropdown-toggle').attr('aria-expanded', 'false');
+            });
+        })();
+    </script>
 
 </body>
 

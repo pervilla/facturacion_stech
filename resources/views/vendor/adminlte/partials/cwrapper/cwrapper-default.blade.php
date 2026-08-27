@@ -3,11 +3,7 @@
 
 @php( $useTopNav = session('ui_layout', 'sidebar') === 'topnav' )
 
-@if($useTopNav)
-    @php( $def_container_class = 'container' )
-@else
-    @php( $def_container_class = 'container-fluid' )
-@endif
+@php( $def_container_class = session('ui_container', 'fluid') === 'boxed' ? 'container' : 'container-fluid' )
 
 {{-- Default Content Wrapper --}}
 <div class="{{ $layoutHelper->makeContentWrapperClasses() }}">

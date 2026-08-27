@@ -1,10 +1,11 @@
-{{-- Panel Customize (tema, densidad, layout, contenedor) --}}
+{{-- Panel Customize (tema, densidad, layout, contenedor, color de barra lateral) --}}
 
 @php
     $uiTheme = session('ui_theme', 'light');
     $uiDensity = session('ui_density', 'comfortable');
     $uiLayout = session('ui_layout', 'sidebar');
     $uiContainer = session('ui_container', 'fluid');
+    $uiSidebarTheme = session('ui_sidebar_theme', 'light');
 @endphp
 
 {{-- Backdrop --}}
@@ -59,6 +60,15 @@
             <div class="customize-options" data-key="container">
                 <button type="button" class="customize-option" data-value="fluid">Fluid</button>
                 <button type="button" class="customize-option" data-value="boxed">Boxed</button>
+            </div>
+        </div>
+
+        {{-- Color de barra lateral --}}
+        <div class="customize-section">
+            <div class="customize-label">Sidebar Color</div>
+            <div class="customize-options" data-key="sidebar_theme">
+                <button type="button" class="customize-option" data-value="light">Light</button>
+                <button type="button" class="customize-option" data-value="dark">Dark</button>
             </div>
         </div>
 
@@ -119,7 +129,8 @@
             theme: '{{ $uiTheme }}',
             density: '{{ $uiDensity }}',
             layout: '{{ $uiLayout }}',
-            container: '{{ $uiContainer }}'
+            container: '{{ $uiContainer }}',
+            sidebar_theme: '{{ $uiSidebarTheme }}'
         };
 
         // Marcar las opciones activas.
@@ -158,6 +169,13 @@
 
         const applyContainer = () => {
             body.classList.toggle('layout-boxed', state.container === 'boxed');
+        };
+
+        const applySidebarTheme = () => {
+            body.classList.remove('sidebar-light');
+            if (state.sidebar_theme === 'light') {
+                body.classList.add('sidebar-light');
+            }
         };
 
         // Persistir las preferencias en la sesion del servidor.
@@ -201,6 +219,8 @@
                     persist();
                     window.location.reload();
                     return;
+                } else if (key === 'sidebar_theme') {
+                    applySidebarTheme();
                 }
 
                 persist();
@@ -221,6 +241,7 @@
         applyTheme();
         applyDensity();
         applyContainer();
+        applySidebarTheme();
     });
 </script>
 @endpush

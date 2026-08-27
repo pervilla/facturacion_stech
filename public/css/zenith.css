@@ -1547,6 +1547,9 @@ body.layout-top-nav .navbar-nav .nav-link {
     color: var(--zt-text);
     font-size: .875rem;
     border-radius: 8px;
+    padding: .5rem .75rem;
+    margin: 0 .25rem;
+    transition: var(--zt-transition);
 }
 
 body.layout-top-nav .navbar-nav .nav-link:hover {
@@ -1559,6 +1562,7 @@ body.layout-top-nav .navbar-nav .nav-link.active {
 
 body.layout-top-nav .navbar-nav .nav-link i {
     opacity: .85;
+    margin-right: .5rem;
 }
 
 body.layout-top-nav .navbar .topnav-header .nav-text {
@@ -1571,6 +1575,64 @@ body.layout-top-nav .navbar .topnav-header .nav-text {
     color: var(--zt-muted);
 }
 
+/* Allow horizontal scrolling for long menus */
+body.layout-top-nav .navbar-collapse {
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: .5rem;
+}
+
+/* Top-level navbar dropdown items */
+body.layout-top-nav .navbar-nav {
+    position: relative;
+    z-index: 1030;
+}
+
+body.layout-top-nav .dropdown {
+    position: relative;
+}
+
+body.layout-top-nav .nav-item > .dropdown-menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 1030;
+    margin-top: 0.25rem;
+    background: var(--zt-card-bg);
+    border: 1px solid var(--zt-border);
+    border-radius: var(--zt-radius-lg);
+    box-shadow: var(--zt-shadow-xl);
+    padding: 0.5rem 0;
+    min-width: 220px;
+    max-width: 340px;
+}
+
+body.layout-top-nav .dropdown-item {
+    padding: .5rem 1.25rem;
+    font-size: .875rem;
+}
+
+body.layout-top-nav .dropdown-header {
+    padding: .5rem 1.25rem;
+    font-size: .72rem;
+    text-transform: uppercase;
+    letter-spacing: .8px;
+    font-weight: 600;
+    color: var(--zt-muted);
+}
+
+/* Nested submenu (2nd and 3rd levels) */
+body.layout-top-nav .dropdown-submenu {
+    position: relative;
+}
+
+body.layout-top-nav .dropdown-submenu > .dropdown-menu {
+    top: 0;
+    left: 100%;
+    margin-top: -0.4rem;
+    margin-left: 0.1rem;
+    border-radius: var(--zt-radius-lg);
+}
+
 /* Neutralizar las clases fijas del config cuando se usa topnav */
 body.layout-top-nav.layout-fixed .wrapper {
     height: auto;
@@ -1581,14 +1643,23 @@ body.layout-top-nav.layout-fixed .main-sidebar {
     position: absolute;
 }
 
-/* Dropdown con submenu (por si el menu llegara a tener 3 niveles) */
-.dropdown-submenu {
-    position: relative;
+/* ============ SIDEBAR COLOR ============ */
+.customize-option[data-value="light"] {
+    border-color: #e5e5e5;
+    color: #666;
 }
 
-.dropdown-submenu > .dropdown-menu {
-    top: 0;
-    left: 100%;
-    margin-top: -6px;
-    border-radius: 8px;
+.customize-option[data-value="light"].active {
+    background: #e5e5e5;
+    color: #333;
+}
+
+.customize-option[data-value="dark"] {
+    border-color: #343a40;
+    color: #adb5bd;
+}
+
+.customize-option[data-value="dark"].active {
+    background: #343a40;
+    color: #fff;
 }

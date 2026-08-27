@@ -10,10 +10,11 @@ class UiSettingsController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'theme'     => 'sometimes|in:light,dark,system',
-            'density'   => 'sometimes|in:compact,comfortable,spacious',
-            'layout'    => 'sometimes|in:sidebar,topnav',
-            'container' => 'sometimes|in:fluid,boxed',
+            'theme'         => 'sometimes|in:light,dark,system',
+            'density'       => 'sometimes|in:compact,comfortable,spacious',
+            'layout'        => 'sometimes|in:sidebar,topnav',
+            'container'     => 'sometimes|in:fluid,boxed',
+            'sidebar_theme' => 'sometimes|in:light,dark',
         ]);
 
         foreach ($validated as $key => $value) {

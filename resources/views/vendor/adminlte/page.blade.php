@@ -22,12 +22,12 @@
             @include('adminlte::partials.common.preloader')
         @endif
 
-        {{-- Top Navbar --}}
-        @if($useTopNav)
-            @include('adminlte::partials.navbar.navbar-layout-topnav')
-        @else
-            @include('adminlte::partials.navbar.navbar')
-        @endif
+{{-- Top Navbar --}}
+         @if($useTopNav)
+             @include('layouts.navbar-layout-topnav')
+         @else
+             @include('adminlte::partials.navbar.navbar')
+         @endif
 
         {{-- Left Main Sidebar --}}
         @if(!$useTopNav)

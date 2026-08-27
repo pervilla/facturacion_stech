@@ -56,7 +56,7 @@
         @endforeach
 
         {{-- Toggle del tema de la barra lateral (claro/oscuro) --}}
-        @include('admin.partials.sidebar-theme-toggle')
+        {{-- @include('admin.partials.sidebar-theme-toggle') --}}
 
         {{-- Panel Customize --}}
         @include('admin.partials.customize-trigger')
