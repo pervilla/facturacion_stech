@@ -28,7 +28,7 @@ class ComprobantesController extends Controller
     {
         $user = auth()->user();
         // Si es admin, ve todos los almacenes. Si no, solo los suyos.
-        if ($user->hasAnyRole(['admin', 'Administrador'])) {
+        if ($user->hasRole('admin')) {
             $data['almacenes'] = Almacene::where('alm_estado', 1)->get();
         } else {
             $data['almacenes'] = $user->almacenes()->where('alm_estado', 1)->get();
@@ -48,7 +48,7 @@ class ComprobantesController extends Controller
             ->whereIn('tipo_documento_id', [1, 3, 100]);
 
         // Si no es admin, filtramos solo los comprobantes de sus almacenes permitidos
-        if (! $user->hasAnyRole(['admin', 'Administrador'])) {
+        if (! $user->hasRole('admin')) {
             $almacenesIds = $user->almacenes()->pluck('almacenes.alm_id')->toArray();
             $query->whereIn('alm_id', $almacenesIds);
         }
@@ -549,7 +549,7 @@ class ComprobantesController extends Controller
             ->with('tipoDocumento');
 
         // Si no es admin, filtramos las estadísticas por sus almacenes permitidos
-        if (! $user->hasAnyRole(['admin', 'Administrador'])) {
+        if (! $user->hasRole('admin')) {
             $almacenesIds = $user->almacenes()->pluck('almacenes.alm_id')->toArray();
             $comprobantes->whereIn('alm_id', $almacenesIds);
         }

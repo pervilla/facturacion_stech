@@ -18,8 +18,24 @@ class ProductosController extends Controller
 {
     public function index()
     {
-        $data['categorias'] = Categorium::all();
+        $data['categorias'] = Categorium::where('cat_estado', 1)
+            ->orderBy('cat_orden')
+            ->orderBy('cat_nombre')
+            ->get();
         $data['medidas'] = Medida::active()->get();
+        $data['padres'] = Producto::whereNull('prod_padre_id')
+            ->where('prod_estado', 1)
+            ->where('prod_es_insumo', 0)
+            ->orderBy('prod_nombre')
+            ->get(['prod_id', 'prod_nombre', 'prod_categoria_id']);
+
+        $data['padres_json'] = $data['padres']->map(function ($padre) {
+            return [
+                'id' => $padre->prod_id,
+                'nombre' => $padre->prod_nombre,
+                'categoria' => $padre->prod_categoria_id,
+            ];
+        })->values();
 
         return view('admin.almacen.productos.index', $data);
     }
@@ -28,6 +44,7 @@ class ProductosController extends Controller
     {
         $query = Producto::with([
             'categoria',
+            'padre',
             'unidades.medida',
             'productoAlmacen.almacene',
         ])
@@ -37,6 +54,9 @@ class ProductosController extends Controller
                 'productos.prod_codigo',
                 'productos.prod_estado',
                 'productos.prod_categoria_id',
+                'productos.prod_padre_id',
+                'productos.prod_presentacion',
+                'productos.prod_orden',
                 'productos.prod_es_insumo',
                 'productos.prod_venta_rapida',
                 'productos.prod_cantidad_minima',
@@ -89,7 +109,20 @@ class ProductosController extends Controller
 
         return DataTables::of($query)
             ->addColumn('categoria', function ($producto) {
-                return optional($producto->categoria)->cat_nombre ?? 'Sin categoría';
+                $nombre = optional($producto->categoria)->cat_nombre ?? 'Sin categoría';
+                if ($producto->padre) {
+                    return $nombre.'<br><small class="text-muted">Modelo: '.e($producto->padre->prod_nombre).'</small>';
+                }
+
+                return $nombre;
+            })
+            ->addColumn('producto_display', function ($producto) {
+                $nombre = e($producto->prod_nombre);
+                if ($producto->prod_presentacion) {
+                    $nombre .= ' <span class="badge badge-info">'.e($producto->prod_presentacion).'</span>';
+                }
+
+                return $nombre;
             })
             ->addColumn('unidades_formateadas', function ($producto) {
                 return $producto->unidades->map(function ($unidad) {
@@ -139,7 +172,7 @@ class ProductosController extends Controller
             ->setRowId(function ($producto) {
                 return 'row_' . $producto->prod_id;
             })
-            ->rawColumns(['unidades_formateadas', 'stock_formateado', 'estado_formateado', 'action'])
+            ->rawColumns(['categoria', 'producto_display', 'unidades_formateadas', 'stock_formateado', 'estado_formateado', 'action'])
             ->toJson();
     }
 
@@ -155,7 +188,37 @@ class ProductosController extends Controller
             'unidades' => 'nullable|array',
             'es_insumo' => 'nullable|string', // Cambiado a string para manejar "on"
             'venta_rapida' => 'nullable|string', // Cambiado a string para manejar "on"
+            'prod_padre_id' => 'nullable|integer|exists:productos,prod_id',
+            'presentacion' => 'nullable|string|max:100',
+            'orden' => 'nullable|integer',
         ]);
+
+        $prodId = $request->prod_id ? (int) $request->prod_id : null;
+        $padreId = $request->filled('prod_padre_id') ? (int) $request->prod_padre_id : null;
+
+        if ($padreId) {
+            if ($prodId && $padreId === $prodId) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Un producto no puede ser variante de sí mismo',
+                ], 422);
+            }
+
+            $padre = Producto::find($padreId);
+            if (!$padre || $padre->prod_padre_id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'El producto padre debe ser un producto modelo (sin padre)',
+                ], 422);
+            }
+
+            if ($prodId && Producto::where('prod_padre_id', $prodId)->exists()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Este producto ya tiene variantes; no puede convertirse en variante',
+                ], 422);
+            }
+        }
 
         // Generate a product code if not provided (for new products)
         $codigo = $request->prod_codigo ?: 'PROD-'.strtoupper(Str::random(6));
@@ -171,6 +234,9 @@ class ProductosController extends Controller
                 'prod_nombre' => $request->descripcion,
                 'prod_codigo' => $codigo,
                 'prod_categoria_id' => $request->categoria,
+                'prod_padre_id' => $padreId,
+                'prod_presentacion' => $request->presentacion ?: null,
+                'prod_orden' => (int) ($request->orden ?? 0),
                 'prod_stock' => $request->stock,
                 'prod_cantidad_minima' => $request->minimo,
                 'prod_estado' => $request->estado,
@@ -252,8 +318,9 @@ class ProductosController extends Controller
         // Limpiar caracteres no alfanuméricos pero conservar "Ñ" y "ñ"
         $searchTerm = preg_replace('/[^A-Za-z0-9 ñÑ]/', '', $searchTerm);
 
-        // Query para buscar productos
-        $query = Producto::with(['unidades.medida', 'productoAlmacen.almacene']); // Cargar relaciones
+        // Query para buscar productos (solo vendibles: con unidades de medida)
+        $query = Producto::with(['unidades.medida', 'productoAlmacen.almacene'])
+            ->whereHas('unidades'); // Cargar relaciones
 
         // Filter by prod_es_insumo if present
         if ($request->has('prod_es_insumo')) {
@@ -310,7 +377,7 @@ class ProductosController extends Controller
             'prod_id' => 'required|integer|exists:productos,prod_id',
         ]);
 
-        $producto = Producto::with(['unidades', 'categoria'])
+        $producto = Producto::with(['unidades', 'categoria', 'padre'])
             ->find($request->prod_id);
 
         return response()->json([

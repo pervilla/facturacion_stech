@@ -12,11 +12,11 @@
 <div class="customize-backdrop" id="customizeBackdrop"></div>
 
 {{-- Panel lateral --}}
-<div class="customize-panel" id="customizePanel">
+<div class="customize-panel" id="customizePanel" role="dialog" aria-modal="true" aria-labelledby="customizeTitle">
     <div class="customize-header">
         <div>
-            <h5 class="customize-title">Customize</h5>
-            <p class="customize-subtitle">Personaliza tu experiencia</p>
+            <h5 class="customize-title" id="customizeTitle">Personalizar</h5>
+            <p class="customize-subtitle">Ajusta la apariencia de tu panel</p>
         </div>
         <button type="button" class="customize-close" id="customizeClose" aria-label="Cerrar">
             <i class="fas fa-times"></i>
@@ -27,48 +27,48 @@
 
         {{-- Tema --}}
         <div class="customize-section">
-            <div class="customize-label">Theme</div>
+            <div class="customize-label">Tema</div>
             <div class="customize-options" data-key="theme">
-                <button type="button" class="customize-option" data-value="light">Light</button>
-                <button type="button" class="customize-option" data-value="dark">Dark</button>
-                <button type="button" class="customize-option" data-value="system">System</button>
+                <button type="button" class="customize-option" data-value="light" aria-pressed="false">Claro</button>
+                <button type="button" class="customize-option" data-value="dark" aria-pressed="false">Oscuro</button>
+                <button type="button" class="customize-option" data-value="system" aria-pressed="false">Sistema</button>
             </div>
         </div>
 
         {{-- Densidad --}}
         <div class="customize-section">
-            <div class="customize-label">Density</div>
+            <div class="customize-label">Densidad</div>
             <div class="customize-options" data-key="density">
-                <button type="button" class="customize-option" data-value="compact">Compact</button>
-                <button type="button" class="customize-option" data-value="comfortable">Comfortable</button>
-                <button type="button" class="customize-option" data-value="spacious">Spacious</button>
+                <button type="button" class="customize-option" data-value="compact" aria-pressed="false">Compacto</button>
+                <button type="button" class="customize-option" data-value="comfortable" aria-pressed="false">Cómodo</button>
+                <button type="button" class="customize-option" data-value="spacious" aria-pressed="false">Espacioso</button>
             </div>
         </div>
 
-        {{-- Layout --}}
+        {{-- Diseño --}}
         <div class="customize-section">
-            <div class="customize-label">Layout</div>
+            <div class="customize-label">Diseño</div>
             <div class="customize-options" data-key="layout">
-                <button type="button" class="customize-option" data-value="sidebar">Sidebar</button>
-                <button type="button" class="customize-option" data-value="topnav">Top Nav</button>
+                <button type="button" class="customize-option" data-value="sidebar" aria-pressed="false">Lateral</button>
+                <button type="button" class="customize-option" data-value="topnav" aria-pressed="false">Superior</button>
             </div>
         </div>
 
         {{-- Contenedor --}}
         <div class="customize-section">
-            <div class="customize-label">Container</div>
+            <div class="customize-label">Contenedor</div>
             <div class="customize-options" data-key="container">
-                <button type="button" class="customize-option" data-value="fluid">Fluid</button>
-                <button type="button" class="customize-option" data-value="boxed">Boxed</button>
+                <button type="button" class="customize-option" data-value="fluid" aria-pressed="false">Fluido</button>
+                <button type="button" class="customize-option" data-value="boxed" aria-pressed="false">Encajonado</button>
             </div>
         </div>
 
-        {{-- Color de barra lateral --}}
+        {{-- Color del menu lateral --}}
         <div class="customize-section">
-            <div class="customize-label">Sidebar Color</div>
+            <div class="customize-label">Color del menú lateral</div>
             <div class="customize-options" data-key="sidebar_theme">
-                <button type="button" class="customize-option" data-value="light">Light</button>
-                <button type="button" class="customize-option" data-value="dark">Dark</button>
+                <button type="button" class="customize-option" data-value="light" aria-pressed="false">Claro</button>
+                <button type="button" class="customize-option" data-value="dark" aria-pressed="false">Oscuro</button>
             </div>
         </div>
 
@@ -137,9 +137,9 @@
 
         document.querySelectorAll('.customize-options').forEach((groupEl) => {
             groupEl.querySelectorAll('.customize-option').forEach((btn) => {
-                if (btn.dataset.value === state[groupEl.dataset.key]) {
-                    btn.classList.add('active');
-                }
+                const active = btn.dataset.value === state[groupEl.dataset.key];
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
             });
         });
 
@@ -205,8 +205,10 @@
                 const key = groupEl.dataset.key;
                 groupEl.querySelectorAll('.customize-option').forEach((b) => {
                     b.classList.remove('active');
+                    b.setAttribute('aria-pressed', 'false');
                 });
                 btn.classList.add('active');
+                btn.setAttribute('aria-pressed', 'true');
                 state[key] = btn.dataset.value;
 
                 if (key === 'theme') {

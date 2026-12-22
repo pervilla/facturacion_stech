@@ -410,8 +410,9 @@ Route::group(['middleware' => ['auth', 'role:admin']], function () {
     Route::controller(CategoriaController::class)->group(function () {
         Route::get('categoria', 'index');
         Route::post('categoria/list', 'list');
-        Route::get('categoria/list-simple', 'list');
+        Route::get('categoria/list-simple', 'listSimple');
         Route::post('categoria/store', 'store')->name('categoria.store');
+        Route::post('categoria/delete', 'destroy')->name('categoria.destroy');
     });
     Route::controller(MedidaController::class)->group(function () {
         Route::get('medida', 'index');

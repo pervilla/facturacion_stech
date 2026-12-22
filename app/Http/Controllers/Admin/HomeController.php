@@ -53,7 +53,7 @@ class HomeController extends Controller
             ]);
         }
         // Si el usuario es administrador, muestra la pantalla avanzada
-        if ($user->hasAnyRole(['admin', 'Administrador'])) {
+        if ($user->hasRole('admin')) {
             return view('home');
         }
 

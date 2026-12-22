@@ -158,6 +158,36 @@
                             }
                         </style>
 
+                        <div class="form-group">
+                            <label for="prod_padre_id">Producto modelo (Nivel 2)</label>
+                            <select class="form-control form-control-sm select2" name="prod_padre_id" id="prod_padre_id">
+                                <option value="">Sin modelo (producto independiente / modelo)</option>
+                                @foreach ($padres as $padre)
+                                    <option value="{{ $padre->prod_id }}" data-categoria="{{ $padre->prod_categoria_id }}">
+                                        {{ $padre->prod_nombre }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <small class="form-text text-muted">Se muestran los modelos de la categoría seleccionada. Si es una presentación de un modelo, selecciónalo aquí.</small>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="presentacion">Presentación / Tamaño</label>
+                                    <input type="text" class="form-control form-control-sm" name="presentacion"
+                                        id="presentacion" placeholder="Ej: Ø 18, Porción, 1/4 Kilo">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="orden">Orden POS</label>
+                                    <input type="number" class="form-control form-control-sm" name="orden"
+                                        id="orden" min="0" value="0">
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-group">
@@ -244,6 +274,43 @@
                 allowClear: true
             });
 
+            const modelosPadres = @json($padres_json);
+
+            function filtrarModelosPorCategoria(categoriaId, seleccionado) {
+                const select = $('#prod_padre_id');
+                const valorActual = seleccionado !== undefined && seleccionado !== null
+                    ? String(seleccionado)
+                    : String(select.val() || '');
+
+                select.empty();
+                select.append(new Option('Sin modelo (producto independiente / modelo)', ''));
+
+                modelosPadres.forEach(function(modelo) {
+                    if (!categoriaId || String(modelo.categoria) === String(categoriaId)) {
+                        const opcion = new Option(modelo.nombre, modelo.id);
+                        $(opcion).attr('data-categoria', modelo.categoria);
+                        select.append(opcion);
+                    }
+                });
+
+                const existe = select.find('option').filter(function() {
+                    return String($(this).val()) === valorActual;
+                }).length > 0;
+
+                select.val(existe ? valorActual : '').trigger('change');
+            }
+
+            $('#categoria').on('change', function() {
+                filtrarModelosPorCategoria($(this).val());
+            });
+
+            $('#prod_padre_id').on('change', function() {
+                const categoriaPadre = $(this).find('option:selected').data('categoria');
+                if (categoriaPadre && !$('#categoria').val()) {
+                    $('#categoria').val(String(categoriaPadre)).trigger('change');
+                }
+            });
+
             // Variable para almacenar el filtro actual
             let currentFilter = '';
 
@@ -264,7 +331,7 @@
                         className: 'text-center'
                     },
                     {
-                        data: 'prod_nombre',
+                        data: 'producto_display',
                         name: 'prod_nombre'
                     },
                     {
@@ -485,6 +552,10 @@
                 $('#unidades-container').empty();
                 $('.form-control').prop('disabled', false);
                 $('#prod_id').val('');
+                $('#categoria').val('').trigger('change');
+                filtrarModelosPorCategoria('', '');
+                $('#presentacion').val('');
+                $('#orden').val(0);
                 unidadCounter = 0;
             });
 
@@ -504,6 +575,10 @@
                 $('#estado').val(data.prod_estado);
                 $('#es_insumo').prop('checked', data.prod_es_insumo == 1);
                 $('#venta_rapida').prop('checked', data.prod_venta_rapida == 1);
+                filtrarModelosPorCategoria(data.prod_categoria_id, data.prod_padre_id || '');
+                $('#prod_padre_id').trigger('change');
+                $('#presentacion').val(data.prod_presentacion || '');
+                $('#orden').val(data.prod_orden || 0);
 
                 // Limpiar unidades
                 $('#unidades-container').empty();
@@ -534,12 +609,6 @@
 
                 if (!$('#categoria').val()) {
                     toastr.error('Debe seleccionar una categoría');
-                    return;
-                }
-
-                // Validar que al menos haya una unidad
-                if ($('.unidad-item').length === 0) {
-                    toastr.error('Debe agregar al menos una unidad de medida');
                     return;
                 }
 

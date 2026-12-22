@@ -1,96 +1,121 @@
 @extends('adminlte::page')
-@section('title', 'Categorias')
+@section('title', 'Categorías')
 
 @section('content_header')
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="h3 mb-0"><i class="fas fa-tags text-primary mr-2"></i>Categorías / Familias</h1>
+            <small class="text-muted">Nivel 1 del catálogo del POS: orden, visibilidad y estado</small>
+        </div>
+    </div>
 @stop
 
 @section('content')
-    <!-- Main content -->
     <div class="content">
         <div class="container-fluid">
-            <div style="height: 5px;"></div>
             <div class="row">
                 <div class="col-lg-8">
                     <div class="card card-primary card-outline">
                         <div class="card-header">
-                            <h3 class="card-title">Productos</h3>
-                            <div class="card-tools align-items-end"></div>
+                            <h3 class="card-title">Listado de Categorías</h3>
                         </div>
                         <div class="card-body table-responsive">
-                            <table id="lista_categorias" class="table table-bordered">
-                                <thead>
+                            <table id="lista_categorias" class="table table-hover table-striped table-sm">
+                                <thead class="thead-light">
                                     <tr>
-                                        <th>ID</th>
-                                        <th>DESCRIPCION</th>
-                                        <th></th>
+                                        <th width="50">ID</th>
+                                        <th>Categoría</th>
+                                        <th width="70" class="text-center">Orden</th>
+                                        <th width="100" class="text-center">En POS</th>
+                                        <th width="110" class="text-center">Estado</th>
+                                        <th width="120">Función</th>
+                                        <th width="90" class="text-center">Modelos</th>
+                                        <th width="130" class="text-center">Acciones</th>
                                     </tr>
                                 </thead>
                                 <tbody></tbody>
                             </table>
                         </div>
                     </div>
-                    <!-- /.card -->
                 </div>
-                <div class="col-lg-4 formulario">
-                    <form id="frm_producto">
 
-                        {{-- Themes + icons --}}
-                        <x-adminlte-button id="nuevo" type="reset" class="btn-sm bg-gradient-success mb-3"
-                            label="Nuevo" icon="fa fa-plus-circle" />
-                        <x-adminlte-button id="guardar" class="btn-sm bg-gradient-info mb-3" label="Guardar"
-                            icon="fa fa-save" />
+                <div class="col-lg-4">
+                    <div class="card card-outline card-info">
+                        <div class="card-header">
+                            <h3 class="card-title" id="form-title">Nueva Categoría</h3>
+                        </div>
+                        <form id="frm_categoria">
+                            <div class="card-body">
+                                <input type="hidden" id="cat_id" name="cat_id">
 
-                        {{-- With prepend slot --}}
-                        <x-adminlte-input name="Id" label="Id" placeholder="Id Producto"
-                            label-class="text-lightblue" igroup-size="sm">
-                            <x-slot name="prependSlot">
-                                <div class="input-group-text">
-                                    <i class="fas fa-hashtag text-lightblue"></i>
+                                <div class="form-group">
+                                    <label for="descripcion">Nombre de la categoría</label>
+                                    <input type="text" class="form-control form-control-sm" id="descripcion"
+                                        name="descripcion" maxlength="100" placeholder="Ej: Tortas, Kekes..." required>
                                 </div>
-                            </x-slot>
-                        </x-adminlte-input>
 
-                        {{-- With append slot, number type and sm size --}}
-                        <x-adminlte-input name="descripcion" label="Descripcion" placeholder="Descripción Prod/Serv"
-                            igroup-size="sm">
-                            <x-slot name="prependSlot">
-                                <div class="input-group-text">
-                                    <i class="fa fa-cubes"></i>
+                                <div class="row">
+                                    <div class="col-6">
+                                        <div class="form-group">
+                                            <label for="orden">Orden en POS</label>
+                                            <input type="number" class="form-control form-control-sm" id="orden"
+                                                name="orden" min="0" max="9999" value="0">
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="form-group">
+                                            <label for="mostrar_pos">Mostrar en POS</label>
+                                            <select class="form-control form-control-sm" id="mostrar_pos"
+                                                name="mostrar_pos">
+                                                <option value="1">Sí</option>
+                                                <option value="0">No (oculta)</option>
+                                            </select>
+                                        </div>
+                                    </div>
                                 </div>
-                            </x-slot>
-                        </x-adminlte-input>
 
-                        {{-- Example with placeholder (for Select) --}}
-                        <x-adminlte-select name="estado" label="Estado" label-class="text-lightblue" igroup-size="sm">
-                            <x-slot name="prependSlot">
-                                <div class="input-group-text bg-gradient-info col-xs-3">
-                                    <i class="fas fa-car-side"></i>
+                                <div class="row">
+                                    <div class="col-6">
+                                        <div class="form-group">
+                                            <label for="estado">Estado</label>
+                                            <select class="form-control form-control-sm" id="estado" name="estado">
+                                                <option value="1">Habilitado</option>
+                                                <option value="0">Deshabilitado</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="form-group">
+                                            <label for="funcion">Función</label>
+                                            <select class="form-control form-control-sm" id="funcion" name="funcion">
+                                                <option value="0">Ventas / POS</option>
+                                                <option value="1">Uso interno</option>
+                                            </select>
+                                        </div>
+                                    </div>
                                 </div>
-                            </x-slot>
-                            <x-adminlte-options :options="['Deshabilitado','Habilitado']" placeholder="Seleccione una Opción..." />
-                        </x-adminlte-select>
-                        {{-- Example with placeholder (for Select) --}}
-                        <x-adminlte-select name="funcion" label="Funcion" label-class="text-lightblue" igroup-size="sm">
-                            <x-slot name="prependSlot">
-                                <div class="input-group-text bg-gradient-info col-xs-3">
-                                    <i class="fa fa-clipboard"></i>
-                                </div>
-                            </x-slot>
-                            <x-adminlte-options :options="['Ventas','Uso Interno']" placeholder="Seleccione una Opción..." />
-                        </x-adminlte-select>
-                    </form>
+
+                                <small class="form-text text-muted mb-2">
+                                    Las categorías ocultas en POS no muestran sus productos en el punto de venta.
+                                </small>
+                            </div>
+                            <div class="card-footer">
+                                <button type="button" id="nuevo" class="btn btn-sm btn-default">
+                                    <i class="fas fa-plus-circle"></i> Nuevo
+                                </button>
+                                <button type="button" id="guardar" class="btn btn-sm btn-primary float-right">
+                                    <i class="fas fa-save"></i> Guardar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
-                <!-- /.col-md-6 -->
             </div>
-            <!-- /.row -->
         </div>
-        <!-- /.container-fluid -->
     </div>
-    <!-- /.content -->
 @stop
 
 @section('css')
-    <!--link rel="stylesheet" href="/css/admin_custom.css"-->
     <style>
         .dataTables_filter {
             float: right;
@@ -100,13 +125,11 @@
             float: left;
         }
     </style>
-
 @stop
-@section('plugins.Daterangepicker', true)
+
 @section('plugins.Datatables', true)
-@section('plugins.DatatablesPlugins', true)
-@section('plugins.Inputmask', true)
 @section('plugins.Toastr', true)
+@section('plugins.Sweetalert2', true)
 
 @section('js')
     <script>
@@ -123,91 +146,201 @@
                 ajax: {
                     url: "{{ url('admin/categoria/list') }}",
                     dataType: "json",
-                    type: "POST",
-                    headers: {
-                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                    }
+                    type: "POST"
                 },
                 columns: [{
-                        data: 'cat_id'
+                        data: 'cat_id',
+                        className: 'text-center'
                     },
                     {
                         data: 'cat_nombre'
                     },
                     {
-                        data: 'cat_estado',
-                        render: function(data, type, row, meta) {
-                            icon= row.cat_estado==0?"fa fa-times-circle text-danger":"fa fa-check text-success";
-                            var mas =
-                                '<button id="ver_producto" class="btn btn-outline-link text-success" ><i class="fa fa-eye"></i></button>';
-                            var men =
-                                '<button id="editar_producto" class="btn btn-outline-link text-primary"><i class="fa fa-edit"></i></button>';
-                            var eli =
-                                '<button class="btn btn-outline-link "><i class="'+icon+'"></i></button>';
-                            return mas + men + eli
+                        data: 'cat_orden',
+                        className: 'text-center'
+                    },
+                    {
+                        data: 'cat_mostrar_pos',
+                        className: 'text-center',
+                        render: function(data) {
+                            return Number(data) === 1 ?
+                                '<span class="badge badge-success">Sí</span>' :
+                                '<span class="badge badge-secondary">No</span>';
                         }
                     },
+                    {
+                        data: 'cat_estado',
+                        className: 'text-center',
+                        render: function(data) {
+                            return Number(data) === 1 ?
+                                '<span class="badge badge-success">Habilitado</span>' :
+                                '<span class="badge badge-danger">Deshabilitado</span>';
+                        }
+                    },
+                    {
+                        data: 'cat_funcion',
+                        render: function(data) {
+                            return Number(data) === 1 ? 'Uso interno' : 'Ventas / POS';
+                        }
+                    },
+                    {
+                        data: 'modelos_count',
+                        className: 'text-center'
+                    },
+                    {
+                        data: 'acciones',
+                        orderable: false,
+                        searchable: false,
+                        className: 'text-center'
+                    }
                 ],
-                fnRowCallback: function(nRow, aData, iDisplayIndex, iDisplayIndexFull) {
-                switch (aData.cat_estado) {
-                    case 0:
-                        $(nRow).addClass('bg-dark');
-                        break;
-                    default:
+                order: [
+                    [4, 'desc'],
+                    [2, 'asc'],
+                    [1, 'asc']
+                ],
+                pageLength: 10,
+                language: {
+                    processing: "Actualizando...",
+                    paginate: {
+                        first: "Primero",
+                        last: "Último",
+                        next: "Siguiente",
+                        previous: "Anterior"
+                    },
+                    info: "Mostrando _START_ a _END_ de _TOTAL_ registros",
+                    infoEmpty: "No hay registros",
+                    emptyTable: "No hay categorías"
                 }
-                return nRow;
-            },
-                dom: 'Bfrtip',
-
-
             });
-            $('#lista_categorias tbody').on('click', 'button', function() {});
-            $('#busqueda').keydown(function(event) {
-                var keyCode = (event.keyCode ? event.keyCode : event.which);
-                if (keyCode == 13) {
-                    $('#buscar').trigger('click');
+
+            function limpiarFormulario() {
+                $('#frm_categoria')[0].reset();
+                $('#cat_id').val('');
+                $('#orden').val(0);
+                $('#mostrar_pos').val('1');
+                $('#estado').val('1');
+                $('#funcion').val('0');
+            }
+
+            function habilitarFormulario(habilitar) {
+                $('#frm_categoria .form-control').prop('disabled', !habilitar);
+            }
+
+            function cargarFormulario(data, soloLectura) {
+                limpiarFormulario();
+                $('#cat_id').val(data.cat_id);
+                $('#descripcion').val(data.cat_nombre);
+                $('#orden').val(data.cat_orden ?? 0);
+                $('#mostrar_pos').val(Number(data.cat_mostrar_pos) === 1 ? '1' : '0');
+                $('#estado').val(Number(data.cat_estado) === 1 ? '1' : '0');
+                $('#funcion').val(Number(data.cat_funcion) === 1 ? '1' : '0');
+                habilitarFormulario(!soloLectura);
+                $('#form-title').text(soloLectura ? 'Ver Categoría' : 'Editar Categoría');
+            }
+
+            $('#nuevo').on('click', function() {
+                limpiarFormulario();
+                habilitarFormulario(true);
+                $('#form-title').text('Nueva Categoría');
+                $('#descripcion').focus();
+            });
+
+            $('#lista_categorias tbody').on('click', '.btn-view', function() {
+                cargarFormulario(dtable.row($(this).parents('tr')).data(), true);
+            });
+
+            $('#lista_categorias tbody').on('click', '.btn-edit', function() {
+                cargarFormulario(dtable.row($(this).parents('tr')).data(), false);
+                $('#descripcion').focus();
+            });
+
+            $('#lista_categorias tbody').on('click', '.btn-delete', function() {
+                var data = dtable.row($(this).parents('tr')).data();
+
+                Swal.fire({
+                    title: '¿Eliminar categoría?',
+                    text: 'Se eliminará "' + data.cat_nombre + '"',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Sí, eliminar',
+                    cancelButtonText: 'Cancelar'
+                }).then(function(result) {
+                    if (!result.isConfirmed) {
+                        return;
+                    }
+
+                    $.ajax({
+                        url: "{{ url('admin/categoria/delete') }}",
+                        method: 'POST',
+                        data: {
+                            cat_id: data.cat_id
+                        },
+                        success: function(response) {
+                            if (response.success) {
+                                toastr.success(response.message);
+                                dtable.ajax.reload(null, false);
+                            } else {
+                                toastr.error(response.message || 'No se pudo eliminar');
+                            }
+                        },
+                        error: function(xhr) {
+                            const message = xhr.responseJSON && xhr.responseJSON.message ?
+                                xhr.responseJSON.message :
+                                'No se pudo eliminar la categoría';
+                            toastr.error(message);
+                        }
+                    });
+                });
+            });
+
+            $('#guardar').on('click', function() {
+                if (!$('#descripcion').val().trim()) {
+                    toastr.error('El nombre de la categoría es requerido');
+                    return;
                 }
-            });
-            $('#lista_categorias tbody').on('click', '#ver_producto', function() {
-                var data = dtable.row($(this).parents('tr')).data();
-                $(".formulario .form-control").prop("disabled", true);
-                $("#Id").val(data.cat_id);
-                $("#descripcion").val(data.cat_nombre);
-                $("#estado").val(data.cat_estado).change();
-                $("#funcion").val(data.cat_funcion).change();
-            });
-            $('#lista_categorias tbody').on('click', '#editar_producto', function() {
-                var data = dtable.row($(this).parents('tr')).data();
-                $(".formulario .form-control").prop("disabled", false);
-                $("#Id").val(data.cat_id).prop("disabled", true);
-                $("#descripcion").val(data.cat_nombre);
-                $("#estado").val(data.cat_estado).change();
-                $("#funcion").val(data.cat_funcion).change();
-            });
 
-            $("#buscar").click(function() {
-                dtable.ajax.reload();
-            });
-
-            $("#nuevo").click(function() {
-                $(".formulario .form-control").prop("disabled", false);
-                $("#Id").val('').prop("disabled", true);
-            });
-
-            $("#guardar").click(function() {
-                console.log($("#Id").val());
-                cat_id=$("#Id").val();
                 $.ajax({
                     url: "{{ url('admin/categoria/store') }}",
-                    method: 'post',
-                    data: $("#frm_producto").serialize() + "&cat_id=" + cat_id + "_token={{ csrf_token() }}",
-                    success: function(data) {
-                        dtable.ajax.reload();
+                    method: 'POST',
+                    data: {
+                        cat_id: $('#cat_id').val(),
+                        descripcion: $('#descripcion').val(),
+                        orden: $('#orden').val(),
+                        mostrar_pos: $('#mostrar_pos').val(),
+                        estado: $('#estado').val(),
+                        funcion: $('#funcion').val()
+                    },
+                    beforeSend: function() {
+                        $('#guardar').prop('disabled', true)
+                            .html('<i class="fas fa-spinner fa-spin"></i> Guardando...');
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            toastr.success(response.message);
+                            dtable.ajax.reload(null, false);
+                            limpiarFormulario();
+                            habilitarFormulario(true);
+                            $('#form-title').text('Nueva Categoría');
+                        } else {
+                            toastr.error(response.message || 'No se pudo guardar');
+                        }
+                    },
+                    error: function(xhr) {
+                        if (xhr.responseJSON && xhr.responseJSON.errors) {
+                            Object.values(xhr.responseJSON.errors).forEach(function(errores) {
+                                toastr.error(errores[0]);
+                            });
+                        } else {
+                            toastr.error('No se pudo guardar la categoría');
+                        }
+                    },
+                    complete: function() {
+                        $('#guardar').prop('disabled', false)
+                            .html('<i class="fas fa-save"></i> Guardar');
                     }
                 });
-
             });
-
         });
     </script>
 @stop

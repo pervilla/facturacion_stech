@@ -201,6 +201,226 @@
                 padding: 1px 5px;
             }
         }
+
+        /* ═══════════════════════════════════════════
+               POS CATÁLOGO 3 NIVELES — MÓVIL FIRST
+               ═══════════════════════════════════════════ */
+        .pos-models-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 10px;
+            padding: 4px 2px 10px;
+        }
+
+        .pos-model-card {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: space-between;
+            min-height: 108px;
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #fff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+            text-align: left;
+            cursor: pointer;
+            transition: box-shadow .15s ease, transform .12s ease, border-color .12s ease;
+            width: 100%;
+        }
+
+        .pos-model-card:hover,
+        .pos-model-card:active {
+            border-color: #bfdbfe;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, .14);
+            transform: translateY(-1px);
+        }
+
+        .pos-model-name {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.25;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .pos-model-meta {
+            font-size: 0.68rem;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        .pos-model-price {
+            margin-top: 8px;
+            font-size: 0.82rem;
+            font-weight: 800;
+            color: #2563eb;
+            background: #eff6ff;
+            border-radius: 8px;
+            padding: 2px 8px;
+        }
+
+        .pos-model-price:empty {
+            display: none;
+        }
+
+        .pos-sheet-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, .45);
+            z-index: 1050;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity .2s ease, visibility .2s ease;
+        }
+
+        .pos-sheet-backdrop.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .pos-sheet {
+            position: fixed;
+            left: 50%;
+            bottom: 0;
+            width: min(560px, 100%);
+            max-height: 75vh;
+            display: flex;
+            flex-direction: column;
+            background: #fff;
+            border-radius: 18px 18px 0 0;
+            box-shadow: 0 -8px 30px rgba(15, 23, 42, .22);
+            z-index: 1051;
+            transform: translate(-50%, 105%);
+            transition: transform .24s cubic-bezier(.22, 1, .36, 1);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        .pos-sheet.show {
+            transform: translate(-50%, 0);
+        }
+
+        .pos-sheet-handle {
+            width: 42px;
+            height: 4px;
+            border-radius: 999px;
+            background: #cbd5e1;
+            margin: 8px auto 2px;
+            flex: 0 0 auto;
+        }
+
+        .pos-sheet-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 16px 10px;
+            border-bottom: 1px solid #e2e8f0;
+            flex: 0 0 auto;
+        }
+
+        .pos-sheet-title {
+            font-size: 1rem;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        .pos-sheet-subtitle {
+            font-size: 0.75rem;
+            color: #64748b;
+        }
+
+        .pos-sheet-close {
+            border: none;
+            background: #f1f5f9;
+            color: #475569;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex: 0 0 auto;
+        }
+
+        .pos-sheet-body {
+            overflow-y: auto;
+            padding: 10px 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .pos-variant-btn {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            width: 100%;
+            min-height: 52px;
+            padding: 10px 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #fff;
+            cursor: pointer;
+            text-align: left;
+            transition: background .12s ease, border-color .12s ease;
+        }
+
+        .pos-variant-btn:hover,
+        .pos-variant-btn:active {
+            background: #eff6ff;
+            border-color: #bfdbfe;
+        }
+
+        .pos-variant-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .pos-variant-name {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #1e293b;
+        }
+
+        .pos-variant-sub {
+            font-size: 0.72rem;
+            color: #64748b;
+        }
+
+        .pos-variant-price {
+            font-size: 0.9rem;
+            font-weight: 800;
+            color: #2563eb;
+            white-space: nowrap;
+        }
+
+        body.pos-sheet-open {
+            overflow: hidden;
+        }
+
+        @media (max-width: 576px) {
+            .pos-models-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 8px;
+            }
+
+            .pos-model-card {
+                min-height: 102px;
+                padding: 10px;
+            }
+
+            .pos-model-name {
+                font-size: 0.78rem;
+            }
+        }
     </style>
 @stop
 
@@ -260,7 +480,7 @@
                                     <div class="card-tools">
                                         <div class="input-group input-group-sm">
                                             <input type="text" name="search" class="form-control float-right"
-                                                placeholder="Buscar..." data-search>
+                                                placeholder="Buscar sabor o producto..." data-search>
                                             <div class="input-group-append">
                                                 <button type="submit" class="btn btn-default">
                                                     <i class="fas fa-search"></i>
@@ -279,8 +499,8 @@
                                     </div>
                                 </div>
 
-                                <!-- Filtro de Categorías -->
-                                <div class="card-body pt-0 pb-0" id="category-filter-wrapper" style="display: none;">
+                                <!-- Nivel 1: Filtro de Categorías / Familias -->
+                                <div class="card-body pt-0 pb-0" id="category-filter-wrapper">
                                     <div class="category-filter-container">
                                         <div class="category-chip active" data-filter="all">Todos</div>
                                         @foreach ($categorias as $categoria)
@@ -291,40 +511,13 @@
                                     </div>
                                 </div>
 
-                                <div class="filter-container row">
-                                    @foreach ($productos as $producto)
-                                        <div class="filtr-item col-xl-2 col-md-3 col-sm-4 col-6"
-                                            data-category="{{ $producto->prod_categoria_id }}"
-                                            data-search-text="{{ mb_strtolower($producto->prod_nombre) }} {{ $producto->unidades->take(2)->map(function ($u) {return mb_strtolower($u->medida->medida_nombre ?? '');})->join(' ') }}">
-                                            <div class="card-product">
-                                                {{-- Título del producto --}}
-                                                <button type="button" class="producto-title"
-                                                    data-producto-id="{{ $producto->prod_id }}" data-toggle="tooltip"
-                                                    title="{{ $producto->prod_nombre }}">
-                                                    {{ Str::limit($producto->prod_nombre, 35, '') }}
-                                                </button>
-
-                                                {{-- Botones de unidad --}}
-                                                <div class="unidades-container">
-                                                    @foreach ($producto->unidades->take(2) as $unidad)
-                                                        <button type="button" class="unidad-btn"
-                                                            data-producto-id="{{ $producto->prod_id }}"
-                                                            data-medida-id="{{ $unidad->medida_id }}"
-                                                            data-costo="{{ $unidad->costo }}">
-                                                            <span class="unidad-label">
-                                                                <i
-                                                                    class="fas {{ $unidad->medida->icono ?? 'fa-cube' }}"></i>
-                                                                {{ Str::limit($unidad->medida->medida_nombre, 3, '') }}
-                                                            </span>
-                                                            <span class="unidad-price">
-                                                                S/{{ number_format($unidad->precio, 2) }}
-                                                            </span>
-                                                        </button>
-                                                    @endforeach
-                                                </div>
-                                            </div>
-                                        </div>
-                                    @endforeach
+                                <!-- Nivel 2: Modelos y Nivel 3: Presentaciones (bottom sheet) -->
+                                <div class="card-body pt-2">
+                                    <div id="pos-empty-state" class="text-center text-muted py-5" style="display: none;">
+                                        <i class="fas fa-search fa-2x mb-2"></i>
+                                        <p class="mb-0">No hay productos para mostrar</p>
+                                    </div>
+                                    <div id="pos-models-grid" class="pos-models-grid"></div>
                                 </div>
                             </div>
                         </div>
@@ -554,13 +747,28 @@
             </div>
         </div>
     </div>
+
+    <!-- Bottom sheet de presentaciones (Nivel 3) -->
+    <div id="pos-sheet-backdrop" class="pos-sheet-backdrop"></div>
+    <div id="pos-variant-sheet" class="pos-sheet" role="dialog" aria-modal="true" aria-labelledby="pos-sheet-title">
+        <div class="pos-sheet-handle"></div>
+        <div class="pos-sheet-header">
+            <div>
+                <div id="pos-sheet-title" class="pos-sheet-title"></div>
+                <div id="pos-sheet-subtitle" class="pos-sheet-subtitle"></div>
+            </div>
+            <button type="button" class="pos-sheet-close" id="pos-sheet-close" aria-label="Cerrar">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div id="pos-sheet-body" class="pos-sheet-body"></div>
+    </div>
 @stop
 
 
 @section('plugins.Bootstrapdatepicker', true)
 @section('plugins.Datatables', true)
 @section('plugins.DatatablesPlugin', true)
-@section('plugins.Filterizr', true)
 @section('plugins.Select2', true)
 @section('plugins.Stepper', true)
 @section('plugins.SweetSwal.fire2', true)
@@ -624,10 +832,11 @@
                 }
 
                 // Calculate values
-                const total = quantity * unitPrice * factorConversion;
-                const igv = total - (total / (1 + {{ session('igv') }}));
-                const subtotal = total - igv;
-                const precio_base = unitPrice / (1 + {{ session('igv') }});
+                const igvRate = {{ session('igv') }};
+                const total = Math.round(quantity * unitPrice * factorConversion * 100) / 100;
+                const igv = Math.round((total - (total / (1 + igvRate))) * 100) / 100;
+                const subtotal = Math.round((total - igv) * 100) / 100;
+                const precio_base = Math.round((unitPrice / (1 + igvRate)) * 100) / 100;
 
                 return {
                     cantidad: quantity,
@@ -696,7 +905,8 @@
                             `<input type='text' id='IMP_${row.producto_id}' data-id='${row.producto_id}' data-local='${row.comprobante_id}' class='form-control form-control-sm rowImporte' style='width:60px;' value='${row.importe}'>`
                     },
                     {
-                        data: 'igv'
+                        data: 'igv',
+                        render: (data) => (parseFloat(data) || 0).toFixed(2)
                     },
                     {
                         data: 'total',
@@ -740,26 +950,197 @@
             $('#btn-agregar-producto').on('click', openProductModal);
             $(document).on('keydown', function(event) {
                 if (event.key === "Escape") {
+                    if ($('#pos-variant-sheet').hasClass('show')) {
+                        cerrarPosSheet();
+                        event.preventDefault();
+                        return;
+                    }
                     openProductModal();
                     event.preventDefault();
                 }
             });
 
-            // Initialize Filterizr
-            const filterizr = new Filterizr('.filter-container', {
-                gutterPixels: 3,
-                layout: 'sameSize'
+            // ============================================
+            // CATÁLOGO POS DE 3 NIVELES
+            // Nivel 1: categoría/familia | Nivel 2: modelo | Nivel 3: presentación
+            // ============================================
+            const posCatalogo = @json($catalogo_pos);
+            const posModelosById = {};
+            posCatalogo.forEach(function(modelo) {
+                posModelosById[modelo.id] = modelo;
             });
+
+            let currentCategory = 'all';
+            let currentSearch = '';
+
+            function normalizePosText(str) {
+                return (str || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            }
+
+            function escapePosHtml(str) {
+                return $('<div>').text(str == null ? '' : str).html();
+            }
+
+            function rangoPreciosModelo(modelo) {
+                let min = null;
+                let max = null;
+                (modelo.variantes || []).forEach(function(variante) {
+                    (variante.unidades || []).forEach(function(unidad) {
+                        const precio = Number(unidad.precio);
+                        if (min === null || precio < min) {
+                            min = precio;
+                        }
+                        if (max === null || precio > max) {
+                            max = precio;
+                        }
+                    });
+                });
+                return { min: min, max: max };
+            }
+
+            function contarOpcionesModelo(modelo) {
+                let total = 0;
+                (modelo.variantes || []).forEach(function(variante) {
+                    total += (variante.unidades || []).length;
+                });
+                return total;
+            }
+
+            function modeloCoincideBusqueda(modelo) {
+                if (!currentSearch) {
+                    if (currentCategory !== 'all' && String(modelo.categoria_id) !== String(currentCategory)) {
+                        return false;
+                    }
+                    return true;
+                }
+
+                // Al buscar se consulta todo el catálogo sin limitar a la categoría activa
+                let texto = normalizePosText(modelo.nombre + ' ' + (modelo.categoria_nombre || ''));
+                (modelo.variantes || []).forEach(function(variante) {
+                    texto += ' ' + normalizePosText(variante.nombre + ' ' + (variante.presentacion || ''));
+                    (variante.unidades || []).forEach(function(unidad) {
+                        texto += ' ' + normalizePosText(unidad.medida_nombre);
+                    });
+                });
+                return texto.indexOf(currentSearch) !== -1;
+            }
+
+            function renderPosCatalogo() {
+                const grid = $('#pos-models-grid');
+                grid.empty();
+                let visibles = 0;
+
+                posCatalogo.forEach(function(modelo) {
+                    if (!modeloCoincideBusqueda(modelo)) {
+                        return;
+                    }
+
+                    const precios = rangoPreciosModelo(modelo);
+                    const totalVariantes = (modelo.variantes || []).length;
+                    let meta = '';
+                    if (modelo.tiene_variantes) {
+                        meta = totalVariantes > 1 ? totalVariantes + ' presentaciones' : (modelo.variantes[0].presentacion || '1 presentación');
+                    }
+
+                    let precioTexto = '';
+                    if (precios.min !== null) {
+                        precioTexto = (precios.max !== precios.min ? 'Desde S/ ' : 'S/ ') + precios.min.toFixed(2);
+                    }
+
+                    const card = $('<button type="button" class="pos-model-card"></button>')
+                        .attr('data-model-id', modelo.id)
+                        .append($('<span class="pos-model-name"></span>').text(modelo.nombre))
+                        .append($('<span class="pos-model-meta"></span>').text(meta))
+                        .append($('<span class="pos-model-price"></span>').text(precioTexto));
+
+                    grid.append(card);
+                    visibles++;
+                });
+
+                $('#pos-empty-state').toggle(visibles === 0);
+            }
+
+            function abrirPosSheet(modelo) {
+                $('#pos-sheet-title').text(modelo.nombre);
+                $('#pos-sheet-subtitle').text(modelo.categoria_nombre || 'Selecciona una presentación');
+
+                const body = $('#pos-sheet-body').empty();
+                const nombreModeloNorm = normalizePosText(modelo.nombre);
+
+                (modelo.variantes || []).forEach(function(variante) {
+                    const unidades = variante.unidades || [];
+                    if (!unidades.length) {
+                        return;
+                    }
+
+                    const nombreVarianteNorm = normalizePosText(variante.nombre);
+                    const tieneVariasUnidades = unidades.length > 1;
+
+                    unidades.forEach(function(unidad) {
+                        const titulo = variante.presentacion || variante.nombre;
+                        let subtitulo = '';
+                        if (tieneVariasUnidades) {
+                            subtitulo = unidad.medida_nombre || '';
+                        } else if (variante.presentacion && nombreVarianteNorm.indexOf(nombreModeloNorm) !== 0) {
+                            subtitulo = variante.nombre;
+                        }
+
+                        const btn = $('<button type="button" class="pos-variant-btn"></button>')
+                            .attr('data-model-id', modelo.id)
+                            .attr('data-variant-id', variante.id)
+                            .attr('data-medida-id', unidad.medida_id);
+
+                        const info = $('<span class="pos-variant-info"></span>')
+                            .append($('<span class="pos-variant-name"></span>').text(titulo));
+                        if (subtitulo) {
+                            info.append($('<span class="pos-variant-sub"></span>').text(subtitulo));
+                        }
+
+                        btn.append(info)
+                            .append($('<span class="pos-variant-price"></span>').text('S/ ' + Number(unidad.precio).toFixed(2)));
+
+                        body.append(btn);
+                    });
+                });
+
+                $('#pos-sheet-backdrop, #pos-variant-sheet').addClass('show');
+                $('body').addClass('pos-sheet-open');
+            }
+
+            function cerrarPosSheet() {
+                $('#pos-sheet-backdrop, #pos-variant-sheet').removeClass('show');
+                $('body').removeClass('pos-sheet-open');
+            }
+
+            function agregarVariantePos(variante, unidad) {
+                if (!unidad) {
+                    return;
+                }
+
+                let nombre = variante.nombre;
+                if (variante.presentacion && normalizePosText(nombre).indexOf(normalizePosText(variante.presentacion)) === -1) {
+                    nombre += ' (' + variante.presentacion + ')';
+                }
+
+                addProductToList(
+                    variante.id,
+                    nombre,
+                    unidad.precio,
+                    unidad.medida_id,
+                    unidad.factor_conversion || 1,
+                    unidad.costo,
+                    variante.categoria_id
+                );
+            }
+
+            renderPosCatalogo();
 
             // Category filter click handler
             $('.category-chip').on('click', function() {
-                // Update active state
                 $('.category-chip').removeClass('active');
                 $(this).addClass('active');
-
-                // Apply filter
-                const filterValue = $(this).data('filter');
-                filterizr.filter(filterValue);
+                currentCategory = String($(this).data('filter'));
+                renderPosCatalogo();
             });
 
             // Toggle filter visibility
@@ -767,6 +1148,53 @@
                 $('#category-filter-wrapper').slideToggle(200);
                 $(this).toggleClass('active');
             });
+
+            // Model card click: abre presentaciones o agrega directo si es independiente
+            $(document).on('click', '.pos-model-card', function() {
+                const modelo = posModelosById[$(this).data('model-id')];
+                if (!modelo) {
+                    return;
+                }
+
+                if (contarOpcionesModelo(modelo) === 1) {
+                    const variante = (modelo.variantes || [])[0];
+                    const unidad = variante && (variante.unidades || [])[0];
+                    if (variante && unidad) {
+                        agregarVariantePos(variante, unidad);
+                    }
+                    return;
+                }
+
+                abrirPosSheet(modelo);
+            });
+
+            // Presentación/unidad seleccionada desde bottom sheet
+            $(document).on('click', '.pos-variant-btn', function() {
+                const modelo = posModelosById[$(this).data('model-id')];
+                const variantId = $(this).data('variant-id');
+                const medidaId = $(this).data('medida-id');
+                if (!modelo) {
+                    return;
+                }
+
+                const variante = (modelo.variantes || []).find(function(v) {
+                    return String(v.id) === String(variantId);
+                });
+                if (!variante) {
+                    return;
+                }
+
+                const unidad = (variante.unidades || []).find(function(u) {
+                    return String(u.medida_id) === String(medidaId);
+                }) || (variante.unidades || [])[0];
+
+                if (unidad) {
+                    agregarVariantePos(variante, unidad);
+                    cerrarPosSheet();
+                }
+            });
+
+            $('#pos-sheet-close, #pos-sheet-backdrop').on('click', cerrarPosSheet);
 
             // Product search table
             const prod_table = $('#buscador_productos').DataTable({
@@ -837,7 +1265,7 @@
             });
 
             // Add product to list functionality
-            function addProductToList(productId, productName, unitPrice, unitId, factorConversion, costo) {
+            function addProductToList(productId, productName, unitPrice, unitId, factorConversion, costo, categoriaId) {
                 const existingItem = dtableReque.rows().data().filter(row => row.producto_id == productId && row
                     .unidad_id == unitId)[0];
 
@@ -854,7 +1282,7 @@
                             producto_id: productId,
                             descripcion: productName,
                             comprobante_id: {{ $comprobante_id }},
-                            categoria_id: {{ $producto->prod_categoria_id }},
+                            categoria_id: categoriaId || 0,
                             unidad_id: unitId,
                             tipo_igv_id: {{ session('tipo_igv_id') }},
                             ...itemData
@@ -1073,6 +1501,7 @@
                     unidadConMenorFactor.medida_id,
                     unidadConMenorFactor.factor_conversion,
                     unidadConMenorFactor.costo,
+                    rowData.prod_categoria_id,
                 );
 
                 $('#modal-producto').modal('hide');
@@ -1093,6 +1522,7 @@
                         unidadConMenorFactor.medida_id,
                         unidadConMenorFactor.factor_conversion,
                         unidadConMenorFactor.costo,
+                        rowData.prod_categoria_id,
                     );
 
                     $('#modal-producto').modal('hide');
@@ -1340,46 +1770,16 @@
             $("#cpguarda_print").click(() => saveComprobante('print'));
             $("#cpguarda_pdf").click(() => saveComprobante('pdf'));
 
-            // Product selection from card view
-            $(document).on('click', '.producto-title', function() {
-                const productId = $(this).data('producto-id');
-                const productName = $(this).attr('title');
-                const cardProduct = $(this).closest('.card-product');
-                const firstUnitBtn = cardProduct.find('.unidad-btn').first();
-                const unitId = firstUnitBtn.data('medida-id');
-                const costo = firstUnitBtn.data('costo');
-                const unitPrice = parseFloat(firstUnitBtn.find('.unidad-price').text().replace('S/', '').trim());
-
-                addProductToList(productId, productName, unitPrice, unitId, 1, costo);
-            });
-
-            $(document).on('click', '.unidad-btn', function() {
-                const productId = $(this).data('producto-id');
-                const unitId = $(this).data('medida-id');
-                const costo = $(this).data('costo');
-                const productName = $(this).closest('.card-product').find('.producto-title').attr('title');
-                const unitPrice = parseFloat($(this).find('.unidad-price').text().replace('S/', '').trim());
-
-                addProductToList(productId, productName, unitPrice, unitId, 1, costo);
-            });
-
-            // Realtime product search with debounce
+            // Realtime product search with debounce (catálogo POS)
             let searchTimeout;
             $('[data-search]').on('input', function() {
-                const searchTerm = $(this).val().toLowerCase();
+                const searchTerm = normalizePosText($(this).val());
 
                 clearTimeout(searchTimeout);
                 searchTimeout = setTimeout(() => {
-                    $('.filtr-item').each(function() {
-                        const searchText = $(this).attr('data-search-text') || '';
-
-                        if (searchText.includes(searchTerm)) {
-                            $(this).show();
-                        } else {
-                            $(this).hide();
-                        }
-                    });
-                }, 250); // 250ms delay
+                    currentSearch = searchTerm;
+                    renderPosCatalogo();
+                }, 200);
             });
 
             // Handle document type change

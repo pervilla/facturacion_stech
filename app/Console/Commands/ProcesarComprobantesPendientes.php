@@ -47,6 +47,15 @@ class ProcesarComprobantesPendientes extends Command
             ->where('fecha_de_emision', '>=', now()->subDays($dias))
             ->with(['entidadComercial', 'items']);
 
+        // Excluir comprobantes con rechazo definitivo de SUNAT (1032 y códigos 2xxx)
+        $query->where(function ($q) {
+            $q->whereNull('cod_sunat')
+              ->orWhere(function ($q2) {
+                  $q2->where('cod_sunat', '!=', 1032)
+                     ->whereNotBetween('cod_sunat', [2000, 3999]);
+              });
+        });
+
         if (!$force) {
             // Solo comprobantes que no han sido enviados exitosamente
             $query->where(function ($q) {

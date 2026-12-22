@@ -64,13 +64,76 @@ class PosController extends Controller
         $almacen = \App\Models\Almacene::with('empresa')->find($almacenId);
         $posAutorizacionPrecio = $almacen->empresa->pos_autorizacion_precio ?? true;
 
-        // Obtener productos que no son insumos
-        $productos = Producto::where('prod_estado', '1')
+        // Nivel 2: modelos (productos sin padre) con sus variantes (Nivel 3) y unidades
+        $productos = Producto::where('prod_estado', 1)
             ->where('prod_es_insumo', 0)
-            ->where('prod_venta_rapida', 1)
-            ->whereHas('unidades') // Solo productos con unidades de medida
-            ->with('unidades.medida')
+            ->whereNull('prod_padre_id')
+            ->where(function ($q) {
+                $q->where('prod_venta_rapida', 1)
+                    ->orWhereHas('variantes', function ($v) {
+                        $v->where('prod_venta_rapida', 1)
+                            ->where('prod_estado', 1)
+                            ->where('prod_es_insumo', 0);
+                    });
+            })
+            ->where(function ($q) {
+                $q->whereHas('unidades')
+                    ->orWhereHas('variantes', function ($v) {
+                        $v->where('prod_venta_rapida', 1)
+                            ->where('prod_estado', 1)
+                            ->where('prod_es_insumo', 0)
+                            ->whereHas('unidades');
+                    });
+            })
+            ->with([
+                'categoria',
+                'unidades.medida',
+                'variantes' => function ($q) {
+                    $q->where('prod_venta_rapida', 1)
+                        ->where('prod_estado', 1)
+                        ->where('prod_es_insumo', 0)
+                        ->with('unidades.medida');
+                },
+            ])
+            ->orderBy('prod_orden')
+            ->orderBy('prod_nombre')
             ->get();
+
+        $catalogo = $productos->map(function ($producto) {
+            $variantes = $producto->variantes->map(function ($variante) use ($producto) {
+                return $this->formatearVariantePos($variante, $producto);
+            })->filter(function ($variante) {
+                return count($variante['unidades']) > 0;
+            })->values();
+
+            if ($variantes->isEmpty()) {
+                $variantes = collect([$this->formatearVariantePos($producto, $producto)]);
+            }
+
+            return [
+                'id' => $producto->prod_id,
+                'nombre' => $producto->prod_nombre,
+                'categoria_id' => $producto->prod_categoria_id,
+                'categoria_nombre' => optional($producto->categoria)->cat_nombre,
+                'tiene_variantes' => $producto->variantes->isNotEmpty(),
+                'variantes' => $variantes->values(),
+            ];
+        })->filter(function ($modelo) {
+            return collect($modelo['variantes'])->some(function ($variante) {
+                return count($variante['unidades']) > 0;
+            });
+        })->values();
+
+        $categoriaIds = $catalogo->pluck('categoria_id')->filter()->unique()->values();
+        $categorias = $categoriaIds->isEmpty()
+            ? collect()
+            : Categorium::whereIn('cat_id', $categoriaIds)
+                ->where('cat_funcion', '0')
+                ->visiblePos()
+                ->where('cat_estado', 1)
+                ->orderBy('cat_orden')
+                ->orderBy('cat_nombre')
+                ->get();
 
         $data = [
             'comprobante_id' => $comprobante_id,
@@ -82,16 +145,35 @@ class PosController extends Controller
                 ->get(),
             'tipo_clientes' => TipoCliente::all(),
             'grupos_clientes' => GrupoCliente::where('activo', true)->get(),
-            'productos' => $productos, // Enviar productos filtrados
-            'categorias' => Categorium::where('cat_funcion', '0')
-                ->whereHas('productos', function($q) {
-                    $q->where('prod_venta_rapida', 1);
-                })
-                ->get(),
+            'productos' => $productos,
+            'catalogo_pos' => $catalogo,
+            'categorias' => $categorias,
             'pos_autorizacion_precio' => $posAutorizacionPrecio
         ];
 
         return view('admin.pos.index', $data);
+    }
+
+    private function formatearVariantePos(Producto $variante, Producto $modelo)
+    {
+        return [
+            'id' => $variante->prod_id,
+            'nombre' => $variante->prod_nombre,
+            'presentacion' => $variante->prod_presentacion,
+            'categoria_id' => $modelo->prod_categoria_id,
+            'categoria_nombre' => optional($modelo->categoria)->cat_nombre,
+            'nombre_modelo' => $modelo->prod_nombre,
+            'unidades' => $variante->unidades->map(function ($unidad) {
+                return [
+                    'medida_id' => $unidad->medida_id,
+                    'medida_nombre' => optional($unidad->medida)->medida_nombre ?? 'UND',
+                    'icono' => optional($unidad->medida)->icono ?? 'fa-cube',
+                    'precio' => (float) $unidad->precio,
+                    'costo' => (float) $unidad->costo,
+                    'factor_conversion' => (float) $unidad->factor_conversion,
+                ];
+            })->values(),
+        ];
     }
 
     public function listprod(Request $request)

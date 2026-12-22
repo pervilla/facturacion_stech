@@ -37,6 +37,8 @@ class Producto extends Model
         'prod_cantidad_minima' => 'int',
         'prod_estado' => 'int',
         'prod_categoria_id' => 'int',
+        'prod_padre_id' => 'int',
+        'prod_orden' => 'int',
     ];
 
     protected $fillable = [
@@ -46,6 +48,9 @@ class Producto extends Model
         'prod_cantidad_minima',
         'prod_estado',
         'prod_categoria_id',
+        'prod_padre_id',
+        'prod_presentacion',
+        'prod_orden',
         'prod_es_insumo',
         'prod_venta_rapida',
         'created_at',
@@ -79,6 +84,23 @@ class Producto extends Model
     public function categoria()
     {
         return $this->belongsTo(Categorium::class, 'prod_categoria_id', 'cat_id');
+    }
+
+    public function padre()
+    {
+        return $this->belongsTo(Producto::class, 'prod_padre_id', 'prod_id');
+    }
+
+    public function variantes()
+    {
+        return $this->hasMany(Producto::class, 'prod_padre_id', 'prod_id')
+            ->orderBy('prod_orden')
+            ->orderBy('prod_nombre');
+    }
+
+    public function scopeModelos($query)
+    {
+        return $query->whereNull('prod_padre_id');
     }
 
     // Añadir estos métodos a la clase Producto

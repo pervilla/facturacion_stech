@@ -229,12 +229,17 @@ class SunatIntegration
             // Acumular el impuesto real del item
             $totalImpuestos += floatval($item->igv);
 
+            $cantidad = floatval($item->cantidad);
+            $mtoValorUnitario = $cantidad > 0
+                ? floatval($item->subtotal) / $cantidad
+                : floatval($item->precio_base);
+
             $sale = (new SaleDetail)
                 ->setCodProducto($item->producto_id ?? $item->id)
                 ->setUnidad($unidadMedida) // Usar el código de unidad correcto
                 ->setDescripcion($this->sanitizeDescription($item->descripcion))
-                ->setCantidad(floatval($item->cantidad))
-                ->setMtoValorUnitario(floatval($item->precio_base))
+                ->setCantidad($cantidad)
+                ->setMtoValorUnitario($mtoValorUnitario)
                 ->setMtoValorVenta(floatval($item->subtotal))
                 ->setMtoBaseIgv(floatval($item->subtotal))
                 ->setPorcentajeIgv(floatval($igvRate * 100))
@@ -322,13 +327,17 @@ class SunatIntegration
         $errorCode = is_numeric($error->getCode()) ? (int) $error->getCode() : 500;
         $errorMessage = $error->getMessage();
 
-        // 1032: El comprobante ya esta informado y se encuentra en estado ACEPTADO
-        // 1033: El comprobante fue aceptado anteriormente
-        // O si el mensaje contiene "ha sido aceptada" (para boletas)
-        if ($errorCode == 1032 || $errorCode == 1033 || 
-            str_contains(strtolower($errorMessage), 'ya esta informado') ||
-            str_contains(strtolower($errorMessage), 'ha sido aceptada')) {
-            
+        // 1033: El comprobante fue aceptado anteriormente.
+        // OJO: 1032 puede significar "ya informado y en estado anulado o rechazado",
+        // por eso solo se considera aceptado si el mensaje lo indica.
+        $errorLower = strtolower($errorMessage);
+        $esAceptado = $errorCode == 1033
+            || str_contains($errorLower, 'ha sido aceptada')
+            || str_contains($errorLower, 'fue aceptado')
+            || (str_contains($errorLower, 'ya esta informado') && str_contains($errorLower, 'aceptad'));
+
+        if ($esAceptado) {
+
             $comprobante->update([
                 'cod_sunat' => 0, // Reset to 0 (Success)
                 'enviado_sunat' => 1,

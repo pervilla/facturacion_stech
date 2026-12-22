@@ -383,13 +383,11 @@ return [
             'icon' => 'fas fa-fw fa-shopping-cart',
             'can' => 'ecommerce.gestionar',
             'submenu' => [
-                ['text' => 'Tienda Online', 'icon' => 'fas fa-fw fa-shopping-cart text-success', 'can' => 'ecommerce.gestionar', 'submenu' => [
-                    ['text' => 'Dashboard', 'url' => 'admin/ecommerce/dashboard', 'icon' => 'fas fa-fw fa-tachometer-alt text-primary'],
-                    ['text' => 'Productos', 'url' => 'admin/ecommerce/productos', 'icon' => 'fas fa-fw fa-box text-primary'],
-                    ['text' => 'Categorías', 'url' => 'admin/ecommerce/categorias', 'icon' => 'fas fa-fw fa-tags text-info'],
-                    ['text' => 'Pedidos', 'url' => 'admin/ecommerce/pedidos', 'icon' => 'fas fa-fw fa-clipboard-list text-warning'],
-                    ['text' => 'Ver Tienda', 'url' => 'tienda', 'icon' => 'fas fa-fw fa-external-link-alt text-success', 'target' => '_blank'],
-                ]],
+                ['text' => 'Dashboard', 'url' => 'admin/ecommerce/dashboard', 'icon' => 'fas fa-fw fa-tachometer-alt text-primary'],
+                ['text' => 'Productos', 'url' => 'admin/ecommerce/productos', 'icon' => 'fas fa-fw fa-box text-primary'],
+                ['text' => 'Categorías', 'url' => 'admin/ecommerce/categorias', 'icon' => 'fas fa-fw fa-tags text-info'],
+                ['text' => 'Pedidos', 'url' => 'admin/ecommerce/pedidos', 'icon' => 'fas fa-fw fa-clipboard-list text-warning'],
+                ['text' => 'Ver Tienda', 'url' => 'tienda', 'icon' => 'fas fa-fw fa-external-link-alt text-success', 'target' => '_blank'],
             ],
         ],
     ],

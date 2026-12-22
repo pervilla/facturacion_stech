@@ -47,7 +47,21 @@ class User extends Authenticatable
 
     public function adminlte_image()
     {
-        return 'https://picsum.photos/300/300';
+        $name = trim($this->name ?? '');
+        $parts = preg_split('/\s+/', $name, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $initials = $parts ? mb_strtoupper(mb_substr($parts[0], 0, 1)) : 'U';
+        if (count($parts) > 1) {
+            $initials .= mb_strtoupper(mb_substr(end($parts), 0, 1));
+        }
+
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">'
+            . '<rect width="128" height="128" rx="64" fill="#4f46e5"/>'
+            . '<text x="50%" y="50%" dy=".35em" text-anchor="middle" '
+            . 'font-family="Arial, Helvetica, sans-serif" font-size="52" '
+            . 'fill="#ffffff">' . e($initials) . '</text>'
+            . '</svg>';
+
+        return 'data:image/svg+xml;charset=utf-8,' . rawurlencode($svg);
     }
 
     public function adminlte_desc()

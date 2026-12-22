@@ -26,13 +26,17 @@ class Categorium extends Model
 
     protected $casts = [
         'cat_estado' => 'int',
-        'cat_funcion' => 'int'
+        'cat_funcion' => 'int',
+        'cat_mostrar_pos' => 'bool',
+        'cat_orden' => 'int'
     ];
 
     protected $fillable = [
         'cat_nombre',
         'cat_estado',
-        'cat_funcion'
+        'cat_funcion',
+        'cat_mostrar_pos',
+        'cat_orden'
     ];
 
     /**
@@ -57,5 +61,10 @@ class Categorium extends Model
     public function productos()
     {
         return $this->hasMany(Producto::class, 'prod_categoria_id', 'cat_id');
+    }
+
+    public function scopeVisiblePos($query)
+    {
+        return $query->where('cat_mostrar_pos', true);
     }
 }

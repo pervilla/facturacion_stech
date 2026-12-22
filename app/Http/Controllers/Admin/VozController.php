@@ -11,7 +11,7 @@ class VozController extends Controller
     {
         $user = auth()->user();
 
-        if ($user->hasAnyRole(['admin', 'Administrador'])) {
+        if ($user->hasRole('admin')) {
             $almacenes = Almacene::where('alm_estado', 1)->get();
         } else {
             $almacenes = $user->almacenes()->where('alm_estado', 1)->get();

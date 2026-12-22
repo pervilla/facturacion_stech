@@ -24,7 +24,7 @@ class RequerimientoProduccionController extends Controller
                 ->select('requerimientos_produccion.*');
 
             // Si es vendedor, solo ve sus requerimientos
-            if (Auth::user()->hasRole('Vendedor')) {
+            if (Auth::user()->hasRole('vendedor')) {
                 $query->where('usuario_id', Auth::id());
             }
 

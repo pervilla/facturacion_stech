@@ -204,7 +204,7 @@ class CajaController extends Controller
         $data['usuario'] = User::find( $data['caja']->CAJ_CODVEN)->name;
         /** @var \App\Models\User */
         $user = Auth::user(); 
-        if($user->hasRole('Administrador')||date('d/m/Y', strtotime($data['caja'][0]->CAJ_FECHA))==date('d/m/Y')){             
+        if($user->hasRole('admin')||date('d/m/Y', strtotime($data['caja'][0]->CAJ_FECHA))==date('d/m/Y')){             
             $data['total']=Comprobante::where('caj_nro',$id)->whereIn('tipo_documento_id', [1,3,100])->sum('total_a_pagar');
             $data['movimientos'] = CajaMovimiento::join('caja_motivos', 'caja_motivos.id', '=', 'caja_movimientos.CMV_TIPO')
             ->where('CMV_CAJA',$id)->get();
@@ -223,7 +223,7 @@ class CajaController extends Controller
         $data['usuario'] = User::find( $data['caja']->CAJ_CODVEN)->name;
         /** @var \App\Models\User */
         $user = Auth::user(); 
-        if($user->hasRole('Administrador')||date('d/m/Y', strtotime($data['caja'][0]->CAJ_FECHA))==date('d/m/Y')){             
+        if($user->hasRole('admin')||date('d/m/Y', strtotime($data['caja'][0]->CAJ_FECHA))==date('d/m/Y')){             
             $data['total']=Comprobante::where('caj_nro',$request->id)->whereIn('tipo_documento_id', [1,3,100])->sum('total_a_pagar');
             $data['movimientos'] = CajaMovimiento::join('caja_motivos', 'caja_motivos.id', '=', 'caja_movimientos.CMV_TIPO')
             ->where('CMV_CAJA',$request->id)->get();

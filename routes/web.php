@@ -223,7 +223,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('admin/profile/update/password', [AdminProfileController::class, 'updatePassword'])->name('admin.password.update');
 });
 
-Route::group(['middleware' => ['auth', 'role:Administrador']], function () {
+Route::group(['middleware' => ['auth', 'role:admin']], function () {
     Route::get('admin/profile', [AdminProfileController::class, 'index'])->name('admin.profile');
 
     // Rutas para E-commerce Admin

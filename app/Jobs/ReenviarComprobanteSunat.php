@@ -81,6 +81,21 @@ class ReenviarComprobanteSunat implements ShouldQueue
                 return;
             }
 
+            // No reenviar comprobantes anulados o ya informados como rechazados (1032)
+            if ($comprobante->anulado == 1) {
+                Log::info('Comprobante anulado, se omite reenvío', [
+                    'comprobante_id' => $this->comprobanteId
+                ]);
+                return;
+            }
+
+            if ((int) $comprobante->cod_sunat === 1032) {
+                Log::info('Comprobante ya informado/rechazado en SUNAT (1032), se omite reenvío', [
+                    'comprobante_id' => $this->comprobanteId
+                ]);
+                return;
+            }
+
             // Verificar si el comprobante ya fue enviado exitosamente
             if ($comprobante->enviado_sunat == 1 && $comprobante->estado_sunat == 1) {
                 return;
@@ -123,7 +138,7 @@ class ReenviarComprobanteSunat implements ShouldQueue
                     'enviado_sunat' => 1,
                     'estado_sunat' => 1,
                     'cod_sunat' => $result['code'] ?? 0,
-                    'des_sunat' => $result['message'] ?? 'Enviado correctamente'
+                    'des_sunat' => Str::limit($result['message'] ?? 'Enviado correctamente', 47)
                 ]);
 
 
@@ -169,13 +184,6 @@ class ReenviarComprobanteSunat implements ShouldQueue
                 }
                 
                 if ($this->isRetryableError($errorMessage)) {
-                    Log::warning("Error temporal al reenviar comprobante, se reintentará", [
-                        'comprobante_id' => $this->comprobanteId,
-                        'error' => $errorMessage,
-                        'intento' => $this->attempts(),
-                        'max_intentos' => $this->tries
-                    ]);
-                    
                     throw new \Exception("Error temporal de SUNAT: " . $errorMessage);
                 } else {
                     // Error permanente, marcar como rechazado
@@ -183,7 +191,7 @@ class ReenviarComprobanteSunat implements ShouldQueue
                         'enviado_sunat' => 1,
                         'estado_sunat' => 0,
                         'cod_sunat' => $result['code'] ?? 0,
-                        'des_sunat' => $errorMessage
+                        'des_sunat' => Str::limit($errorMessage, 47)
                     ]);
 
                     Log::error("Error permanente al reenviar comprobante", [
@@ -196,20 +204,26 @@ class ReenviarComprobanteSunat implements ShouldQueue
             }
 
         } catch (\Throwable $e) {
-            Log::error("Excepción en ReenviarComprobanteSunat", [
+            $isRetryable = $this->isRetryableError($e->getMessage());
+
+            $context = [
                 'comprobante_id' => $this->comprobanteId,
                 'error' => $e->getMessage(),
                 'intento' => $this->attempts(),
-                'trace' => $e->getTraceAsString()
-            ]);
+                'max_intentos' => $this->tries,
+            ];
 
-            // Si es un error retryable y aún tenemos intentos, relanzamos la excepción
-            if ($this->isRetryableError($e->getMessage()) && $this->attempts() < $this->tries) {
+            if ($isRetryable && $this->attempts() < $this->tries) {
+                // Error temporal: log corto (sin stack trace) y reintentar
+                Log::warning("Error temporal en ReenviarComprobanteSunat, se reintentará", $context);
                 throw $e;
-            } else {
-                // Marcar como fallido
-                $this->fail($e);
             }
+
+            // Error permanente o último intento: log con stack trace una sola vez
+            $context['trace'] = $e->getTraceAsString();
+            Log::error("Excepción en ReenviarComprobanteSunat", $context);
+
+            $this->fail($e);
         }
     }
 
@@ -292,7 +306,6 @@ class ReenviarComprobanteSunat implements ShouldQueue
             'rejected by policy',
             'servicio no disponible',
             'sistema no disponible',
-            'bad request',
             'cdr no encontrado'
         ];
 
