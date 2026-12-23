@@ -1,8 +1,14 @@
 @extends('adminlte::page')
+
 @section('title', 'Nueva Receta')
 
 @section('content_header')
-    <h1>Nueva Receta</h1>
+    <div class="d-flex justify-content-between align-items-center">
+        <h1>Nueva Receta</h1>
+        <a href="{{ route('admin.recetas.index') }}" class="btn btn-secondary btn-sm">
+            <i class="fas fa-arrow-left"></i> Volver
+        </a>
+    </div>
 @stop
 
 @section('plugins.Select2', true)
@@ -19,31 +25,36 @@
                     </div>
                     <div class="card-body">
                         <div class="form-group">
-                            <label>Producto Final (Lo que se va a producir)</label>
+                            <label>Producto Final / Preparación</label>
                             <select name="producto_id" class="form-control select2" required>
-                                <option value="">-- Seleccionar Producto --</option>
+                                <option value="">-- Seleccionar --</option>
                                 @foreach ($productos as $prod)
-                                    <option value="{{ $prod->prod_id }}">{{ $prod->prod_nombre }}</option>
+                                    <option value="{{ $prod->prod_id }}">
+                                        {{ $prod->prod_nombre }}{{ $prod->prod_es_preparacion ? ' (Preparación)' : '' }}
+                                    </option>
                                 @endforeach
                             </select>
+                            <small class="text-muted">Puede ser un producto terminado o una preparación (semi-elaborado).</small>
                         </div>
                         <div class="form-group">
                             <label>Nombre de la Receta</label>
                             <input type="text" name="nombre" class="form-control"
-                                placeholder="Ej: Receta Estándar Pan Francés" required>
+                                placeholder="Ej: Receta estándar KK Vainilla (10 moldes)" required>
                         </div>
                         <div class="form-group">
-                            <label>Cantidad Base (Rendimiento)</label>
+                            <label>Rendimiento (Cantidad Base)</label>
                             <div class="input-group">
                                 <input type="number" name="cantidad_base" class="form-control" value="1"
                                     min="0.01" step="0.01" required>
                                 <select name="unidad_id" id="unidad_final" class="form-control" required
-                                    style="max-width: 150px;">
+                                    style="max-width: 180px;">
                                     <option value="">-- Unidad --</option>
                                 </select>
                             </div>
-                            <small class="text-muted">Cantidad de unidades que produce esta receta con los insumos indicados
-                                abajo.</small>
+                            <small class="text-muted">
+                                Cuántas unidades produce esta receta con los ingredientes indicados. Ej: 10 molde/UNIDAD,
+                                8500 GRAMO.
+                            </small>
                         </div>
                         <div class="form-group">
                             <label>Descripción / Instrucciones</label>
@@ -56,19 +67,22 @@
             <div class="col-md-6">
                 <div class="card card-info">
                     <div class="card-header">
-                        <h3 class="card-title"><i class="fas fa-search"></i> Buscar Insumos</h3>
+                        <h3 class="card-title"><i class="fas fa-search"></i> Buscar Insumos / Preparaciones</h3>
                     </div>
                     <div class="card-body">
                         <div class="input-group mb-3">
-                            <input type="text" class="form-control" id="busqueda_insumo" placeholder="Buscar insumo...">
+                            <input type="text" class="form-control" id="busqueda_insumo"
+                                placeholder="Buscar insumo o preparación...">
                             <div class="input-group-append">
                                 <button class="btn btn-info" type="button" id="btn-buscar">
                                     <i class="fas fa-search"></i>
                                 </button>
                             </div>
                         </div>
-                        <div id="lista-insumos" class="list-group" style="max-height: 300px; overflow-y: auto;">
-                            <!-- Insumos found -->
+                        <div id="lista-insumos" class="list-group" style="max-height: 320px; overflow-y: auto;">
+                            <div class="list-group-item text-muted small">
+                                Escriba al menos 2 letras para buscar insumos o preparaciones.
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -76,30 +90,68 @@
         </div>
 
         <div class="row">
-            <div class="col-12">
+            <div class="col-md-8">
                 <div class="card card-outline card-success">
                     <div class="card-header">
-                        <h3 class="card-title">Ingredientes / Insumos Requeridos</h3>
+                        <h3 class="card-title">Ingredientes Requeridos</h3>
                     </div>
                     <div class="card-body p-0">
-                        <table class="table table-striped" id="tabla-detalles">
-                            <thead>
-                                <tr>
-                                    <th>Insumo</th>
-                                    <th>Unidad</th>
-                                    <th width="150">Cantidad</th>
-                                    <th>Costo Ref.</th>
-                                    <th></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <!-- JS items -->
-                            </tbody>
-                        </table>
+                        <div class="table-responsive">
+                            <table class="table table-striped table-sm mb-0" id="tabla-detalles">
+                                <thead>
+                                    <tr>
+                                        <th>Ingrediente</th>
+                                        <th width="170">Unidad</th>
+                                        <th width="130">Cantidad</th>
+                                        <th class="text-right" width="110">Costo unit.</th>
+                                        <th class="text-right" width="110">Costo línea</th>
+                                        <th width="50"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="fila-vacia">
+                                        <td colspan="6" class="text-center text-muted py-3">Agrega ingredientes desde el buscador.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
-                    <div class="card-footer text-right">
-                        <button type="submit" class="btn btn-success btn-lg"><i class="fas fa-save"></i> Guardar
-                            Receta</button>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card card-outline card-secondary">
+                    <div class="card-header">
+                        <h3 class="card-title">Resumen de Costos</h3>
+                    </div>
+                    <div class="card-body">
+                        <ul class="list-group list-group-unbordered mb-3">
+                            <li class="list-group-item">
+                                <b>Costo total insumos</b>
+                                <span class="float-right" id="resumen-total">S/ 0.00</span>
+                            </li>
+                            <li class="list-group-item">
+                                <b>Costo por unidad</b>
+                                <span class="float-right" id="resumen-unitario">S/ 0.0000</span>
+                            </li>
+                            <li class="list-group-item">
+                                <b>Precio venta (unidad)</b>
+                                <span class="float-right" id="resumen-precio">—</span>
+                            </li>
+                            <li class="list-group-item">
+                                <b>Margen estimado</b>
+                                <span class="float-right" id="resumen-margen">—</span>
+                            </li>
+                        </ul>
+                        <small class="text-muted d-block mb-3">
+                            El costo se calcula con los costos actuales de los insumos/preparaciones y el rendimiento indicado.
+                        </small>
+                        <button type="submit" class="btn btn-success btn-block">
+                            <i class="fas fa-save"></i> Guardar Receta
+                        </button>
+                        <a href="{{ route('admin.recetas.index') }}" class="btn btn-default btn-block">
+                            Cancelar
+                        </a>
                     </div>
                 </div>
             </div>
@@ -109,69 +161,122 @@
 
 @section('js')
     <script>
+        function escReceta(val) {
+            return $('<div>').text(val == null ? '' : val).html();
+        }
+
+        function fmtCosto(v) {
+            v = parseFloat(v) || 0;
+            return v.toFixed(v > 0 && v < 0.01 ? 6 : 4);
+        }
+
         $(document).ready(function() {
             $('.select2').select2({
                 theme: 'bootstrap4'
             });
 
-            // Cargar unidades del producto final al cambiar
+            var rowCounter = 0;
+
+            function recalcularCostos() {
+                var total = 0;
+
+                $('#tabla-detalles tbody tr').not('.fila-vacia').each(function() {
+                    var $tr = $(this);
+                    var cantidad = parseFloat($tr.find('.cantidad-input').val()) || 0;
+                    var costo = parseFloat($tr.find('.unit-select option:selected').data('costo')) || 0;
+                    var linea = cantidad * costo;
+
+                    $tr.find('.costo-unit').text('S/ ' + fmtCosto(costo));
+                    $tr.find('.costo-linea').text('S/ ' + fmtCosto(linea));
+                    total += linea;
+                });
+
+                var cantidadBase = parseFloat($('input[name="cantidad_base"]').val()) || 0;
+                var costoUnitario = cantidadBase > 0 ? (total / cantidadBase) : 0;
+
+                $('#resumen-total').text('S/ ' + total.toFixed(2));
+                $('#resumen-unitario').text('S/ ' + fmtCosto(costoUnitario));
+
+                var precio = parseFloat($('#unidad_final option:selected').data('precio')) || 0;
+                var $margen = $('#resumen-margen');
+
+                if (precio > 0 && costoUnitario > 0) {
+                    var margen = ((precio - costoUnitario) / costoUnitario) * 100;
+                    $('#resumen-precio').text('S/ ' + precio.toFixed(2));
+                    $margen.text(margen.toFixed(1) + '%')
+                        .removeClass('text-danger text-warning text-success text-dark')
+                        .addClass(margen < 20 ? 'text-danger' : (margen < 40 ? 'text-warning' : 'text-success'));
+                } else {
+                    $('#resumen-precio').text('--');
+                    $margen.text('--').removeClass('text-danger text-warning text-success').addClass('text-dark');
+                }
+            }
+
             $('select[name="producto_id"]').on('change', function() {
-                let prodId = $(this).val();
-                let unitSelect = $('#unidad_final');
+                var prodId = $(this).val();
+                var unitSelect = $('#unidad_final');
                 unitSelect.html('<option value="">Cargando...</option>');
 
                 if (!prodId) {
                     unitSelect.html('<option value="">-- Unidad --</option>');
+                    recalcularCostos();
                     return;
                 }
 
-                // Usamos la ruta dedicada para obtener el producto con sus unidades
                 $.post("{{ route('productos.get') }}", {
                         _token: "{{ csrf_token() }}",
                         prod_id: prodId
                     })
                     .done(function(res) {
-                        let p = res.product;
+                        var p = res.product;
                         unitSelect.empty();
-                        if (p && p.unidades) {
-                            p.unidades.forEach(u => {
+
+                        if (p && p.unidades && p.unidades.length) {
+                            p.unidades.forEach(function(u) {
+                                var nombre = (u.medida && u.medida.medida_nombre) || u.medida_nombre || 'UND';
                                 unitSelect.append(
-                                    `<option value="${u.prod_unidad_id || u.id}">${u.medida?.medida_nombre || u.medida_nombre}</option>`
+                                    '<option value="' + (u.prod_unidad_id || u.id) + '" data-precio="' +
+                                    (parseFloat(u.precio) || 0) + '">' + nombre + '</option>'
                                 );
                             });
                         } else {
                             unitSelect.html('<option value="">Sin Unidades</option>');
                         }
+                        recalcularCostos();
                     });
             });
 
-            let searchTimeout;
+            var searchTimeout;
             $('#busqueda_insumo').on('keyup', function(e) {
                 if (e.key === 'Enter') {
                     buscarInsumo($(this).val().trim());
                     return;
                 }
                 clearTimeout(searchTimeout);
-                let query = $(this).val().trim();
+                var query = $(this).val().trim();
                 if (query.length >= 2) {
-                    searchTimeout = setTimeout(() => {
+                    searchTimeout = setTimeout(function() {
                         buscarInsumo(query);
                     }, 400);
                 }
             });
 
-            $('#btn-buscar').click(() => buscarInsumo($('#busqueda_insumo').val().trim()));
+            $('#btn-buscar').click(function() {
+                buscarInsumo($('#busqueda_insumo').val().trim());
+            });
 
             function buscarInsumo(query) {
                 $('#lista-insumos').html(
                     '<div class="p-2 text-center"><i class="fas fa-spinner fa-spin"></i></div>');
+
                 $.get("{{ route('productos.buscador') }}", {
                         busqueda: query,
-                        prod_es_insumo: 1
+                        prod_es_insumo: 1,
+                        prod_estado: 1
                     })
                     .done(function(res) {
-                        let productos = res.data || res; // Handle DataTables or raw
-                        const container = $('#lista-insumos');
+                        var productos = res.data || res;
+                        var container = $('#lista-insumos');
                         container.empty();
 
                         if (!productos.length) {
@@ -179,16 +284,20 @@
                             return;
                         }
 
-                        productos.forEach(p => {
-                            let item = $(`
-                        <a href="#" class="list-group-item list-group-item-action">
-                            <div class="d-flex w-100 justify-content-between">
-                                <h6 class="mb-1 text-primary text-bold">${p.prod_nombre}</h6>
-                                <small>${p.prod_codigo}</small>
-                            </div>
-                        </a>
-                     `);
-                            item.click((e) => {
+                        productos.forEach(function(p) {
+                            var badge = p.prod_es_preparacion == 1 ?
+                                '<span class="badge badge-info ml-1">Preparación</span>' : '';
+                            var costoBase = parseFloat(p.costo_base_calculado) || 0;
+                            var item = $(
+                                '<a href="#" class="list-group-item list-group-item-action">' +
+                                '<div class="d-flex w-100 justify-content-between">' +
+                                '<div><h6 class="mb-1 text-primary text-bold">' + escReceta(p.prod_nombre) +
+                                badge + '</h6>' +
+                                '<small class="text-muted">Costo base: S/ ' + fmtCosto(costoBase) + '</small></div>' +
+                                '<small>' + escReceta(p.prod_codigo) + '</small>' +
+                                '</div></a>'
+                            );
+                            item.click(function(e) {
                                 e.preventDefault();
                                 agregarDetalle(p);
                             });
@@ -197,68 +306,102 @@
                     });
             }
 
-            let detalles = [];
+            function agregarDetalle(producto, existingData) {
+                existingData = existingData || null;
 
-            function agregarDetalle(producto) {
-                // Check specific unit logic or default
-                let unitsSelect = '';
-                let defaultPrice = 0;
-                if (producto.unidades && producto.unidades.length) {
-                    producto.unidades.forEach(u => {
-                        let price = parseFloat(u.costo) || 0;
-                        unitsSelect +=
-                            `<option value="${u.id || u.prod_unidad_id}" data-costo="${price}">${u.medida_nombre || u.medida?.medida_nombre}</option>`;
-                        if (!defaultPrice) defaultPrice = price; // First one
+                var unidades = producto.unidades || [];
+                var baseCalc = parseFloat(producto.costo_base_calculado) || 0;
+                var selectedUnit = existingData ? existingData.unidad_id : null;
+                var qty = existingData ? existingData.cantidad : 1;
+                var unitsSelect = '';
+                var defaultPrice = 0;
+
+                if (unidades.length) {
+                    unidades.forEach(function(u) {
+                        var factor = parseFloat(u.factor_conversion) || 1;
+                        var precio = parseFloat(u.costo) || 0;
+                        if (baseCalc > 0) {
+                            precio = baseCalc * factor;
+                        }
+                        var uId = u.prod_unidad_id || u.id;
+                        var uNombre = (u.medida && u.medida.medida_nombre) || u.medida_nombre || 'UND';
+                        var selected = (String(uId) === String(selectedUnit)) ? 'selected' : '';
+
+                        unitsSelect += '<option value="' + uId + '" data-costo="' + precio +
+                            '" data-factor="' + factor + '" ' + selected + '>' + escReceta(uNombre) + '</option>';
+
+                        if (String(uId) === String(selectedUnit)) {
+                            defaultPrice = precio;
+                        }
                     });
+
+                    if (!selectedUnit) {
+                        var $firstOpt = $(unitsSelect).first();
+                        defaultPrice = parseFloat($firstOpt.data('costo')) || 0;
+                    }
                 } else {
                     unitsSelect = '<option value="">Sin Unidad</option>';
                 }
 
-                let id = Date.now();
-                detalles.push({
-                    id: id,
-                    insumo_id: producto.prod_id
-                });
+                var badge = producto.prod_es_preparacion == 1 ?
+                    '<span class="badge badge-info ml-1">Preparación</span>' : '';
+                var id = Date.now() + '_' + (rowCounter++);
 
-                let row = `
-                <tr id="row-${id}">
-                    <td>${producto.prod_nombre} <input type="hidden" name="detalles[${id}][insumo_id]" value="${producto.prod_id}"></td>
-                    <td>
-                        <select class="form-control form-control-sm unit-select" name="detalles[${id}][unidad_id]" onchange="updateCosto(${id}, this)">
-                            ${unitsSelect}
-                        </select>
-                    </td>
-                    <td>
-                        <input type="number" class="form-control" name="detalles[${id}][cantidad]" step="0.0001" min="0.0001" value="1">
-                    </td>
-                    <td class="costo-ref text-muted">S/ ${defaultPrice}</td>
-                    <td><button type="button" class="btn btn-danger btn-xs" onclick="$('#row-${id}').remove()"><i class="fas fa-trash"></i></button></td>
-                </tr>
-            `;
+                var row = '<tr id="row-' + id + '">' +
+                    '<td><strong>' + escReceta(producto.prod_nombre) + '</strong>' + badge +
+                    '<input type="hidden" name="detalles[' + id + '][insumo_id]" value="' + producto.prod_id + '"></td>' +
+                    '<td><select class="form-control form-control-sm unit-select" name="detalles[' + id +
+                    '][unidad_id]" required>' + unitsSelect + '</select></td>' +
+                    '<td><input type="number" class="form-control form-control-sm cantidad-input" name="detalles[' +
+                    id + '][cantidad]" step="0.0001" min="0.0001" value="' + qty + '" required></td>' +
+                    '<td class="text-right costo-unit">S/ ' + fmtCosto(defaultPrice) + '</td>' +
+                    '<td class="text-right costo-linea">S/ 0.0000</td>' +
+                    '<td class="text-center"><button type="button" class="btn btn-danger btn-xs btn-quitar">' +
+                    '<i class="fas fa-trash"></i></button></td>' +
+                    '</tr>';
+
+                $('.fila-vacia').remove();
                 $('#tabla-detalles tbody').append(row);
+                recalcularCostos();
+
+                $('#busqueda_insumo').val('');
+                $('#lista-insumos').empty();
             }
 
-            window.updateCosto = function(id, select) {
-                let costo = $(select).find(':selected').data('costo');
-                $(`#row-${id} .costo-ref`).text('S/ ' + costo);
-            }
+            $(document).on('input', '.cantidad-input', recalcularCostos);
+            $(document).on('change', '.unit-select', recalcularCostos);
+            $(document).on('change input', 'input[name="cantidad_base"]', recalcularCostos);
+            $('#unidad_final').on('change', recalcularCostos);
+            $(document).on('click', '.btn-quitar', function() {
+                $(this).closest('tr').remove();
+                recalcularCostos();
+            });
 
             $('#form-receta').submit(function(e) {
                 e.preventDefault();
-                // Re-map indices of detalles array to be sequential 0..N for Laravel validation
-                // However, name="detalles[${id}]" uses timestamp ID which renders as associative array keys in PHP side if not careful?
-                // Laravel handles details[123][insumo_id] fine, but validation might want details.0.insumo_id.
-                // Better to serialize and let Laravel handle. 
-                // "detalles" will be an array key-ed by timestamp. request->detalles will be an array.
+
+                if ($('#tabla-detalles tbody tr').not('.fila-vacia').length === 0) {
+                    toastr.warning('Agregue al menos un ingrediente');
+                    return;
+                }
 
                 $.post("{{ route('admin.recetas.store') }}", $(this).serialize())
                     .done(function(res) {
                         toastr.success(res.message);
-                        setTimeout(() => window.location.href = "{{ route('admin.recetas.index') }}",
-                            1000);
+                        setTimeout(function() {
+                            window.location.href = "{{ route('admin.recetas.index') }}";
+                        }, 800);
                     })
                     .fail(function(err) {
-                        toastr.error(err.responseJSON.message || 'Error al guardar');
+                        var msg = 'Error al guardar la receta';
+                        if (err.responseJSON) {
+                            if (err.responseJSON.errors) {
+                                msg = Object.values(err.responseJSON.errors).flat().join('<br>');
+                            } else if (err.responseJSON.message) {
+                                msg = err.responseJSON.message;
+                            }
+                        }
+                        toastr.error(msg);
                     });
             });
         });

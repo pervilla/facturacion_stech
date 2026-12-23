@@ -1,16 +1,16 @@
 @extends('adminlte::page')
-@section('title', 'Detalle Orden Producción')
+
+@section('title', 'Orden de Producción #' . $orden->id)
 
 @section('content_header')
-    <div class="row mb-2">
-        <div class="col-sm-6">
-            <h1>Orden de Producción #{{ $orden->id }}</h1>
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="mb-0">Orden de Producción #{{ $orden->id }}</h1>
+            <small class="text-muted">Gestión de Producción</small>
         </div>
-        <div class="col-sm-6 text-right">
-            <a href="{{ route('admin.produccion.index') }}" class="btn btn-secondary">
-                <i class="fas fa-arrow-left"></i> Volver
-            </a>
-        </div>
+        <a href="{{ route('admin.produccion.index') }}" class="btn btn-secondary btn-sm">
+            <i class="fas fa-arrow-left"></i> Volver
+        </a>
     </div>
 @stop
 
@@ -18,6 +18,19 @@
 @section('plugins.Toastr', true)
 
 @section('content')
+    @php
+        $badgesEstado = [
+            'PENDIENTE' => 'warning',
+            'EN_PROCESO' => 'info',
+            'FINALIZADO' => 'success',
+            'ANULADO' => 'secondary',
+        ];
+        $colorEstado = $badgesEstado[$orden->estado] ?? 'secondary';
+        $editable = in_array($orden->estado, ['PENDIENTE', 'EN_PROCESO'], true);
+        $hayFaltantes = $preview && collect($preview['insumos'])->contains(fn ($i) => (float) $i['faltante'] > 0);
+        $bloquearFinalizar = $previewError || $hayFaltantes;
+    @endphp
+
     <div class="row">
         <div class="col-md-4">
             <div class="card card-primary card-outline">
@@ -27,32 +40,79 @@
                 <div class="card-body">
                     <ul class="list-group list-group-unbordered mb-3">
                         <li class="list-group-item">
-                            <b>Fecha de Orden</b> <a class="float-right text-dark">{{ $orden->fecha }}</a>
+                            <b>Fecha</b>
+                            <span class="float-right">{{ $orden->fecha ? \Carbon\Carbon::parse($orden->fecha)->format('d/m/Y') : '—' }}</span>
                         </li>
                         <li class="list-group-item">
-                            <b>Entrega Estimada</b> <a class="float-right text-dark">{{ $orden->fecha_entrega }}</a>
+                            <b>Entrega estimada</b>
+                            <span class="float-right">{{ $orden->fecha_entrega ? \Carbon\Carbon::parse($orden->fecha_entrega)->format('d/m/Y') : '—' }}</span>
                         </li>
                         <li class="list-group-item">
-                            <b>Responsable</b> <a class="float-right text-dark">{{ $orden->responsable->name ?? '-' }}</a>
+                            <b>Responsable</b>
+                            <span class="float-right">{{ $orden->responsable->name ?? '—' }}</span>
                         </li>
                         <li class="list-group-item">
                             <b>Estado</b>
-                            <span
-                                class="float-right badge badge-{{ $orden->estado == 'FINALIZADO' ? 'success' : ($orden->estado == 'PENDIENTE' ? 'warning' : 'info') }}">
-                                {{ $orden->estado }}
+                            <span class="float-right badge badge-{{ $colorEstado }}">
+                                {{ str_replace('_', ' ', $orden->estado) }}
                             </span>
                         </li>
+                        <li class="list-group-item">
+                            <b>Almacén</b>
+                            @if ($editable)
+                                <select id="almacen_produccion" class="form-control form-control-sm mt-2">
+                                    @foreach ($almacenes as $almacen)
+                                        <option value="{{ $almacen->alm_id }}"
+                                            {{ (string) $almacen->alm_id === (string) $almacenDefault ? 'selected' : '' }}>
+                                            {{ $almacen->alm_nombre }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            @else
+                                <span class="float-right">{{ $orden->almacen->alm_nombre ?? '—' }}</span>
+                            @endif
+                        </li>
                     </ul>
-                    <p class="text-muted">
-                        <strong><i class="fas fa-book mr-1"></i> Observaciones</strong>
-                        <br>
+
+                    <p class="text-muted mb-3">
+                        <strong><i class="fas fa-book mr-1"></i> Observaciones</strong><br>
                         {{ $orden->observaciones ?: 'Sin observaciones' }}
                     </p>
 
-                    @if ($orden->estado != 'FINALIZADO' && $orden->estado != 'ANULADO')
-                        <button class="btn btn-success btn-block" id="btn-producir">
-                            <i class="fas fa-industry"></i> <b>Finalizar y Procesar</b>
-                        </button>
+                    @if ($editable)
+                        <div class="d-grid gap-2">
+                            @if ($orden->estado === 'PENDIENTE')
+                                <button type="button" class="btn btn-info btn-block mb-2" id="btn-iniciar">
+                                    <i class="fas fa-play"></i> Iniciar producción
+                                </button>
+                            @endif
+                            <button type="button" class="btn btn-success btn-block mb-2" id="btn-finalizar"
+                                {{ $bloquearFinalizar ? 'disabled' : '' }}>
+                                <i class="fas fa-industry"></i> Finalizar y procesar
+                            </button>
+                            <button type="button" class="btn btn-outline-danger btn-block" id="btn-anular">
+                                <i class="fas fa-ban"></i> Anular orden
+                            </button>
+                        </div>
+                        <div class="mt-2">
+                            @if ($previewError)
+                                <div class="alert alert-danger small mb-0">
+                                    No se pudo calcular materiales: {{ $previewError }}
+                                </div>
+                            @elseif ($hayFaltantes)
+                                <div class="alert alert-danger small mb-0">
+                                    Hay insumos con stock insuficiente en este almacén. Revisa los faltantes o cambia de almacén.
+                                </div>
+                            @endif
+                        </div>
+                    @elseif ($orden->estado === 'FINALIZADO')
+                        <div class="alert alert-success small mb-0">
+                            <i class="fas fa-check"></i> Producción completada. El stock y costos fueron actualizados.
+                        </div>
+                    @else
+                        <div class="alert alert-secondary small mb-0">
+                            <i class="fas fa-ban"></i> Orden anulada. No afecta el stock.
+                        </div>
                     @endif
                 </div>
             </div>
@@ -64,56 +124,181 @@
                     <h3 class="card-title">Productos a Producir</h3>
                 </div>
                 <div class="card-body p-0">
-                    <table class="table table-striped">
-                        <thead>
-                            <tr>
-                                <th>Producto</th>
-                                <th>Receta</th>
-                                <th class="text-center">Cant. Programada</th>
-                                <th class="text-center">Cant. Producida</th>
-                                <th class="text-right">Costo Est. Unit (Ref)</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($orden->detalles as $detalle)
+                    <div class="table-responsive">
+                        <table class="table table-striped table-sm mb-0" id="tabla-productos-orden">
+                            <thead>
                                 <tr>
-                                    <td>{{ $detalle->producto->prod_nombre }}</td>
-                                    <td>
-                                        @if ($detalle->receta)
-                                            <span class="text-primary">{{ $detalle->receta->nombre }}</span>
-                                        @else
-                                            <span class="text-danger"><i class="fas fa-exclamation-triangle"></i> Sin
-                                                Receta</span>
-                                        @endif
-                                    </td>
-                                    <td class="text-center">{{ number_format($detalle->cantidad_programada, 4) }}</td>
-                                    <td class="text-center">
-                                        @if ($orden->estado == 'FINALIZADO')
-                                            {{ number_format($detalle->cantidad_producida, 4) }}
-                                        @else
-                                            <span class="text-muted">Pendiente</span>
-                                        @endif
-                                    </td>
-                                    <td class="text-right">
-                                        @if ($orden->estado == 'FINALIZADO')
-                                            S/ {{ number_format($detalle->costo_unitario, 4) }}
-                                        @else
-                                            S/
-                                            {{ number_format($detalle->receta ? $detalle->receta->costo_estimado : 0, 4) }}
-                                        @endif
-                                    </td>
+                                    <th>Producto</th>
+                                    <th>Receta</th>
+                                    <th class="text-center">Programada</th>
+                                    <th class="text-center" width="130">Producida</th>
+                                    <th class="text-center">Merma</th>
+                                    <th class="text-right">Costo unit.</th>
+                                    <th class="text-right">Costo total</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach ($orden->detalles as $detalle)
+                                    @php
+                                        $receta = $detalle->receta;
+                                        $costoUnit = $orden->estado === 'FINALIZADO'
+                                            ? (float) $detalle->costo_unitario
+                                            : (float) ($receta->costo_estimado ?? 0);
+                                        $cantidadProducida = $orden->estado === 'FINALIZADO'
+                                            ? (float) $detalle->cantidad_producida
+                                            : (float) $detalle->cantidad_programada;
+                                        $merma = max(0, (float) $detalle->cantidad_programada - $cantidadProducida);
+                                    @endphp
+                                    <tr data-programada="{{ $detalle->cantidad_programada }}">
+                                        <td>
+                                            <strong>{{ $detalle->producto->prod_nombre ?? '—' }}</strong>
+                                            @if ($detalle->producto && $detalle->producto->prod_es_preparacion)
+                                                <span class="badge badge-info ml-1">Preparación</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            @if ($receta)
+                                                <span class="text-primary">{{ $receta->nombre }}</span>
+                                                <br>
+                                                <small class="text-muted">
+                                                    rinde {{ number_format((float) $receta->cantidad_base, 2) }}
+                                                    {{ $receta->unidad->medida->medida_nombre ?? 'UND' }}
+                                                </small>
+                                            @else
+                                                <span class="text-danger"><i class="fas fa-exclamation-triangle"></i> Sin receta</span>
+                                            @endif
+                                        </td>
+                                        <td class="text-center">{{ number_format((float) $detalle->cantidad_programada, 2) }}</td>
+                                        <td class="text-center">
+                                            @if ($editable)
+                                                <input type="number" class="form-control form-control-sm cantidad-producida"
+                                                    data-detalle="{{ $detalle->id }}"
+                                                    name="cantidades_producidas[{{ $detalle->id }}]"
+                                                    value="{{ $detalle->cantidad_programada }}"
+                                                    step="0.01" min="0.01"
+                                                    style="width: 100px; margin: 0 auto;">
+                                            @else
+                                                {{ number_format($cantidadProducida, 2) }}
+                                            @endif
+                                        </td>
+                                        <td class="text-center merma-cell">
+                                            @if ($merma > 0)
+                                                <span class="badge badge-warning">{{ number_format($merma, 2) }}</span>
+                                            @else
+                                                <span class="text-muted">0.00</span>
+                                            @endif
+                                        </td>
+                                        <td class="text-right">S/ {{ number_format($costoUnit, 4) }}</td>
+                                        <td class="text-right">
+                                            S/ {{ number_format($costoUnit * ($orden->estado === 'FINALIZADO' ? $cantidadProducida : (float) $detalle->cantidad_programada), 2) }}
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
-            @if ($orden->estado == 'FINALIZADO')
-                <div class="alert alert-success mt-3">
-                    <h5><i class="icon fas fa-check"></i> Producción Completada</h5>
-                    El stock de los insumos ha sido descontado y el stock de los productos terminados ha sido incrementado.
-                    Los costos promedio de los productos terminados han sido recalculados.
+            @if ($editable && $preview)
+                <div class="card card-outline card-info">
+                    <div class="card-header">
+                        <h3 class="card-title">
+                            Materiales Requeridos
+                            <small class="text-muted">(almacén: {{ collect($almacenes)->firstWhere('alm_id', $preview['almacen_id'])->alm_nombre ?? '—' }})</small>
+                        </h3>
+                    </div>
+                    <div class="card-body p-0">
+                        @if (! empty($preview['preparaciones']))
+                            <div class="alert alert-info m-2 mb-0 py-2">
+                                <strong><i class="fas fa-mortar-pestle mr-1"></i> Se producirán automáticamente:</strong>
+                                @foreach ($preview['preparaciones'] as $prep)
+                                    <span class="badge badge-info mr-1">
+                                        {{ $prep['nombre'] }}: {{ number_format((float) $prep['cantidad'], 2) }}
+                                    </span>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        <div class="table-responsive">
+                            <table class="table table-sm table-striped mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Insumo</th>
+                                        <th class="text-right">Requerido</th>
+                                        <th class="text-right">Stock actual</th>
+                                        <th class="text-center">Estado</th>
+                                        <th class="text-right">Costo unit.</th>
+                                        <th class="text-right">Costo estimado</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse ($preview['insumos'] as $insumo)
+                                        <tr>
+                                            <td>{{ $insumo['nombre'] }}</td>
+                                            <td class="text-right">{{ number_format((float) $insumo['cantidad'], 2) }}</td>
+                                            <td class="text-right">{{ number_format((float) $insumo['stock'], 2) }}</td>
+                                            <td class="text-center">
+                                                @if ((int) $insumo['maneja_stock'] === 0)
+                                                    <span class="badge badge-secondary">Sin control</span>
+                                                @elseif ((float) $insumo['faltante'] > 0)
+                                                    <span class="badge badge-danger">Falta {{ number_format((float) $insumo['faltante'], 2) }}</span>
+                                                @else
+                                                    <span class="badge badge-success">OK</span>
+                                                @endif
+                                            </td>
+                                            <td class="text-right">S/ {{ number_format((float) $insumo['costo_unitario'], 4) }}</td>
+                                            <td class="text-right">S/ {{ number_format((float) $insumo['cantidad'] * (float) $insumo['costo_unitario'], 2) }}</td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="6" class="text-center text-muted py-3">Sin materiales registrados.</td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            @if ($orden->estado === 'FINALIZADO' && $movimientos->count() > 0)
+                <div class="card card-outline card-success">
+                    <div class="card-header">
+                        <h3 class="card-title">Movimientos de Producción</h3>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-striped mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th class="text-center">Tipo</th>
+                                        <th class="text-right">Cantidad</th>
+                                        <th class="text-right">Costo unit.</th>
+                                        <th class="text-right">Costo total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($movimientos as $mov)
+                                        <tr>
+                                            <td>{{ $mov->prod_nombre ?? '—' }}</td>
+                                            <td class="text-center">
+                                                @if ($mov->tipo === 'consumo')
+                                                    <span class="badge badge-warning">Consumo</span>
+                                                @else
+                                                    <span class="badge badge-success">Producción</span>
+                                                @endif
+                                            </td>
+                                            <td class="text-right">{{ number_format((float) $mov->cantidad, 2) }}</td>
+                                            <td class="text-right">S/ {{ number_format((float) $mov->costo_unitario, 4) }}</td>
+                                            <td class="text-right">S/ {{ number_format((float) $mov->costo_total, 2) }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             @endif
         </div>
@@ -123,46 +308,123 @@
 @section('js')
     <script>
         $(document).ready(function() {
-            $('#btn-producir').click(function() {
-                Swal.fire({
-                    title: '¿Confirmar ejecución de producción?',
-                    text: "Se descontará el stock de insumos según las recetas y se cargará el producto terminado.",
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonColor: '#28a745',
-                    cancelButtonColor: '#d33',
-                    confirmButtonText: 'Sí, Producir ahora',
-                    cancelButtonText: 'Cancelar'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        procesarProduccion();
+            var CSRF = '{{ csrf_token() }}';
+            var ordenId = {{ $orden->id }};
+
+            function actualizarMerma() {
+                $('#tabla-productos-orden tbody tr').each(function() {
+                    var $tr = $(this);
+                    var programada = parseFloat($tr.attr('data-programada')) || 0;
+                    var $input = $tr.find('.cantidad-producida');
+                    if (!$input.length) return;
+
+                    var producida = parseFloat($input.val()) || 0;
+                    var merma = Math.max(0, programada - producida);
+                    var $cell = $tr.find('.merma-cell');
+
+                    if (merma > 0) {
+                        $cell.html('<span class="badge badge-warning">' + merma.toFixed(2) + '</span>');
+                    } else {
+                        $cell.html('<span class="text-muted">0.00</span>');
                     }
+                });
+            }
+
+            $(document).on('input', '.cantidad-producida', actualizarMerma);
+
+            $('#almacen_produccion').on('change', function() {
+                window.location.href = "{{ route('admin.produccion.show', $orden->id) }}?almacen_id=" + $(this).val();
+            });
+
+            $('#btn-iniciar').on('click', function() {
+                $.post("{{ url('admin/produccion') }}/" + ordenId + "/iniciar", {
+                    _token: CSRF
+                }).done(function(res) {
+                    if (res.success) {
+                        Swal.fire('Listo', res.message, 'success').then(function() {
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire('Error', res.message || 'No se pudo iniciar', 'error');
+                    }
+                }).fail(function(xhr) {
+                    Swal.fire('Error', (xhr.responseJSON && xhr.responseJSON.message) ||
+                        'No se pudo iniciar la producción', 'error');
                 });
             });
 
-            function procesarProduccion() {
+            $('#btn-anular').on('click', function() {
                 Swal.fire({
-                    title: 'Procesando...',
-                    html: 'Descontando insumos y calculando costos',
-                    allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
+                    title: '¿Anular orden?',
+                    text: 'La orden se marcará como ANULADA y no afectará el stock.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    confirmButtonText: 'Sí, anular',
+                    cancelButtonText: 'Cancelar'
+                }).then(function(result) {
+                    if (!result.isConfirmed) return;
+
+                    $.post("{{ url('admin/produccion') }}/" + ordenId + "/anular", {
+                        _token: CSRF
+                    }).done(function(res) {
+                        if (res.success) {
+                            Swal.fire('Listo', res.message, 'success').then(function() {
+                                location.reload();
+                            });
+                        } else {
+                            Swal.fire('Error', res.message || 'No se pudo anular', 'error');
+                        }
+                    }).fail(function(xhr) {
+                        Swal.fire('Error', (xhr.responseJSON && xhr.responseJSON.message) ||
+                            'No se pudo anular la orden', 'error');
+                    });
+                });
+            });
+
+            $('#btn-finalizar').on('click', function() {
+                var data = {
+                    _token: CSRF,
+                    orden_id: ordenId,
+                    almacen_id: $('#almacen_produccion').val()
+                };
+
+                $('#tabla-productos-orden .cantidad-producida').each(function() {
+                    data['cantidades_producidas[' + $(this).data('detalle') + ']'] = $(this).val();
                 });
 
-                $.post("{{ route('admin.produccion.producir') }}", {
-                        _token: "{{ csrf_token() }}",
-                        orden_id: "{{ $orden->id }}"
-                    })
-                    .done(function(res) {
-                        Swal.fire('Éxito', res.message, 'success').then(() => {
-                            location.reload();
-                        });
-                    })
-                    .fail(function(err) {
-                        Swal.fire('Error', err.responseJSON.message || 'Error en el proceso', 'error');
+                Swal.fire({
+                    title: '¿Finalizar producción?',
+                    text: 'Se consumirán los insumos según recetas, se generarán las preparaciones necesarias y se ingresará el stock de los productos terminados.',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#28a745',
+                    confirmButtonText: 'Sí, finalizar',
+                    cancelButtonText: 'Cancelar'
+                }).then(function(result) {
+                    if (!result.isConfirmed) return;
+
+                    Swal.fire({
+                        title: 'Procesando...',
+                        html: 'Descontando insumos y calculando costos',
+                        allowOutsideClick: false,
+                        didOpen: function() {
+                            Swal.showLoading();
+                        }
                     });
-            }
+
+                    $.post("{{ route('admin.produccion.producir') }}", data)
+                        .done(function(res) {
+                            Swal.fire('Éxito', res.message, 'success').then(function() {
+                                location.reload();
+                            });
+                        })
+                        .fail(function(err) {
+                            Swal.fire('Error', (err.responseJSON && err.responseJSON.message) ||
+                                'Error en el proceso de producción', 'error');
+                        });
+                });
+            });
         });
     </script>
 @stop

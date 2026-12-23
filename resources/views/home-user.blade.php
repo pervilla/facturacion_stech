@@ -62,6 +62,24 @@
         </div>
     </div>
 
+    @if (auth()->user()->can('produccion.solicitar'))
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm" style="background:linear-gradient(135deg,#c2410c,#f59e0b);color:#fff;">
+                    <div class="card-body d-flex flex-wrap align-items-center justify-content-between">
+                        <div class="mb-2 mb-md-0">
+                            <h4 class="mb-1"><i class="fas fa-clipboard-list mr-2"></i> Pedir Producción</h4>
+                            <p class="mb-0">Elige productos y envía tu requerimiento de producción desde tu celular.</p>
+                        </div>
+                        <a href="{{ route('admin.pedidos-produccion.index') }}" class="btn btn-light font-weight-bold">
+                            <i class="fas fa-arrow-right mr-1"></i> Ir a Pedir Producción
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
     <div class="row">
         <div class="col-md-4">
             <div class="card quick-access-card">

@@ -53,4 +53,7 @@ return [
     'empresa' => [
         'almacen_principal'      => env('ALMACEN_PRINCIPAL', '0'),
     ],
+    'pedidos' => [
+        'whatsapp' => env('PEDIDOS_WHATSAPP', ''),
+    ],
 ];

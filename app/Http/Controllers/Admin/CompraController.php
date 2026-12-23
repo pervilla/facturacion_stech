@@ -584,17 +584,34 @@ class CompraController extends Controller
 
     public function sunatImportados(Request $request): JsonResponse
     {
-        $query = ImportFact::orderBy('fecha', 'desc');
+        $query = ImportFact::with('empresa')->orderBy('fecha', 'desc');
 
         if ($request->filled('empresa_id')) {
             $query->where('empresa_id', $request->empresa_id);
         }
 
-        if ($request->filled('codDocIde')) {
+        if ($request->filled('codDocIde') && $request->codDocIde !== '0') {
             $query->where('codCpe', $request->codDocIde);
         }
 
-        $data = $query->with('empresa')->take(200)->get()->map(function ($item) {
+        if ($request->filled('fecha_ini')) {
+            $query->whereDate('fecha', '>=', $request->fecha_ini);
+        }
+
+        if ($request->filled('fecha_fin')) {
+            $query->whereDate('fecha', '<=', $request->fecha_fin);
+        }
+
+        if ($request->filled('buscar')) {
+            $texto = trim($request->buscar);
+            $query->where(function ($q) use ($texto) {
+                $q->where('ruc', 'like', "%{$texto}%")
+                    ->orWhere('desRazonSocialEmis', 'like', "%{$texto}%")
+                    ->orWhere('nro_factura', 'like', "%{$texto}%");
+            });
+        }
+
+        $data = $query->take(200)->get()->map(function ($item) {
             return [
                 'id'                 => $item->id,
                 'ruc'                => $item->ruc,

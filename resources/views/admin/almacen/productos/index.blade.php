@@ -54,6 +54,9 @@
                 <div class="card-header">
                     <h3 class="card-title">Listado de Productos</h3>
                     <div class="card-tools">
+                        <button type="button" id="btn-nuevo-insumo" class="btn btn-sm btn-success mr-2">
+                            <i class="fas fa-leaf"></i> Nuevo Insumo
+                        </button>
                         <button type="button" id="btn-merge-products" class="btn btn-sm btn-warning mr-2">
                             <i class="fas fa-object-group"></i> Unir Productos
                         </button>
@@ -63,6 +66,15 @@
                 <div class="card-body">
                     <!-- Barra de Filtros -->
                     <div class="mb-3">
+                        <div class="form-inline mb-2">
+                            <label class="mr-2 small text-muted mb-0" for="filtroTipo">Tipo:</label>
+                            <select id="filtroTipo" class="form-control form-control-sm">
+                                <option value="producto" selected>Productos terminados</option>
+                                <option value="insumo">Insumos</option>
+                                <option value="preparacion">Preparaciones</option>
+                                <option value="">Todos</option>
+                            </select>
+                        </div>
                         <div class="btn-group btn-group-sm flex-wrap" role="group">
                             <button type="button" class="btn btn-outline-secondary filter-btn active" data-filter="">
                                 <i class="fas fa-list"></i> Todos
@@ -95,10 +107,11 @@
                             <thead class="bg-lightblue">
                                 <tr>
                                     <th width="5%">Código</th>
-                                    <th width="25%">Producto</th>
-                                    <th width="15%">Categoría</th>
-                                    <th width="20%">Unidades/Precios</th>
-                                    <th width="15%">Stock</th>
+                                    <th width="22%">Producto</th>
+                                    <th width="10%">Tipo</th>
+                                    <th width="13%">Categoría</th>
+                                    <th width="18%">Unidades/Precios</th>
+                                    <th width="12%">Stock</th>
                                     <th width="10%">Estado</th>
                                     <th width="10%">Acciones</th>
                                 </tr>
@@ -219,6 +232,17 @@
                         </div>
 
                         <div class="form-group form-check">
+                            <input type="checkbox" class="form-check-input" name="es_preparacion" id="es_preparacion">
+                            <label class="form-check-label" for="es_preparacion">Es preparación (semi-elaborado)</label>
+                        </div>
+
+                        <div class="form-group form-check" id="wrap_maneja_stock" style="display:none;">
+                            <input type="hidden" name="maneja_stock" value="0">
+                            <input type="checkbox" class="form-check-input" name="maneja_stock" id="maneja_stock" value="1" checked>
+                            <label class="form-check-label" for="maneja_stock">Maneja stock (se produce por lote)</label>
+                        </div>
+
+                        <div class="form-group form-check">
                             <input type="checkbox" class="form-check-input" name="venta_rapida" id="venta_rapida">
                             <label class="form-check-label" for="venta_rapida">Venta rápida</label>
                         </div>
@@ -243,6 +267,133 @@
                         </button>
                         <button type="button" id="guardar" class="btn btn-sm btn-primary float-right">
                             <i class="fas fa-save"></i> Guardar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Nuevo Insumo rápido -->
+    <div class="modal fade" id="modalNuevoInsumo" tabindex="-1" role="dialog" aria-labelledby="modalNuevoInsumoLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header bg-success">
+                    <h5 class="modal-title" id="modalNuevoInsumoLabel">
+                        <i class="fas fa-leaf"></i> Nuevo Insumo
+                    </h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form id="form-nuevo-insumo">
+                    @csrf
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="ins_nombre">Nombre del insumo</label>
+                            <input type="text" name="nombre" id="ins_nombre" class="form-control form-control-sm"
+                                placeholder="Ej: Harina de trigo" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="ins_tipo">Tipo</label>
+                            <select name="tipo" id="ins_tipo" class="form-control form-control-sm">
+                                <option value="insumo" selected>Insumo (materia prima)</option>
+                                <option value="preparacion">Preparación (semi-elaborado)</option>
+                            </select>
+                        </div>
+                        <div class="form-check mb-2" id="ins_maneja_wrap" style="display:none;">
+                            <input type="hidden" name="maneja_stock" value="0">
+                            <input type="checkbox" name="maneja_stock" id="ins_maneja_stock" class="form-check-input" value="1" checked>
+                            <label class="form-check-label" for="ins_maneja_stock">Maneja stock (producir por lote)</label>
+                        </div>
+                        <div class="form-group">
+                            <label for="ins_categoria">Categoría</label>
+                            <select name="categoria_id" id="ins_categoria" class="form-control form-control-sm" required>
+                                @foreach ($categorias as $categoria)
+                                    <option value="{{ $categoria->cat_id }}">{{ $categoria->cat_nombre }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="ins_medida_base">Unidad base (se usa en recetas)</label>
+                                    <select name="medida_base_id" id="ins_medida_base" class="form-control form-control-sm" required>
+                                        @foreach ($medidas as $medida)
+                                            <option value="{{ $medida->medida_id }}"
+                                                {{ $medida->medida_codigo_unidad === 'GRM' ? 'selected' : '' }}>
+                                                {{ $medida->medida_codigo_unidad }} - {{ $medida->medida_nombre }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6" id="ins_compra_col">
+                                <div class="form-group">
+                                    <label for="ins_medida_compra">Presentación de compra</label>
+                                    <select name="medida_compra_id" id="ins_medida_compra" class="form-control form-control-sm" required>
+                                        @foreach ($medidas as $medida)
+                                            <option value="{{ $medida->medida_id }}"
+                                                {{ $medida->medida_codigo_unidad === 'BG' ? 'selected' : '' }}>
+                                                {{ $medida->medida_codigo_unidad }} - {{ $medida->medida_nombre }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="alert alert-info py-2 small" id="ins_prep_note" style="display:none;">
+                            Las preparaciones se producen con su propia receta. El costo se calculará automáticamente al producirlas.
+                        </div>
+                        <div class="row" id="ins_compra_row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="ins_factor">Contenido (unidad base)</label>
+                                    <input type="number" name="factor" id="ins_factor" class="form-control form-control-sm"
+                                        step="0.0001" min="0.0001" value="1" required>
+                                    <small class="text-muted">Ej: bolsa de 50 kg = 50000 g</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="ins_costo">Costo de la presentación</label>
+                                    <input type="number" name="costo_presentacion" id="ins_costo" class="form-control form-control-sm"
+                                        step="0.0001" min="0" value="0" required>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="ins_costo_base">Costo por unidad base</label>
+                                    <input type="text" id="ins_costo_base" class="form-control form-control-sm" readonly value="0.000000">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="ins_almacen">Almacén</label>
+                                    <select name="almacen_id" id="ins_almacen" class="form-control form-control-sm">
+                                        @foreach ($almacenes as $almacen)
+                                            <option value="{{ $almacen->alm_id }}">{{ $almacen->alm_nombre }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="ins_stock">Stock inicial (unidad base)</label>
+                                    <input type="number" name="stock_inicial" id="ins_stock" class="form-control form-control-sm"
+                                        step="0.0001" min="0" value="0">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">
+                            <i class="fas fa-times"></i> Cancelar
+                        </button>
+                        <button type="submit" class="btn btn-success btn-sm">
+                            <i class="fas fa-save"></i> Guardar insumo
                         </button>
                     </div>
                 </form>
@@ -323,6 +474,7 @@
                     type: "POST",
                     data: function(d) {
                         d.filter = currentFilter;
+                        d.tipo = $('#filtroTipo').val();
                     }
                 },
                 columns: [{
@@ -333,6 +485,11 @@
                     {
                         data: 'producto_display',
                         name: 'prod_nombre'
+                    },
+                    {
+                        data: 'tipo',
+                        name: 'tipo',
+                        className: 'text-center'
                     },
                     {
                         data: 'categoria',
@@ -381,6 +538,10 @@
                 $('.filter-btn').removeClass('active');
                 $(this).addClass('active');
                 currentFilter = $(this).data('filter');
+                dtable.ajax.reload();
+            });
+
+            $('#filtroTipo').on('change', function() {
                 dtable.ajax.reload();
             });
 
@@ -556,6 +717,7 @@
                 filtrarModelosPorCategoria('', '');
                 $('#presentacion').val('');
                 $('#orden').val(0);
+                $('#wrap_maneja_stock').hide();
                 unidadCounter = 0;
             });
 
@@ -574,6 +736,9 @@
                 $('#minimo').val(data.prod_cantidad_minima ? data.prod_cantidad_minima : 0);
                 $('#estado').val(data.prod_estado);
                 $('#es_insumo').prop('checked', data.prod_es_insumo == 1);
+                $('#es_preparacion').prop('checked', data.prod_es_preparacion == 1);
+                $('#maneja_stock').prop('checked', data.prod_maneja_stock != 0);
+                $('#wrap_maneja_stock').toggle(data.prod_es_preparacion == 1);
                 $('#venta_rapida').prop('checked', data.prod_venta_rapida == 1);
                 filtrarModelosPorCategoria(data.prod_categoria_id, data.prod_padre_id || '');
                 $('#prod_padre_id').trigger('change');
@@ -597,6 +762,13 @@
                         });
                     }
                 });
+            });
+
+            $('#es_preparacion').on('change', function() {
+                if ($(this).is(':checked')) {
+                    $('#es_insumo').prop('checked', true);
+                }
+                $('#wrap_maneja_stock').toggle($(this).is(':checked'));
             });
 
             // Guardar producto
@@ -706,6 +878,87 @@
                         });
                     }
                 });
+            });
+
+            // ============================================
+            // NUEVO INSUMO (formulario rápido)
+            // ============================================
+            function calcularCostoBaseInsumo() {
+                const factor = parseFloat($('#ins_factor').val()) || 0;
+                const costo = parseFloat($('#ins_costo').val()) || 0;
+                const base = factor > 0 ? (costo / factor) : 0;
+                $('#ins_costo_base').val(base.toFixed(6));
+            }
+
+            $('#ins_factor, #ins_costo').on('input change', calcularCostoBaseInsumo);
+
+            function actualizarTipoInsumoModal() {
+                const esPrep = $('#ins_tipo').val() === 'preparacion';
+                $('#ins_maneja_wrap').toggle(esPrep);
+                $('#ins_compra_col, #ins_compra_row').toggle(!esPrep);
+                $('#ins_prep_note').toggle(esPrep);
+                $('#ins_compra_col select, #ins_compra_row input').prop('disabled', esPrep);
+
+                const codigoDefault = esPrep ? 'NIU' : 'GRM';
+                $('#ins_medida_base option').each(function() {
+                    if ($(this).text().indexOf(codigoDefault) !== -1) {
+                        $('#ins_medida_base').val($(this).val());
+                        return false;
+                    }
+                });
+
+                $('#modalNuevoInsumo .modal-title').html(esPrep
+                    ? '<i class="fas fa-mortar-pestle"></i> Nueva Preparación'
+                    : '<i class="fas fa-leaf"></i> Nuevo Insumo');
+                $('#form-nuevo-insumo button[type="submit"]').html(esPrep
+                    ? '<i class="fas fa-save"></i> Guardar preparación'
+                    : '<i class="fas fa-save"></i> Guardar insumo');
+            }
+
+            $('#ins_tipo').on('change', actualizarTipoInsumoModal);
+
+            $('#btn-nuevo-insumo').click(function() {
+                $('#form-nuevo-insumo')[0].reset();
+                $('#ins_categoria option').each(function() {
+                    if ($(this).text().toLowerCase().indexOf('insumo') !== -1) {
+                        $('#ins_categoria').val($(this).val());
+                        return false;
+                    }
+                });
+                actualizarTipoInsumoModal();
+                calcularCostoBaseInsumo();
+                $('#modalNuevoInsumo').modal('show');
+            });
+
+            $('#form-nuevo-insumo').submit(function(e) {
+                e.preventDefault();
+                const $btn = $(this).find('button[type="submit"]');
+                $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Guardando...');
+
+                $.post("{{ route('productos.insumo-rapido') }}", $(this).serialize())
+                    .done(function(res) {
+                        if (res.success) {
+                            toastr.success(res.message || 'Insumo creado');
+                            $('#modalNuevoInsumo').modal('hide');
+                            $('#filtroTipo').val(res.tipo || 'insumo');
+                            dtable.ajax.reload(null, false);
+                        } else {
+                            toastr.error(res.message || 'Error al crear el insumo');
+                        }
+                    })
+                    .fail(function(xhr) {
+                        let msg = 'Error al crear el insumo';
+                        if (xhr.responseJSON && xhr.responseJSON.errors) {
+                            msg = Object.values(xhr.responseJSON.errors).flat().join('<br>');
+                        } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                            msg = xhr.responseJSON.message;
+                        }
+                        toastr.error(msg);
+                    })
+                    .always(function() {
+                        $btn.prop('disabled', false);
+                        actualizarTipoInsumoModal();
+                    });
             });
         });
 

@@ -380,13 +380,10 @@ class SireSunatController extends Controller
         $this->procesarRespuestaSireYGuardar($apiResponse, $codDocIde, $empresaId);
 
         // Obtener los registros recien importados para devolverlos
-        $empresaRuc = null;
-        if ($empresaId) {
-            $empresaRuc = \App\Models\Empresa::find($empresaId)?->ruc;
-        }
-
-        $importados = ImportFact::whereBetween('fecha', [$fecEmisionIni, $fecEmisionFin])
-            ->when($empresaRuc, fn($q) => $q->where('ruc', $empresaRuc))
+        $importados = ImportFact::with('empresa')
+            ->whereBetween('fecha', [$fecEmisionIni, $fecEmisionFin])
+            ->when($empresaId, fn($q) => $q->where('empresa_id', $empresaId))
+            ->when($codDocIde && $codDocIde !== '0', fn($q) => $q->where('codCpe', $codDocIde))
             ->orderBy('fecha', 'desc')
             ->take(200)
             ->get()
@@ -401,6 +398,7 @@ class SireSunatController extends Controller
                     'fecha'                => $item->fecha,
                     'total'                => $item->total ?? $item->tot_fact,
                     'estado'               => $item->estado,
+                    'empresa'              => $item->empresa->empresa ?? '',
                 ];
             });
 
@@ -542,7 +540,9 @@ class SireSunatController extends Controller
                     'prov_id' => $entidad_comercial_id,
                     'empresa_id' => $empresa->id,
                     'desRazonSocialEmis' => Str::limit(trim($razonSocial), 47),
-                    'codCpe' => $codDocIde ?? $comprobante->codTipoCDP ?? null,
+                    'codCpe' => ($codDocIde && $codDocIde !== '0')
+                        ? $codDocIde
+                        : ($comprobante->codTipoCDP ?? null),
                     // NO incluir 'estado' aquí para no sobrescribir el estado existente
                 ]
             );

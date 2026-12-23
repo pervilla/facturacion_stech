@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Almacene;
 use App\Models\Categorium;
 use App\Models\Medida;
 use App\Models\Producto;
+use App\Models\ProductoAlmacen;
 use App\Models\ProductoUnidad;
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -23,6 +25,7 @@ class ProductosController extends Controller
             ->orderBy('cat_nombre')
             ->get();
         $data['medidas'] = Medida::active()->get();
+        $data['almacenes'] = Almacene::orderBy('alm_nombre')->get();
         $data['padres'] = Producto::whereNull('prod_padre_id')
             ->where('prod_estado', 1)
             ->where('prod_es_insumo', 0)
@@ -58,9 +61,21 @@ class ProductosController extends Controller
                 'productos.prod_presentacion',
                 'productos.prod_orden',
                 'productos.prod_es_insumo',
+                'productos.prod_es_preparacion',
+                'productos.prod_maneja_stock',
                 'productos.prod_venta_rapida',
                 'productos.prod_cantidad_minima',
             ]);
+
+        $tipo = $request->input('tipo');
+        if ($tipo === 'insumo') {
+            $query->where('productos.prod_es_insumo', 1)
+                ->where('productos.prod_es_preparacion', 0);
+        } elseif ($tipo === 'preparacion') {
+            $query->where('productos.prod_es_preparacion', 1);
+        } elseif ($tipo === 'producto') {
+            $query->where('productos.prod_es_insumo', 0);
+        }
 
         // Aplicar filtros
         $filter = $request->input('filter');
@@ -125,6 +140,15 @@ class ProductosController extends Controller
                 return $nombre;
             })
             ->addColumn('unidades_formateadas', function ($producto) {
+                if ($producto->prod_es_insumo) {
+                    return $producto->unidades->map(function ($unidad) {
+                        $medidaNombre = optional($unidad->medida)->medida_nombre ?? 'Sin medida';
+                        $unidadCorto = substr($medidaNombre, 0, 4);
+
+                        return "{$unidadCorto} - costo S/. ".number_format((float) $unidad->costo, 4);
+                    })->implode('<br>');
+                }
+
                 return $producto->unidades->map(function ($unidad) {
                     $medidaNombre = optional($unidad->medida)->medida_nombre ?? 'Sin medida';
                     $unidadCorto = substr($medidaNombre, 0, 4);
@@ -137,6 +161,15 @@ class ProductosController extends Controller
 
                     return "{$unidadCorto} - S/.{$unidad->precio}{$margen}";
                 })->implode('<br>');
+            })
+            ->addColumn('tipo', function ($producto) {
+                if ((int) $producto->prod_es_preparacion === 1) {
+                    return '<span class="badge badge-info">Preparación</span>';
+                }
+
+                return $producto->prod_es_insumo
+                    ? '<span class="badge badge-warning">Insumo</span>'
+                    : '<span class="badge badge-primary">Producto</span>';
             })
             ->addColumn('stock_formateado', function ($producto) {
                 $stockHtml = $producto->productoAlmacen->map(function ($item) {
@@ -172,7 +205,7 @@ class ProductosController extends Controller
             ->setRowId(function ($producto) {
                 return 'row_' . $producto->prod_id;
             })
-            ->rawColumns(['categoria', 'producto_display', 'unidades_formateadas', 'stock_formateado', 'estado_formateado', 'action'])
+            ->rawColumns(['categoria', 'producto_display', 'unidades_formateadas', 'tipo', 'stock_formateado', 'estado_formateado', 'action'])
             ->toJson();
     }
 
@@ -187,6 +220,8 @@ class ProductosController extends Controller
             'estado' => 'required|integer',
             'unidades' => 'nullable|array',
             'es_insumo' => 'nullable|string', // Cambiado a string para manejar "on"
+            'es_preparacion' => 'nullable|string',
+            'maneja_stock' => 'nullable|string',
             'venta_rapida' => 'nullable|string', // Cambiado a string para manejar "on"
             'prod_padre_id' => 'nullable|integer|exists:productos,prod_id',
             'presentacion' => 'nullable|string|max:100',
@@ -224,7 +259,11 @@ class ProductosController extends Controller
         $codigo = $request->prod_codigo ?: 'PROD-'.strtoupper(Str::random(6));
 
         // Procesar checkboxes - "on" se convierte a 1, ausencia a 0
-        $esInsumo = $request->filled('es_insumo') ? 1 : 0;
+        $esPreparacion = $request->filled('es_preparacion') ? 1 : 0;
+        $esInsumo = ($request->filled('es_insumo') || $esPreparacion) ? 1 : 0;
+        $manejaStock = $esPreparacion
+            ? ((string) $request->input('maneja_stock', '1') === '1' ? 1 : 0)
+            : 1;
         $ventaRapida = $request->filled('venta_rapida') ? 1 : 0;
 
         // Guardar o actualizar el producto
@@ -241,6 +280,8 @@ class ProductosController extends Controller
                 'prod_cantidad_minima' => $request->minimo,
                 'prod_estado' => $request->estado,
                 'prod_es_insumo' => $esInsumo,
+                'prod_es_preparacion' => $esPreparacion,
+                'prod_maneja_stock' => $manejaStock,
                 'prod_venta_rapida' => $ventaRapida,
             ]
         );
@@ -280,6 +321,109 @@ class ProductosController extends Controller
             'product' => $producto,
             'unidades' => $producto->unidades,
         ]);
+    }
+
+    public function storeInsumoRapido(Request $request)
+    {
+        $request->validate([
+            'nombre' => 'required|string|max:200',
+            'categoria_id' => 'required|integer|exists:categoria,cat_id',
+            'medida_base_id' => 'required|integer|exists:medida,medida_id',
+            'medida_compra_id' => 'nullable|integer|exists:medida,medida_id',
+            'factor' => 'nullable|numeric|min:0.0001',
+            'costo_presentacion' => 'nullable|numeric|min:0',
+            'stock_inicial' => 'nullable|numeric|min:0',
+            'almacen_id' => 'nullable|integer|exists:almacenes,alm_id',
+            'tipo' => 'nullable|in:insumo,preparacion',
+            'maneja_stock' => 'nullable|in:0,1',
+        ]);
+
+        $esPreparacion = $request->input('tipo') === 'preparacion';
+
+        if (! $esPreparacion && (! $request->filled('medida_compra_id') || ! $request->filled('factor') || ! $request->filled('costo_presentacion'))) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Para un insumo debe indicar la presentación de compra, el contenido y el costo.',
+            ], 422);
+        }
+
+        $tienePresentacion = $request->filled('medida_compra_id') && $request->filled('factor');
+
+        if ($tienePresentacion && (int) $request->medida_compra_id === (int) $request->medida_base_id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'La presentación de compra debe ser una unidad distinta a la unidad base.',
+            ], 422);
+        }
+
+        DB::beginTransaction();
+        try {
+            $esPreparacionInt = $esPreparacion ? 1 : 0;
+            $manejaStock = $esPreparacion
+                ? ((string) $request->input('maneja_stock', '1') === '1' ? 1 : 0)
+                : 1;
+            $factor = $tienePresentacion ? (float) $request->factor : 1;
+            $costoPresentacion = $tienePresentacion ? (float) $request->costo_presentacion : 0;
+            $costoBase = $tienePresentacion ? ($costoPresentacion / $factor) : 0;
+
+            $producto = Producto::create([
+                'prod_nombre' => trim($request->nombre),
+                'prod_codigo' => 'INS-'.strtoupper(Str::random(6)),
+                'prod_categoria_id' => $request->categoria_id,
+                'prod_stock' => 0,
+                'prod_cantidad_minima' => 0,
+                'prod_estado' => 1,
+                'prod_es_insumo' => 1,
+                'prod_es_preparacion' => $esPreparacionInt,
+                'prod_maneja_stock' => $manejaStock,
+                'prod_venta_rapida' => 0,
+                'prod_padre_id' => null,
+                'prod_presentacion' => null,
+                'prod_orden' => 0,
+            ]);
+
+            ProductoUnidad::create([
+                'prod_id' => $producto->prod_id,
+                'medida_id' => $request->medida_base_id,
+                'precio' => 0,
+                'costo' => $costoBase,
+                'factor_conversion' => 1,
+            ]);
+
+            if ($tienePresentacion) {
+                ProductoUnidad::create([
+                    'prod_id' => $producto->prod_id,
+                    'medida_id' => $request->medida_compra_id,
+                    'precio' => 0,
+                    'costo' => $costoPresentacion,
+                    'factor_conversion' => $factor,
+                ]);
+            }
+
+            if ($request->filled('almacen_id') && (float) $request->stock_inicial > 0) {
+                ProductoAlmacen::actualizarSaldo(
+                    $producto->prod_id,
+                    $request->almacen_id,
+                    (float) $request->stock_inicial
+                );
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => $esPreparacion ? 'Preparación creada correctamente' : 'Insumo creado correctamente',
+                'tipo' => $esPreparacion ? 'preparacion' : 'insumo',
+                'producto' => $producto,
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error: '.$e->getMessage(),
+            ], 500);
+        }
     }
 
     public function obtenerUnidades(Request $request)
@@ -327,6 +471,12 @@ class ProductosController extends Controller
             $query->where('prod_es_insumo', $request->input('prod_es_insumo'));
         }
 
+        if ($request->filled('prod_estado')) {
+            $query->where('prod_estado', $request->input('prod_estado'));
+        }
+
+        $query->orderBy('prod_nombre');
+
         if ($searchTerm) {
             // Dividir la frase de búsqueda en palabras clave
             $keywords = explode(' ', $searchTerm);
@@ -343,6 +493,9 @@ class ProductosController extends Controller
         }
 
         return DataTables::of($query)
+            ->addColumn('costo_base_calculado', function ($producto) {
+                return round($producto->costoBaseEstimado(), 6);
+            })
             ->addColumn('unidad', function ($producto) {
                 // Mostrar las unidades de medida y costos
                 $unidades = $producto->unidades->map(function ($unidad) {
@@ -377,8 +530,12 @@ class ProductosController extends Controller
             'prod_id' => 'required|integer|exists:productos,prod_id',
         ]);
 
-        $producto = Producto::with(['unidades', 'categoria', 'padre'])
+        $producto = Producto::with(['unidades.medida', 'categoria', 'padre'])
             ->find($request->prod_id);
+
+        if ($producto) {
+            $producto->setAttribute('costo_base_calculado', round($producto->costoBaseEstimado(), 6));
+        }
 
         return response()->json([
             'success' => true,

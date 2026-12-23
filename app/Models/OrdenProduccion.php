@@ -12,6 +12,7 @@ class OrdenProduccion extends Model
         'fecha',
         'fecha_entrega',
         'responsable_id',
+        'almacen_id',
         'estado',
         'observaciones'
     ];
@@ -24,5 +25,10 @@ class OrdenProduccion extends Model
     public function responsable()
     {
         return $this->belongsTo(User::class, 'responsable_id');
+    }
+
+    public function almacen()
+    {
+        return $this->belongsTo(Almacene::class, 'almacen_id', 'alm_id');
     }
 }

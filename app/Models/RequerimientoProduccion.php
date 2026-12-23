@@ -15,6 +15,7 @@ class RequerimientoProduccion extends Model
         'almacen_id',
         'usuario_id',
         'estado',
+        'origen',
         'orden_produccion_id',
         'observaciones'
     ];

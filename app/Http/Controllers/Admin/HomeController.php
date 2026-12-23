@@ -13,7 +13,7 @@ class HomeController extends Controller
     public function index()
     {
         $user = auth()->user();
-        
+
         // Obtenemos el almacén configurado por defecto en la empresa
         $configAlmacenId = config('services.empresa.almacen_principal');
         $id = null;

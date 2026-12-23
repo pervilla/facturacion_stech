@@ -313,6 +313,12 @@ return [
                 ['text' => 'Asistente de Voz', 'url' => 'admin/voz', 'icon' => 'fas fa-fw fa-microphone-alt text-info'],
             ],
         ],
+        [
+            'text' => 'Pedir Producción',
+            'url' => 'admin/pedidos-produccion',
+            'icon' => 'fas fa-fw fa-clipboard-list text-info',
+            'can' => 'produccion.solicitar',
+        ],
 
         // ADMINISTRACIÓN (combina LOGÍSTICA y FINANZAS)
         [

@@ -122,6 +122,8 @@ Route::resource('recetas', App\Http\Controllers\Admin\RecetaController::class)->
     'update' => 'admin.recetas.update',
     'destroy' => 'admin.recetas.destroy',
 ]);
+Route::post('recetas/{id}/duplicar', [App\Http\Controllers\Admin\RecetaController::class, 'duplicar'])
+    ->name('admin.recetas.duplicar');
 
 // Rutas de Produccion
 Route::controller(App\Http\Controllers\Admin\RequerimientoProduccionController::class)->group(function () {
@@ -138,6 +140,18 @@ Route::controller(App\Http\Controllers\Admin\OrdenProduccionController::class)->
     Route::post('produccion', 'store')->name('admin.produccion.store');
     Route::get('produccion/{id}', 'show')->name('admin.produccion.show');
     Route::post('produccion/producir', 'producir')->name('admin.produccion.producir');
+    Route::post('produccion/{id}/iniciar', 'iniciar')->name('admin.produccion.iniciar');
+    Route::post('produccion/{id}/anular', 'anular')->name('admin.produccion.anular');
+});
+
+// Interfaz amigable para que empleados/vendedores pidan producción desde el panel
+Route::middleware('can:produccion.solicitar')->group(function () {
+    Route::get('pedidos-produccion', [\App\Http\Controllers\Admin\PedidoProduccionController::class, 'index'])
+        ->name('admin.pedidos-produccion.index');
+    Route::post('pedidos-produccion/enviar', [\App\Http\Controllers\Admin\PedidoProduccionController::class, 'store'])
+        ->name('admin.pedidos-produccion.store');
+    Route::get('pedidos-produccion/mis-pedidos', [\App\Http\Controllers\Admin\PedidoProduccionController::class, 'historial'])
+        ->name('admin.pedidos-produccion.historial');
 });
 
 // Rutas de Traslados
@@ -340,6 +354,7 @@ Route::group(['middleware' => ['auth', 'can:logistica.productos']], function () 
         Route::get('productos', 'index');
         Route::post('productos/list', 'list');
         Route::post('productos/store', 'store')->name('productos.store');
+        Route::post('productos/insumo-rapido', 'storeInsumoRapido')->name('productos.insumo-rapido');
         Route::post('productos/get', 'getProducto')->name('productos.get');
         Route::post('productos/categoria/store', 'storeCategoria')->name('productos.categoria.store');
         Route::get('productos/listaPreciosPdf', 'listaPreciosPdf')->name('productos.listaPrecios');
