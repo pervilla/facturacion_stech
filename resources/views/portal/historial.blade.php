@@ -33,6 +33,7 @@
                 'APROBADO' => 'info',
                 'RECHAZADO' => 'danger',
                 'CONSOLIDADO' => 'success',
+                'ENTREGADO' => 'primary',
                 'ANULADO' => 'secondary',
             ];
         @endphp

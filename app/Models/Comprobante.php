@@ -159,6 +159,9 @@ class Comprobante extends Model
 		'total_descuentos',
 		'total_a_pagar',
 		'observaciones',
+		'origen_compra',
+		'soporte_compra',
+		'evidencia_compra',
 		'empresa_id',
 		'tipo_pago_id',
 		'numero_tarjeta',
@@ -224,6 +227,18 @@ class Comprobante extends Model
 
     public function origenBadge(): string
     {
+        $origen = strtoupper((string) $this->origen_compra);
+
+        if ($origen === 'INFORMAL') {
+            return '<span class="badge badge-success">INFORMAL</span>';
+        }
+        if ($origen === 'SUNAT') {
+            return '<span class="badge badge-info">SUNAT</span>';
+        }
+        if ($origen === 'MANUAL') {
+            return '<span class="badge badge-secondary">MANUAL</span>';
+        }
+
         $import = ImportFact::where('nro_guia', $this->serie . '-' . $this->numero)->first();
         if ($import) {
             return '<span class="badge badge-info">SUNAT</span>';

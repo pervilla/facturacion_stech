@@ -41,6 +41,7 @@ class Producto extends Model
         'prod_orden' => 'int',
         'prod_es_preparacion' => 'int',
         'prod_maneja_stock' => 'int',
+        'prod_rendimiento' => 'float',
     ];
 
     protected $fillable = [
@@ -56,6 +57,7 @@ class Producto extends Model
         'prod_es_insumo',
         'prod_es_preparacion',
         'prod_maneja_stock',
+        'prod_rendimiento',
         'prod_venta_rapida',
         'created_at',
         'updated_at',

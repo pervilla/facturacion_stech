@@ -91,6 +91,7 @@
                             <option value="PENDIENTE">Pendientes</option>
                             <option value="APROBADO">Aprobados</option>
                             <option value="CONSOLIDADO">Consolidados</option>
+                            <option value="ENTREGADO">Entregados a tienda</option>
                             <option value="RECHAZADO">Rechazados</option>
                             <option value="ANULADO">Anulados</option>
                         </select>

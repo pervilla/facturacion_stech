@@ -78,6 +78,7 @@ class RequerimientoProduccionController extends Controller
                         'APROBADO' => 'info',
                         'RECHAZADO' => 'danger',
                         'CONSOLIDADO' => 'success',
+                        'ENTREGADO' => 'primary',
                         'ANULADO' => 'secondary',
                     ];
                     $color = $badges[$row->estado] ?? 'secondary';
@@ -194,9 +195,11 @@ class RequerimientoProduccionController extends Controller
             }
 
             $ordenesCreadas = [];
+            $tallerId = Almacene::tallerId();
 
-            foreach ($requerimientos->groupBy(fn ($r) => (int) ($r->almacen_id ?: 0)) as $almacenId => $items) {
-                $almacenId = $almacenId ?: Almacene::orderBy('alm_id')->value('alm_id');
+            foreach ($requerimientos->groupBy(fn ($r) => (int) ($r->almacen_id ?: 0)) as $almacenDestinoId => $items) {
+                $almacenDestinoId = $almacenDestinoId ?: $tallerId;
+                $almacenDestino = Almacene::find($almacenDestinoId);
 
                 $consolidado = $items->groupBy('producto_id')->map(fn ($grupo) => $grupo->sum('cantidad'));
 
@@ -204,9 +207,11 @@ class RequerimientoProduccionController extends Controller
                     'fecha' => now()->toDateString(),
                     'fecha_entrega' => null,
                     'responsable_id' => Auth::id(),
-                    'almacen_id' => $almacenId,
+                    'almacen_id' => $tallerId,
+                    'almacen_destino_id' => $almacenDestinoId,
                     'estado' => 'PENDIENTE',
-                    'observaciones' => 'Consolidado de requerimientos: #'.$items->pluck('id')->implode(', #'),
+                    'observaciones' => 'Consolidado de requerimientos: #'.$items->pluck('id')->implode(', #')
+                        .($almacenDestino ? ' | Destino: '.$almacenDestino->alm_nombre : ''),
                 ]);
 
                 foreach ($consolidado as $productoId => $cantidadTotal) {

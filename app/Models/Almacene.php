@@ -63,10 +63,33 @@ class Almacene extends Model
     }
 
     /**
-     * Relación con el almacén
+     * Relaci�n con el almac�n
      */
     public function almacen(): BelongsTo
     {
         return $this->belongsTo(Almacene::class, 'alm_id', 'alm_id');
+    }
+
+    public static function tallerId(): int
+    {
+        $configId = config('produccion.almacen_taller_id');
+        if ($configId) {
+            $exists = static::where('alm_id', (int) $configId)->value('alm_id');
+            if ($exists) {
+                return (int) $exists;
+            }
+        }
+
+        $porNombre = static::where('alm_nombre', 'like', '%TALLER%')
+            ->orderBy('alm_id')
+            ->value('alm_id');
+
+        if ($porNombre) {
+            return (int) $porNombre;
+        }
+
+        $fallback = session('almacen') ?: static::orderBy('alm_id')->value('alm_id');
+
+        return (int) $fallback;
     }
 }

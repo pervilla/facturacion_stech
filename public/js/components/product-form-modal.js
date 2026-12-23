@@ -145,6 +145,7 @@ class ProductFormModal {
         jQuery('#modal_stock').val(producto.prod_stock || 0);
         jQuery('#modal_minimo').val(producto.prod_cantidad_minima || 0);
         jQuery('#modal_estado').val(producto.prod_estado || '');
+        jQuery('#modal_rendimiento').val(producto.prod_rendimiento || 1);
         jQuery('#modal_es_insumo').prop('checked', producto.prod_es_insumo == 1);
 
         // Cargar unidades del producto

@@ -30,8 +30,8 @@
                     </div>
                     <div class="col-md-6">
                         <div class="form-group">
-                            <label>Nro Comprobante</label>
-                            <input type="text" id="nroComprobante" class="form-control" value="{{ $comprobante->observaciones ? str_replace('Compra manual - ', '', $comprobante->observaciones) : '' }}">
+                            <label>{{ $comprobante->origen_compra === 'INFORMAL' ? 'Referencia' : 'Nro Comprobante' }}</label>
+                            <input type="text" id="nroComprobante" class="form-control" value="{{ $comprobante->observaciones ? str_replace(['Compra manual - ', 'Compra informal - '], '', $comprobante->observaciones) : '' }}">
                         </div>
                     </div>
                 </div>
@@ -71,7 +71,7 @@
                             <th style="width:35%">Producto</th>
                             <th style="width:15%">Unidad</th>
                             <th style="width:12%">Cantidad</th>
-                            <th style="width:15%">P. Unit. (inc IGV)</th>
+                            <th style="width:15%">{{ $comprobante->origen_compra === 'INFORMAL' ? 'Precio pagado' : 'P. Unit. (inc IGV)' }}</th>
                             <th style="width:15%">Total</th>
                             <th style="width:8%"></th>
                         </tr>
@@ -113,8 +113,11 @@
 @section('js')
 @php
 $igvVal = \App\Models\Igv::where('activo', 'activo')->value('valor') ?? 0.18;
-$itemsJson = $comprobante->items->map(function($item) use ($igvVal) {
-    $precioConIgv = round(($item->precio_base ?? 0) * (1 + $igvVal), 2);
+$esInformal = $comprobante->origen_compra === 'INFORMAL';
+$itemsJson = $comprobante->items->map(function($item) use ($igvVal, $esInformal) {
+    $precioConIgv = $esInformal
+        ? round((float) ($item->precio_base ?? 0), 2)
+        : round(($item->precio_base ?? 0) * (1 + $igvVal), 2);
     $unidades = optional($item->producto)->unidades->map(function($u) {
         return [
             'prod_unidad_id' => $u->prod_unidad_id,

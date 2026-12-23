@@ -15,6 +15,7 @@ class CajaChicaMovimiento extends Model
         'concepto',
         'evidencia',
         'compra_id',
+        'comprobante_id',
         'usuario_id',
     ];
 
@@ -26,6 +27,11 @@ class CajaChicaMovimiento extends Model
     public function compra()
     {
         return $this->belongsTo(Compra::class, 'compra_id');
+    }
+
+    public function comprobante()
+    {
+        return $this->belongsTo(Comprobante::class, 'comprobante_id');
     }
 
     public function usuario()

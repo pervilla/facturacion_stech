@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Almacene;
+use App\Models\CajaChica;
+use App\Models\CajaChicaMovimiento;
 use App\Models\Categorium;
 use App\Models\Comprobante;
 use App\Models\Empresa;
@@ -14,17 +16,22 @@ use App\Models\ImportFact;
 use App\Models\ImportFactDet;
 use App\Models\Item;
 use App\Models\Medida;
+use App\Models\OrdenProduccion;
 use App\Models\Producto;
 use App\Models\ProductoAlmacen;
 use App\Models\ProductoUnidad;
 use App\Models\TipoDocumento;
 use App\Models\Traslado;
 use App\Models\TrasladoDetalle;
+use App\Services\ProduccionService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Datatables;
 
 class CompraController extends Controller
@@ -63,6 +70,8 @@ class CompraController extends Controller
         if ($request->filled('proveedor_id')) {
             $query->where('cliente_id', $request->proveedor_id);
         }
+
+        $this->aplicarFiltroOrigenCompra($query, $request->input('origen'));
 
         return DataTables::of($query)
             ->addColumn('proveedor', function ($comp) {
@@ -120,6 +129,8 @@ class CompraController extends Controller
             $baseQuery->where('cliente_id', $request->proveedor_id);
         }
 
+        $this->aplicarFiltroOrigenCompra($baseQuery, $request->input('origen'));
+
         $total      = (float) (clone $baseQuery)->sum('total_a_pagar');
         $count      = $baseQuery->count();
         $sunatIds   = ImportFact::whereNotNull('nro_guia')->pluck('nro_guia');
@@ -128,17 +139,27 @@ class CompraController extends Controller
         $sunat    = 0;
         $traslado = 0;
         $manual   = 0;
+        $informal = 0;
 
         if ($count > 0) {
-            $comprobantes = (clone $baseQuery)->get(['id', 'serie', 'numero', 'alm_id', 'fecha_de_emision']);
+            $comprobantes = (clone $baseQuery)->get(['id', 'serie', 'numero', 'alm_id', 'fecha_de_emision', 'origen_compra']);
             foreach ($comprobantes as $comp) {
-                $nroFull = $comp->serie . '-' . $comp->numero;
-                if ($sunatIds->contains($nroFull)) {
+                $origen = strtoupper((string) $comp->origen_compra);
+                if ($origen === 'INFORMAL') {
+                    $informal++;
+                } elseif ($origen === 'SUNAT') {
                     $sunat++;
-                } elseif ($trasladoIds->contains($comp->alm_id)) {
-                    $traslado++;
-                } else {
+                } elseif ($origen === 'MANUAL') {
                     $manual++;
+                } else {
+                    $nroFull = $comp->serie . '-' . $comp->numero;
+                    if ($sunatIds->contains($nroFull)) {
+                        $sunat++;
+                    } elseif ($trasladoIds->contains($comp->alm_id)) {
+                        $traslado++;
+                    } else {
+                        $manual++;
+                    }
                 }
             }
         }
@@ -149,6 +170,7 @@ class CompraController extends Controller
             'sunat'     => $sunat,
             'traslado'  => $traslado,
             'manual'    => max(0, $manual),
+            'informal'  => $informal,
         ]);
     }
 
@@ -218,7 +240,8 @@ class CompraController extends Controller
                 'total_gravada'      => $totales['gravada'],
                 'total_igv'          => $totales['igv'],
                 'total_a_pagar'      => $totales['total'],
-                'observaciones'      => 'Compra manual - ' . ($request->nro_comprobante ?: 'Sin comprobante'),
+                'observaciones'      => Str::limit('Compra manual - ' . ($request->nro_comprobante ?: 'Sin comprobante'), 100),
+                'origen_compra'      => 'MANUAL',
                 'empleado_insert'    => auth()->user()->id,
                 'fecha_insert'       => now(),
                 'condicion_venta'    => 'CONTADO',
@@ -234,9 +257,11 @@ class CompraController extends Controller
                 $unidadVendida = ProductoUnidad::where('prod_id', $itemData['producto_id'])
                     ->where('prod_unidad_id', $itemData['unidad_id'])
                     ->first();
+                $producto = Producto::find($itemData['producto_id']);
+                $rendimiento = $producto ? ((float) $producto->prod_rendimiento ?: 1) : 1;
 
                 $factorConversion  = $unidadVendida ? $unidadVendida->factor_conversion : 1;
-                $cantidadUnidades  = $itemData['cantidad'] * $factorConversion;
+                $cantidadUnidades  = $itemData['cantidad'] * $factorConversion * $rendimiento;
                 $precioBase        = round($itemData['precio'] / (1 + $igvRate), 4);
                 $subtotal          = round($precioBase * $itemData['cantidad'], 2);
                 $igvItem           = round($subtotal * $igvRate, 2);
@@ -248,6 +273,7 @@ class CompraController extends Controller
                     'producto_id'    => $itemData['producto_id'],
                     'unidad_id'      => $itemData['unidad_id'],
                     'cantidad'       => $itemData['cantidad'],
+                    'rendimiento'    => $rendimiento,
                     'precio_base'    => $precioBase,
                     'importe'        => $precioBase,
                     'costo'          => $precioBase,
@@ -266,7 +292,8 @@ class CompraController extends Controller
                     $almId,
                     $itemData['unidad_id'],
                     $precioBase,
-                    $itemData['cantidad']
+                    $itemData['cantidad'],
+                    $rendimiento
                 );
 
                 ProductoAlmacen::incrementarSaldo(
@@ -323,11 +350,13 @@ class CompraController extends Controller
                     ->where('alm_id', $almId)
                     ->value('saldo') ?? 0;
                 return [
-                    'prod_id'    => $p->prod_id,
-                    'nombre'     => $p->prod_nombre,
-                    'codigo'     => $p->prod_codigo,
-                    'stock'      => (float) $saldo,
-                    'unidades'   => $p->unidades->map(function ($u) {
+                    'prod_id'      => $p->prod_id,
+                    'nombre'       => $p->prod_nombre,
+                    'codigo'       => $p->prod_codigo,
+                    'stock'        => (float) $saldo,
+                    'rendimiento'  => (float) ($p->prod_rendimiento ?? 1),
+                    'es_insumo'    => (int) ($p->prod_es_insumo ?? 0),
+                    'unidades'     => $p->unidades->map(function ($u) {
                         return [
                             'prod_unidad_id' => $u->prod_unidad_id,
                             'nombre'         => $u->medida->medida_nombre ?? 'UND',
@@ -366,6 +395,7 @@ class CompraController extends Controller
         try {
             $comprobante = Comprobante::with('items')->findOrFail($id);
             $almId       = $comprobante->alm_id;
+            $esInformal  = $comprobante->origen_compra === 'INFORMAL';
 
             if (! $this->almacenPermitido((int) $almId)) {
                 return response()->json(['success' => false, 'message' => 'No tiene acceso al almacen de este comprobante.'], 403);
@@ -391,23 +421,83 @@ class CompraController extends Controller
                 $proveedorId = $entidad->id;
             }
 
-            // 1. Revertir stock de items originales
+            // 1. Calcular totales y validar lineas antes de modificar datos
+            $totales = $this->calcularTotales($request->items, ! $esInformal);
+            $igvRate = $this->igvRate();
+            $lineas  = [];
+
+            foreach ($request->items as $itemData) {
+                $unidadVendida = ProductoUnidad::where('prod_id', $itemData['producto_id'])
+                    ->where('prod_unidad_id', $itemData['unidad_id'])
+                    ->first();
+                if (! $unidadVendida) {
+                    throw ValidationException::withMessages(['items' => 'Unidad no valida para el producto seleccionado.']);
+                }
+
+                $producto = Producto::find($itemData['producto_id']);
+                if (! $producto) {
+                    throw ValidationException::withMessages(['items' => 'Producto no encontrado.']);
+                }
+
+                $rendimiento = (float) $producto->prod_rendimiento ?: 1;
+                $factorConversion = (float) $unidadVendida->factor_conversion ?: 1;
+                $cantidad = (float) $itemData['cantidad'];
+                $precioBase = $esInformal
+                    ? round($itemData['precio'], 4)
+                    : round($itemData['precio'] / (1 + $igvRate), 4);
+                $subtotal  = round($precioBase * $cantidad, 2);
+                $igvItem   = $esInformal ? 0 : round($subtotal * $igvRate, 2);
+                $totalItem = round($subtotal + $igvItem, 2);
+
+                $lineas[] = [
+                    'producto_id'   => $producto->prod_id,
+                    'unidad_id'     => $unidadVendida->prod_unidad_id,
+                    'cantidad'      => $cantidad,
+                    'rendimiento'   => $rendimiento,
+                    'precio_base'   => $precioBase,
+                    'subtotal'      => $subtotal,
+                    'igv'           => $igvItem,
+                    'total'         => $totalItem,
+                    'cantidad_base' => $cantidad * $factorConversion * $rendimiento,
+                ];
+            }
+
+            // 2. Ajustar caja chica si la compra fue pagada desde una caja
+            $movCaja = CajaChicaMovimiento::where('comprobante_id', $comprobante->id)
+                ->where('tipo', 'EGRESO')
+                ->first();
+            if ($movCaja) {
+                $caja = CajaChica::lockForUpdate()->find($movCaja->caja_chica_id);
+                if ($caja) {
+                    $diferencia = round($totales['total'] - (float) $movCaja->monto, 2);
+                    if ($diferencia > 0.001 && ((float) $caja->saldo + 0.0001) < $diferencia) {
+                        throw ValidationException::withMessages(['items' => 'Saldo insuficiente en la caja chica para cubrir el nuevo total.']);
+                    }
+                    if (abs($diferencia) >= 0.001) {
+                        $caja->saldo = (float) $caja->saldo - $diferencia;
+                        $caja->save();
+                        $movCaja->monto = $totales['total'];
+                        $movCaja->save();
+                    }
+                }
+            }
+
+            // 3. Revertir stock de items originales
             foreach ($comprobante->items as $oldItem) {
                 $unidad = ProductoUnidad::where('prod_id', $oldItem->producto_id)
                     ->where('prod_unidad_id', $oldItem->unidad_id)
                     ->first();
                 $factor = $unidad ? $unidad->factor_conversion : 1;
-                $cantidadBase = $oldItem->cantidad * $factor;
+                $producto = Producto::find($oldItem->producto_id);
+                $rendimiento = (float) ($oldItem->rendimiento ?? 0) ?: ($producto ? ((float) $producto->prod_rendimiento ?: 1) : 1);
+                $cantidadBase = $oldItem->cantidad * $factor * $rendimiento;
                 ProductoAlmacen::decrementarSaldo($oldItem->producto_id, $almId, $cantidadBase);
             }
 
-            // 2. Eliminar items viejos
+            // 4. Eliminar items viejos
             Item::where('comprobante_id', $comprobante->id)->delete();
 
-            // 3. Recalcular totales
-            $totales = $this->calcularTotales($request->items);
-
-            // 4. Actualizar comprobante
+            // 5. Actualizar comprobante
             $comprobante->update([
                 'cliente_id'         => $proveedorId ?: $comprobante->cliente_id,
                 'empresa_id'         => $comprobante->empresa_id ?: Almacene::where('alm_id', $almId)->value('empresa_id'),
@@ -416,36 +506,26 @@ class CompraController extends Controller
                 'total_gravada'      => $totales['gravada'],
                 'total_igv'          => $totales['igv'],
                 'total_a_pagar'      => $totales['total'],
-                'observaciones'      => 'Compra manual - ' . ($request->nro_comprobante ?: 'Sin comprobante'),
+                'observaciones'      => $esInformal
+                    ? ($comprobante->observaciones ?: 'Compra informal')
+                    : Str::limit('Compra manual - ' . ($request->nro_comprobante ?: 'Sin comprobante'), 100),
             ]);
 
-            // 5. Crear nuevos items y aplicar stock
-            $igvRate = $this->igvRate();
-
-            foreach ($request->items as $itemData) {
-                $unidadVendida = ProductoUnidad::where('prod_id', $itemData['producto_id'])
-                    ->where('prod_unidad_id', $itemData['unidad_id'])
-                    ->first();
-
-                $factorConversion = $unidadVendida ? $unidadVendida->factor_conversion : 1;
-                $cantidadUnidades = $itemData['cantidad'] * $factorConversion;
-                $precioBase       = round($itemData['precio'] / (1 + $igvRate), 4);
-                $subtotal         = round($precioBase * $itemData['cantidad'], 2);
-                $igvItem          = round($subtotal * $igvRate, 2);
-                $totalItem        = round($subtotal + $igvItem, 2);
-
+            // 6. Crear nuevos items y aplicar stock
+            foreach ($lineas as $linea) {
                 $item = new Item;
                 $item->fill([
                     'comprobante_id' => $comprobante->id,
-                    'producto_id'    => $itemData['producto_id'],
-                    'unidad_id'      => $itemData['unidad_id'],
-                    'cantidad'       => $itemData['cantidad'],
-                    'precio_base'    => $precioBase,
-                    'importe'        => $precioBase,
-                    'costo'          => $precioBase,
-                    'subtotal'       => $subtotal,
-                    'igv'            => $igvItem,
-                    'total'          => $totalItem,
+                    'producto_id'    => $linea['producto_id'],
+                    'unidad_id'      => $linea['unidad_id'],
+                    'cantidad'       => $linea['cantidad'],
+                    'rendimiento'    => $linea['rendimiento'],
+                    'precio_base'    => $linea['precio_base'],
+                    'importe'        => $linea['precio_base'],
+                    'costo'          => $linea['precio_base'],
+                    'subtotal'       => $linea['subtotal'],
+                    'igv'            => $linea['igv'],
+                    'total'          => $linea['total'],
                     'descripcion'    => '',
                     'descuento'      => 0.00,
                 ]);
@@ -453,10 +533,10 @@ class CompraController extends Controller
 
                 // Costo promedio ponderado: calcular ANTES de incrementar el stock
                 $this->actualizarCostosProducto(
-                    $itemData['producto_id'], $almId, $itemData['unidad_id'], $precioBase, $itemData['cantidad']
+                    $linea['producto_id'], $almId, $linea['unidad_id'], $linea['precio_base'], $linea['cantidad'], $linea['rendimiento']
                 );
 
-                ProductoAlmacen::incrementarSaldo($itemData['producto_id'], $almId, $cantidadUnidades);
+                ProductoAlmacen::incrementarSaldo($linea['producto_id'], $almId, $linea['cantidad_base']);
             }
 
             DB::commit();
@@ -494,14 +574,37 @@ class CompraController extends Controller
 
             $almId = $comprobante->alm_id;
 
-            // Revertir stock
+            // Revertir stock (considerando rendimiento de insumos)
             foreach ($comprobante->items as $item) {
                 $unidad = ProductoUnidad::where('prod_id', $item->producto_id)
                     ->where('prod_unidad_id', $item->unidad_id)
                     ->first();
                 $factor = $unidad ? $unidad->factor_conversion : 1;
-                $cantidadBase = $item->cantidad * $factor;
+                $producto = Producto::find($item->producto_id);
+                $rendimiento = (float) ($item->rendimiento ?? 0) ?: ($producto ? ((float) $producto->prod_rendimiento ?: 1) : 1);
+                $cantidadBase = $item->cantidad * $factor * $rendimiento;
                 ProductoAlmacen::decrementarSaldo($item->producto_id, $almId, $cantidadBase);
+            }
+
+            // Revertir dinero descontado de caja chica
+            $movimientosCaja = CajaChicaMovimiento::where('comprobante_id', $comprobante->id)
+                ->where('tipo', 'EGRESO')
+                ->get();
+            foreach ($movimientosCaja as $movimiento) {
+                $caja = CajaChica::lockForUpdate()->find($movimiento->caja_chica_id);
+                if (! $caja) {
+                    continue;
+                }
+                $caja->saldo = $caja->saldo + $movimiento->monto;
+                $caja->save();
+                CajaChicaMovimiento::create([
+                    'caja_chica_id'  => $caja->id,
+                    'tipo'           => 'INGRESO',
+                    'monto'          => $movimiento->monto,
+                    'concepto'       => Str::limit('Anulación de compra #' . $comprobante->id . ' - ' . $comprobante->observaciones, 255),
+                    'usuario_id'     => auth()->user()->id,
+                    'comprobante_id' => $comprobante->id,
+                ]);
             }
 
             $comprobante->update(['anulado' => 1, 'eliminado' => 1]);
@@ -516,6 +619,292 @@ class CompraController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             return $this->fail($e, 'CompraController@destroy');
+        }
+    }
+
+    // ===================================================================
+    // COMPRA RAPIDA (INFORMAL / MERCADO)
+    // ===================================================================
+
+    public function compraRapidaCreate(Request $request)
+    {
+        $almacenes = auth()->user()->almacenes()->where('alm_estado', 1)->get();
+        $empresaIds = $almacenes->pluck('empresa_id')->filter()->unique()->values();
+
+        $empresas = Empresa::whereIn('id', $empresaIds)->where('activo', 1)->get();
+        if ($empresas->isEmpty()) {
+            $empresas = Empresa::where('activo', 1)->get();
+        }
+
+        $cajas = CajaChica::with('responsable')
+            ->where(function ($q) use ($empresas) {
+                $q->whereIn('empresa_id', $empresas->pluck('id'))
+                    ->orWhereNull('empresa_id');
+            })
+            ->where('estado', 'ABIERTA')
+            ->orderByDesc('id')
+            ->get();
+
+        $categorias = Categorium::where('cat_estado', 1)->get();
+        $medidas    = Medida::where('medida_activo', 1)->get();
+
+        $prefillItems    = [];
+        $prefillNotas    = null;
+        $prefillOrdenId  = null;
+        $prefillAlmacenId = null;
+        $prefillEmpresaId = null;
+
+        if ($request->filled('orden_id')) {
+            $orden = OrdenProduccion::with(['detalles.producto', 'detalles.receta'])->find($request->input('orden_id'));
+            if ($orden) {
+                $almacenOrden = (int) ($orden->almacen_id ?: Almacene::tallerId());
+                $permitidos = $almacenes->pluck('alm_id')->map(fn ($id) => (int) $id)->all();
+
+                if (in_array($almacenOrden, $permitidos, true)) {
+                    $prefillOrdenId = (int) $orden->id;
+                    $prefillAlmacenId = $almacenOrden;
+                    $prefillEmpresaId = Almacene::find($almacenOrden)?->empresa_id;
+                    $prefillNotas = 'Reposicion para orden de produccion #'.$orden->id;
+                    $prefillItems = $this->construirPrefillFaltantes($orden, $almacenOrden);
+                }
+            }
+        }
+
+        return view('admin.compras.rapida', compact(
+            'almacenes',
+            'empresas',
+            'cajas',
+            'categorias',
+            'medidas',
+            'prefillItems',
+            'prefillNotas',
+            'prefillOrdenId',
+            'prefillAlmacenId',
+            'prefillEmpresaId'
+        ));
+    }
+
+    public function compraRapidaStore(Request $request)
+    {
+        $request->validate([
+            'empresa_id'                     => 'required|integer|exists:empresas,id',
+            'alm_id'                         => 'required|integer',
+            'compra_orden_id'                => 'nullable|integer|exists:orden_produccion,id',
+            'caja_chica_id'                  => 'nullable|integer|exists:caja_chica,id',
+            'fecha'                          => 'required|date',
+            'proveedor_nombre'               => 'nullable|string|max:255',
+            'proveedor_doc'                  => 'nullable|string|max:20',
+            'lugar_compra'                   => 'nullable|string|max:255',
+            'notas'                          => 'nullable|string|max:500',
+            'soporte_compra'                 => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:4096',
+            'evidencia_compra'               => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
+            'items'                          => 'required|array|min:1',
+            'items.*.producto_id'            => 'required|integer|exists:productos,prod_id',
+            'items.*.unidad_id'              => 'required|integer',
+            'items.*.cantidad'               => 'required|numeric|min:0.0001',
+            'items.*.precio'                 => 'required|numeric|min:0',
+            'items.*.modo'                   => 'nullable|in:unit,total',
+            'items.*.total'                  => 'nullable|numeric|min:0',
+            'items.*.descripcion'            => 'nullable|string|max:255',
+        ]);
+
+        $almacen = auth()->user()->almacenes()->where('alm_estado', 1)->find($request->alm_id);
+        if (! $almacen) {
+            throw ValidationException::withMessages(['alm_id' => 'No tiene acceso al almacen seleccionado.']);
+        }
+        if ((int) $almacen->empresa_id !== (int) $request->empresa_id) {
+            throw ValidationException::withMessages(['alm_id' => 'El almacen no pertenece a la empresa seleccionada.']);
+        }
+
+        $totales   = $this->calcularTotales($request->items, false);
+
+        $lineas = [];
+        foreach ($request->items as $itemData) {
+            $producto = Producto::find($itemData['producto_id']);
+            if (! $producto) {
+                throw ValidationException::withMessages(['items' => 'Producto no encontrado.']);
+            }
+
+            $unidad = ProductoUnidad::where('prod_id', $producto->prod_id)
+                ->where('prod_unidad_id', $itemData['unidad_id'])
+                ->first();
+            if (! $unidad) {
+                throw ValidationException::withMessages(['items' => 'Unidad no valida para el producto ' . $producto->prod_nombre . '.']);
+            }
+
+            $rendimiento      = (float) $producto->prod_rendimiento ?: 1;
+            $factorConversion = (float) $unidad->factor_conversion ?: 1;
+            $cantidad         = (float) $itemData['cantidad'];
+            $modoPrecio       = $itemData['modo'] ?? 'unit';
+
+            if ($modoPrecio === 'total' && isset($itemData['total']) && $itemData['total'] !== '') {
+                $subtotal   = round((float) $itemData['total'], 2);
+                $precioBase = $cantidad > 0 ? ($subtotal / $cantidad) : 0.0;
+            } else {
+                $precioBase = round((float) $itemData['precio'], 4);
+                $subtotal   = round($precioBase * $cantidad, 2);
+            }
+
+            $lineas[] = [
+                'producto_id'     => $producto->prod_id,
+                'unidad_id'       => $unidad->prod_unidad_id,
+                'cantidad'        => $cantidad,
+                'rendimiento'     => $rendimiento,
+                'precio_base'     => $precioBase,
+                'subtotal'        => $subtotal,
+                'cantidad_base'   => $cantidad * $factorConversion * $rendimiento,
+                'descripcion'     => Str::limit($itemData['descripcion'] ?? $producto->prod_nombre, 255),
+            ];
+        }
+
+        $soportePath   = null;
+        $evidenciaPath = null;
+
+        try {
+            DB::beginTransaction();
+
+            $caja = null;
+            if ($request->filled('caja_chica_id')) {
+                $caja = CajaChica::lockForUpdate()->find($request->caja_chica_id);
+                if (! $caja || strtoupper((string) $caja->estado) !== 'ABIERTA') {
+                    throw ValidationException::withMessages(['caja_chica_id' => 'La caja chica seleccionada no esta abierta.']);
+                }
+                if ($caja->empresa_id !== null && (int) $caja->empresa_id !== (int) $request->empresa_id) {
+                    throw ValidationException::withMessages(['caja_chica_id' => 'La caja chica no pertenece a la empresa seleccionada.']);
+                }
+                if (((float) $caja->saldo + 0.0001) < $totales['total']) {
+                    throw ValidationException::withMessages(['caja_chica_id' => 'Saldo insuficiente en la caja chica (disponible: S/ ' . number_format((float) $caja->saldo, 2) . ').']);
+                }
+            }
+
+            if ($request->hasFile('soporte_compra')) {
+                $soportePath = $request->file('soporte_compra')->store('compras/soportes', 'public');
+            }
+            if ($request->hasFile('evidencia_compra')) {
+                $evidenciaPath = $request->file('evidencia_compra')->store('compras/evidencias', 'public');
+            }
+
+            $nombreProveedor = trim((string) ($request->proveedor_nombre ?: 'Proveedor de mercado'));
+            $entidad = EntidadComercial::firstOrCreate(
+                ['razon_social' => $nombreProveedor],
+                [
+                    'ruc'          => $request->proveedor_doc ?: null,
+                    'es_proveedor' => true,
+                    'es_cliente'   => false,
+                    'tipo_entidad' => 'proveedor',
+                    'estado'       => 1,
+                ]
+            );
+
+            $nroDoc = $this->siguienteNumero(103, $almacen->alm_id);
+            $fecha  = Carbon::parse($request->fecha);
+            $lugar  = trim((string) $request->lugar_compra);
+            $notas  = trim(implode("\n", array_filter([
+                $lugar !== '' ? 'Lugar: ' . $lugar : null,
+                $request->notas,
+            ])));
+
+            $comprobante = new Comprobante;
+            $comprobante->fill([
+                'alm_id'                     => $almacen->alm_id,
+                'empresa_id'                 => $almacen->empresa_id,
+                'cliente_id'                 => $entidad->id,
+                'tipo_documento_id'          => 103,
+                'serie'                      => 'GR01',
+                'numero'                     => $nroDoc,
+                'fecha_de_emision'           => $fecha,
+                'fecha_de_vencimiento'       => $fecha->copy()->addDays(30),
+                'moneda_id'                  => 1,
+                'total_gravada'              => $totales['gravada'],
+                'total_igv'                  => 0,
+                'total_a_pagar'              => $totales['total'],
+                'observaciones'              => Str::limit('Compra informal - ' . ($lugar !== '' ? $lugar : $nombreProveedor), 100),
+                'notas'                      => $notas ?: null,
+                'origen_compra'              => 'INFORMAL',
+                'soporte_compra'             => $soportePath,
+                'evidencia_compra'           => $evidenciaPath,
+                'empleado_insert'            => auth()->user()->id,
+                'fecha_insert'               => now(),
+                'condicion_venta'            => 'CONTADO',
+                'incluye_igv'                => 0,
+                'comprobante_anticipo'       => 0,
+                'comprobante_anticipo_usado' => 0,
+            ]);
+            $comprobante->save();
+
+            foreach ($lineas as $linea) {
+                $item = new Item;
+                $item->fill([
+                    'comprobante_id' => $comprobante->id,
+                    'producto_id'    => $linea['producto_id'],
+                    'unidad_id'      => $linea['unidad_id'],
+                    'cantidad'       => $linea['cantidad'],
+                    'rendimiento'    => $linea['rendimiento'],
+                    'precio_base'    => $linea['precio_base'],
+                    'importe'        => $linea['precio_base'],
+                    'costo'          => $linea['precio_base'],
+                    'subtotal'       => $linea['subtotal'],
+                    'igv'            => 0,
+                    'total'          => $linea['subtotal'],
+                    'descripcion'    => $linea['descripcion'],
+                    'descuento'      => 0.00,
+                ]);
+                $item->save();
+
+                $this->actualizarCostosProducto(
+                    $linea['producto_id'],
+                    $almacen->alm_id,
+                    $linea['unidad_id'],
+                    $linea['precio_base'],
+                    $linea['cantidad'],
+                    $linea['rendimiento']
+                );
+
+                ProductoAlmacen::incrementarSaldo($linea['producto_id'], $almacen->alm_id, $linea['cantidad_base']);
+            }
+
+            if ($caja) {
+                CajaChicaMovimiento::create([
+                    'caja_chica_id'  => $caja->id,
+                    'tipo'           => 'EGRESO',
+                    'monto'          => $totales['total'],
+                    'concepto'       => Str::limit('Compra rapida #' . $comprobante->id . ' - ' . ($lugar !== '' ? $lugar : $nombreProveedor), 255),
+                    'evidencia'      => $evidenciaPath ?: $soportePath,
+                    'usuario_id'     => auth()->user()->id,
+                    'comprobante_id' => $comprobante->id,
+                ]);
+                $caja->saldo = (float) $caja->saldo - $totales['total'];
+                $caja->save();
+            }
+
+            DB::commit();
+
+            if ($request->filled('compra_orden_id')) {
+                return redirect()->route('admin.produccion.show', (int) $request->compra_orden_id)
+                    ->with('success', 'Compra rapida registrada correctamente. Ya puedes continuar con la produccion.');
+            }
+
+            return redirect()->route('admin.compras.show', $comprobante->id)
+                ->with('success', 'Compra rapida registrada correctamente.');
+        } catch (ValidationException $e) {
+            DB::rollBack();
+            if ($soportePath) {
+                Storage::disk('public')->delete($soportePath);
+            }
+            if ($evidenciaPath) {
+                Storage::disk('public')->delete($evidenciaPath);
+            }
+            throw $e;
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            if ($soportePath) {
+                Storage::disk('public')->delete($soportePath);
+            }
+            if ($evidenciaPath) {
+                Storage::disk('public')->delete($evidenciaPath);
+            }
+            \Log::error('CompraController@compraRapidaStore: ' . $e->getMessage());
+            return back()->withInput()->with('error', 'No se pudo registrar la compra: ' . (config('app.debug') ? $e->getMessage() : 'contacte al administrador.'));
         }
     }
 
@@ -893,7 +1282,8 @@ class CompraController extends Controller
                 'total_gravada'      => $totalGravada,
                 'total_igv'          => $totalIgv,
                 'total_a_pagar'      => $totalFactura,
-                'observaciones'      => 'Guía desde SUNAT - Fact. ' . $factura->nro_factura,
+                'observaciones'      => Str::limit('Guía desde SUNAT - Fact. ' . $factura->nro_factura, 100),
+                'origen_compra'      => 'SUNAT',
                 'empleado_insert'    => auth()->user()->id,
                 'fecha_insert'       => now(),
                 'condicion_venta'    => 'CONTADO',
@@ -907,9 +1297,11 @@ class CompraController extends Controller
                 $unidadVendida = ProductoUnidad::where('prod_id', $detalle->prod_id)
                     ->where('prod_unidad_id', $detalle->prod_unidad_id)
                     ->first();
+                $producto = Producto::find($detalle->prod_id);
+                $rendimiento = $producto ? ((float) $producto->prod_rendimiento ?: 1) : 1;
 
                 $factorConversion = $unidadVendida ? $unidadVendida->factor_conversion : 1;
-                $cantidadUnidades = $detalle->cantidad * $factorConversion;
+                $cantidadUnidades = $detalle->cantidad * $factorConversion * $rendimiento;
 
                 $item = new Item;
                 $item->fill([
@@ -917,6 +1309,7 @@ class CompraController extends Controller
                     'producto_id'    => $detalle->prod_id,
                     'unidad_id'      => $detalle->prod_unidad_id,
                     'cantidad'       => $detalle->cantidad,
+                    'rendimiento'    => $rendimiento,
                     'precio_base'    => $detalle->precio,
                     'importe'        => $detalle->precio,
                     'costo'          => $detalle->precio,
@@ -935,7 +1328,8 @@ class CompraController extends Controller
                     $almacen->alm_id,
                     $detalle->prod_unidad_id,
                     $detalle->precio,
-                    $detalle->cantidad
+                    $detalle->cantidad,
+                    $rendimiento
                 );
 
                 ProductoAlmacen::incrementarSaldo(
@@ -1609,16 +2003,33 @@ class CompraController extends Controller
         ], 500);
     }
 
-    private function calcularTotales(array $items): array
+    private function calcularTotales(array $items, bool $conIgv = true): array
     {
         $total = 0;
         foreach ($items as $it) {
             $total += ($it['precio'] ?? 0) * ($it['cantidad'] ?? 0);
         }
+        $total = round($total, 2);
+        if (! $conIgv) {
+            return ['gravada' => $total, 'igv' => 0.0, 'total' => $total];
+        }
         $igvRate = $this->igvRate();
         $gravada = round($total / (1 + $igvRate), 2);
         $igv     = round($total - $gravada, 2);
-        return ['gravada' => $gravada, 'igv' => $igv, 'total' => round($total, 2)];
+        return ['gravada' => $gravada, 'igv' => $igv, 'total' => $total];
+    }
+
+    private function aplicarFiltroOrigenCompra($query, ?string $origen): void
+    {
+        $origen = strtoupper(trim((string) $origen));
+        if ($origen === 'INFORMAL') {
+            $query->where('origen_compra', 'INFORMAL');
+        } elseif ($origen === 'FORMAL') {
+            $query->where(function ($q) {
+                $q->whereNull('origen_compra')
+                    ->orWhere('origen_compra', '!=', 'INFORMAL');
+            });
+        }
     }
 
     private function autoMatchProducto(string $nombreProveedor, int $umbral = 60): ?array
@@ -1684,9 +2095,10 @@ class CompraController extends Controller
         return round((1 - $distancia / $maxLen) * 100, 1);
     }
 
-    private function actualizarCostosProducto($prodId, $almId, $prodUnidadId, $costoNuevo, $cantidadNueva)
+    private function actualizarCostosProducto($prodId, $almId, $prodUnidadId, $costoNuevo, $cantidadNueva, $rendimiento = 1)
     {
         try {
+            $rendimiento = ((float) $rendimiento) > 0 ? (float) $rendimiento : 1;
             $stockActual = DB::table('producto_almacen')
                 ->where('prod_id', $prodId)
                 ->where('alm_id', $almId)
@@ -1705,8 +2117,9 @@ class CompraController extends Controller
             $unidadBase = $unidades->where('factor_conversion', 1)->first()
                 ?? $unidades->sortBy('factor_conversion')->first();
 
-            $costoEnUnidadBase     = $costoNuevo / $unidadIngreso->factor_conversion;
-            $cantidadEnUnidadBase  = $cantidadNueva * $unidadIngreso->factor_conversion;
+            $factorTotal = (float) $unidadIngreso->factor_conversion * $rendimiento;
+            $costoEnUnidadBase     = $costoNuevo / $factorTotal;
+            $cantidadEnUnidadBase  = $cantidadNueva * $factorTotal;
             $costoFinal            = $costoEnUnidadBase;
 
             if ($stockActual > 0) {
@@ -1721,5 +2134,70 @@ class CompraController extends Controller
         } catch (\Exception $e) {
             \Log::error("Error actualizar costos producto {$prodId}: " . $e->getMessage());
         }
+    }
+
+    private function construirPrefillFaltantes(OrdenProduccion $orden, int $almacenId): array
+    {
+        try {
+            $preview = (new ProduccionService())->previsualizarOrden($orden, $almacenId);
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        $items = [];
+
+        foreach (($preview['insumos'] ?? []) as $insumo) {
+            $faltante = (float) ($insumo['faltante'] ?? 0);
+            if ($faltante <= 0) {
+                continue;
+            }
+
+            $producto = Producto::with(['unidades.medida'])->find($insumo['producto_id'] ?? 0);
+            if (! $producto) {
+                continue;
+            }
+
+            $unidadBase = $producto->unidades->first(function ($u) {
+                return abs((float) $u->factor_conversion - 1) < 0.00001;
+            }) ?? $producto->unidades->sortBy('factor_conversion')->first();
+
+            if (! $unidadBase) {
+                continue;
+            }
+
+            $factorBase = (float) $unidadBase->factor_conversion ?: 1;
+            $rendimiento = (float) ($producto->prod_rendimiento ?? 1) ?: 1;
+            $cantidad = ceil(($faltante / ($factorBase * $rendimiento)) * 10000 - 0.000000001) / 10000;
+            if ($cantidad <= 0) {
+                $cantidad = 0.0001;
+            }
+
+            $unidades = $producto->unidades->map(function ($u) {
+                return [
+                    'prod_unidad_id' => (int) $u->prod_unidad_id,
+                    'nombre' => optional($u->medida)->medida_nombre ?? 'UND',
+                    'costo' => (float) ($u->costo ?? 0),
+                    'factor' => (float) ($u->factor_conversion ?? 1),
+                ];
+            })->values()->all();
+
+            $precio = (float) ($unidadBase->costo ?? 0);
+
+            $items[] = [
+                'producto_id' => (int) $producto->prod_id,
+                'nombre' => $producto->prod_nombre,
+                'codigo' => $producto->prod_codigo,
+                'rendimiento' => $rendimiento,
+                'unidad_id' => (int) $unidadBase->prod_unidad_id,
+                'unidades' => $unidades,
+                'cantidad' => $cantidad,
+                'precio' => $precio,
+                'totalPagado' => round($cantidad * $precio, 2),
+                'modo' => 'unit',
+                'descripcion' => $producto->prod_nombre,
+            ];
+        }
+
+        return $items;
     }
 }

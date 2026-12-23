@@ -4,11 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Almacene;
+use App\Models\Comprobante;
 use App\Models\OrdenProduccion;
 use App\Models\OrdenProduccionDetalle;
 use App\Models\Producto;
+use App\Models\ProductoUnidad;
 use App\Models\Receta;
+use App\Models\RequerimientoProduccion;
 use App\Services\ProduccionService;
+use App\Services\TrasladoService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,7 +31,7 @@ class OrdenProduccionController extends Controller
         ];
 
         if ($request->ajax()) {
-            $query = OrdenProduccion::with(['responsable', 'almacen', 'detalles.producto', 'detalles.receta'])
+            $query = OrdenProduccion::with(['responsable', 'almacen', 'almacenDestino', 'traslado', 'detalles.producto', 'detalles.receta'])
                 ->select('orden_produccion.*');
 
             if ($request->filled('estado')) {
@@ -53,7 +57,18 @@ class OrdenProduccionController extends Controller
                     return $orden->fecha_entrega ? Carbon::parse($orden->fecha_entrega)->format('d/m/Y') : '—';
                 })
                 ->addColumn('almacen_nombre', function ($orden) {
-                    return e($orden->almacen->alm_nombre ?? '—');
+                    $html = e($orden->almacen->alm_nombre ?? '-');
+
+                    if ($orden->almacen_destino_id) {
+                        $html .= ' <i class="fas fa-arrow-right text-muted mx-1"></i> '.e($orden->almacenDestino->alm_nombre ?? '-');
+                        if ($orden->traslado_id) {
+                            $html .= ' <span class="badge badge-success">Enviado</span>';
+                        } elseif ($orden->estado === 'FINALIZADO') {
+                            $html .= ' <span class="badge badge-warning">Pendiente envio</span>';
+                        }
+                    }
+
+                    return $html;
                 })
                 ->addColumn('productos_resumen', function ($orden) {
                     return $orden->detalles->map(function ($detalle) {
@@ -98,7 +113,7 @@ class OrdenProduccionController extends Controller
 
                     return $btn;
                 })
-                ->rawColumns(['productos_resumen', 'estado', 'acciones'])
+                ->rawColumns(['almacen_nombre', 'productos_resumen', 'estado', 'acciones'])
                 ->with('stats', $stats)
                 ->make(true);
         }
@@ -132,7 +147,7 @@ class OrdenProduccionController extends Controller
             });
 
         $almacenes = Almacene::orderBy('alm_nombre')->get();
-        $almacenDefault = session('almacen') ?: Almacene::orderBy('alm_id')->value('alm_id');
+        $almacenDefault = Almacene::tallerId();
 
         return view('admin.produccion.create', compact('productos', 'almacenes', 'almacenDefault'));
     }
@@ -153,7 +168,7 @@ class OrdenProduccionController extends Controller
         try {
             $almacenId = $request->filled('almacen_id')
                 ? (int) $request->almacen_id
-                : (session('almacen') ?: Almacene::orderBy('alm_id')->value('alm_id'));
+                : Almacene::tallerId();
 
             $orden = OrdenProduccion::create([
                 'fecha' => $request->fecha,
@@ -200,12 +215,16 @@ class OrdenProduccionController extends Controller
             'detalles.receta.unidad.medida',
             'responsable',
             'almacen',
+            'almacenDestino',
+            'traslado',
         ])->findOrFail($id);
 
         $almacenes = Almacene::orderBy('alm_nombre')->get();
-        $almacenDefault = $request->filled('almacen_id')
-            ? (int) $request->almacen_id
-            : ($orden->almacen_id ?: session('almacen') ?: Almacene::orderBy('alm_id')->value('alm_id'));
+        $almacenDefault = $orden->almacen_destino_id
+            ? ($orden->almacen_id ?: Almacene::tallerId())
+            : ($request->filled('almacen_id')
+                ? (int) $request->almacen_id
+                : ($orden->almacen_id ?: session('almacen') ?: Almacene::orderBy('alm_id')->value('alm_id')));
 
         $preview = null;
         $previewError = null;
@@ -290,9 +309,11 @@ class OrdenProduccionController extends Controller
                 throw new \RuntimeException('La orden está anulada.');
             }
 
-            $almacenId = $request->filled('almacen_id')
-                ? (int) $request->almacen_id
-                : ($orden->almacen_id ?: null);
+            $almacenId = $orden->almacen_destino_id
+                ? (int) ($orden->almacen_id ?: Almacene::tallerId())
+                : ($request->filled('almacen_id')
+                    ? (int) $request->almacen_id
+                    : ($orden->almacen_id ?: null));
 
             $cantidades = array_filter(
                 $request->input('cantidades_producidas', []),
@@ -306,24 +327,149 @@ class OrdenProduccionController extends Controller
             $orden->estado = 'FINALIZADO';
             $orden->save();
 
+            if ($orden->almacen_destino_id && (int) $orden->almacen_destino_id === (int) $almacenId) {
+                RequerimientoProduccion::where('orden_produccion_id', $orden->id)
+                    ->update(['estado' => 'ENTREGADO']);
+            }
+
             DB::commit();
 
             $idsOrden = $orden->detalles->pluck('producto_id')->map(fn ($id) => (int) $id)->all();
             $extras = collect($resultado['producidos'])
                 ->reject(fn ($p) => in_array((int) $p['producto_id'], $idsOrden, true))
-                ->map(fn ($p) => number_format($p['cantidad'], 2).' '.$p['nombre'])
-                ->unique()
+                ->groupBy('producto_id')
+                ->map(fn ($grupo) => number_format((float) $grupo->sum('cantidad'), 2).' '.$grupo->first()['nombre'])
                 ->implode(', ');
 
-            $mensaje = 'Producción registrada y stock actualizado.';
+            $mensaje = 'Producci�n registrada y stock actualizado.';
             if ($extras !== '') {
-                $mensaje .= ' Se produjo además: '.$extras.'.';
+                $mensaje .= ' Se produjo adem�s: '.$extras.'.';
+            }
+            if ($orden->almacen_destino_id && (int) $orden->almacen_destino_id !== (int) $almacenId) {
+                $mensaje .= ' El producto terminado queda en el almac�n de producci�n; usa "Enviar a tienda" para transferirlo.';
             }
 
             return response()->json([
                 'success' => true,
                 'message' => $mensaje,
                 'resultado' => $resultado,
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return response()->json(['success' => false, 'message' => 'Error: '.$e->getMessage()], 500);
+        }
+    }
+
+    public function enviarTienda($id, TrasladoService $trasladoService)
+    {
+        $orden = OrdenProduccion::with([
+            'detalles.producto.unidades',
+            'detalles.receta.unidad.medida',
+            'almacen',
+            'almacenDestino',
+        ])->findOrFail($id);
+
+        if ($orden->estado !== 'FINALIZADO') {
+            return response()->json(['success' => false, 'message' => 'Solo se puede enviar una orden finalizada.'], 422);
+        }
+        if ($orden->traslado_id) {
+            return response()->json(['success' => false, 'message' => 'La orden ya fue enviada a la tienda.'], 422);
+        }
+        if (! $orden->almacen_destino_id) {
+            return response()->json(['success' => false, 'message' => 'La orden no tiene tienda destino.'], 422);
+        }
+        if ((int) $orden->almacen_destino_id === (int) $orden->almacen_id) {
+            return response()->json(['success' => false, 'message' => 'El destino es el mismo almacén de producción; no requiere traslado.'], 422);
+        }
+
+        $origen = Almacene::find($orden->almacen_id);
+        $destino = Almacene::find($orden->almacen_destino_id);
+        if (! $origen || ! $destino) {
+            return response()->json(['success' => false, 'message' => 'El almacén de origen o destino no existe.'], 422);
+        }
+
+        $detalles = [];
+        foreach ($orden->detalles as $detalle) {
+            $cantidadProducida = (float) $detalle->cantidad_producida;
+            if ($cantidadProducida <= 0) {
+                continue;
+            }
+
+            $producto = $detalle->producto;
+            if (! $producto) {
+                continue;
+            }
+
+            $unidadBase = $producto->unidades->first(function ($u) {
+                return abs((float) $u->factor_conversion - 1) < 0.00001;
+            }) ?? $producto->unidades->sortBy('factor_conversion')->first();
+
+            if (! $unidadBase) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'El producto '.$producto->prod_nombre.' no tiene unidades configuradas.',
+                ], 422);
+            }
+
+            $factorReceta = 1;
+            $receta = $detalle->receta ?: Receta::where('producto_id', $producto->prod_id)->where('activa', 1)->first();
+            if ($receta && $receta->unidad_id) {
+                $unidadReceta = ProductoUnidad::find($receta->unidad_id);
+                $factorReceta = $unidadReceta ? ((float) $unidadReceta->factor_conversion ?: 1) : 1;
+            }
+
+            $cantidadBase = (float) round($cantidadProducida * $factorReceta, 4);
+            if ($cantidadBase <= 0) {
+                continue;
+            }
+
+            $factorBase = (float) $unidadBase->factor_conversion ?: 1;
+            $detalles[] = [
+                'producto_id' => $producto->prod_id,
+                'unidad_id' => $unidadBase->prod_unidad_id,
+                'cantidad' => round($cantidadBase / $factorBase, 4),
+            ];
+        }
+
+        if (empty($detalles)) {
+            return response()->json(['success' => false, 'message' => 'La orden no tiene productos producidos para enviar.'], 422);
+        }
+
+        DB::beginTransaction();
+        try {
+            $traslado = $trasladoService->registrar([
+                'fecha' => now()->toDateString(),
+                'almacen_origen_id' => $origen->alm_id,
+                'almacen_destino_id' => $destino->alm_id,
+                'usuario_id' => Auth::id(),
+                'observaciones' => 'Entrega orden de producción #'.$orden->id.' a '.$destino->alm_nombre,
+                'generar_guia' => true,
+            ], $detalles);
+
+            $orden->update(['traslado_id' => $traslado->id]);
+            RequerimientoProduccion::where('orden_produccion_id', $orden->id)
+                ->update(['estado' => 'ENTREGADO']);
+
+            DB::commit();
+
+            $guia = Comprobante::where('observaciones', 'GUIA DE TRASLADO ENTRE SEDES #'.$traslado->id)
+                ->orderByDesc('id')
+                ->first();
+            $mensaje = 'Producto enviado a tienda. Traslado #'.$traslado->id;
+            if ($guia) {
+                $mensaje .= ' y guía '.$guia->serie.'-'.$guia->numero;
+            }
+            $mensaje .= ' generados.';
+            if ($origen->empresa_id && $destino->empresa_id
+                && (int) $origen->empresa_id !== (int) $destino->empresa_id) {
+                $mensaje .= ' Se generó también la factura de venta intercompany.';
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => $mensaje,
+                'traslado_id' => $traslado->id,
             ]);
         } catch (\Throwable $e) {
             DB::rollBack();

@@ -73,6 +73,12 @@ Route::controller(App\Http\Controllers\Admin\CompraController::class)->group(fun
     Route::post('compras-insumos', 'store')->name('admin.compras.store');
     Route::get('compras-insumos/buscar-productos', 'buscarProductos')->name('admin.compras.buscar-productos');
     Route::get('compras-insumos/stats', 'stats')->name('admin.compras.stats');
+
+    // COMPRA RAPIDA (INFORMAL / MERCADO)
+    Route::get('compras-insumos/rapida', 'compraRapidaCreate')->name('admin.compras.rapida');
+    Route::post('compras-insumos/rapida', 'compraRapidaStore')->name('admin.compras.rapida.store');
+    Route::post('compras-insumos/rapida/insumo', [ProductosController::class, 'storeInsumoRapido'])->name('admin.compras.rapida.insumo');
+
     Route::get('compras-insumos/{id}/edit', 'edit')->name('admin.compras.edit');
     Route::put('compras-insumos/{id}', 'update')->name('admin.compras.update');
     Route::delete('compras-insumos/{id}', 'destroy')->name('admin.compras.destroy');
@@ -142,6 +148,7 @@ Route::controller(App\Http\Controllers\Admin\OrdenProduccionController::class)->
     Route::post('produccion/producir', 'producir')->name('admin.produccion.producir');
     Route::post('produccion/{id}/iniciar', 'iniciar')->name('admin.produccion.iniciar');
     Route::post('produccion/{id}/anular', 'anular')->name('admin.produccion.anular');
+    Route::post('produccion/{id}/enviar-tienda', 'enviarTienda')->name('admin.produccion.enviar-tienda');
 });
 
 // Interfaz amigable para que empleados/vendedores pidan producción desde el panel

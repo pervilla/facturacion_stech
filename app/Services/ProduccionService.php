@@ -12,6 +12,8 @@ use RuntimeException;
 
 class ProduccionService
 {
+    private const TOLERANCIA_STOCK = 0.0001;
+
     private int $almacenId;
 
     private ?int $ordenId = null;
@@ -120,13 +122,13 @@ class ProduccionService
                 }
 
                 $stock = $stockDe($producto->prod_id);
-                if ($stock + 0.0000001 >= $cantidadBase) {
-                    $virtualStock[$producto->prod_id] = $stock - $cantidadBase;
+                if ($stock + self::TOLERANCIA_STOCK >= $cantidadBase) {
+                    $virtualStock[$producto->prod_id] = max(0.0, $stock - $cantidadBase);
 
                     return;
                 }
 
-                $faltante = $cantidadBase - $stock;
+                $faltante = $cantidadBase - $stock - self::TOLERANCIA_STOCK;
                 $virtualStock[$producto->prod_id] = 0.0;
 
                 if (! isset($preparaciones[$producto->prod_id])) {
@@ -237,6 +239,9 @@ class ProduccionService
             $faltante = ((int) $info['maneja_stock'] === 1)
                 ? max(0.0, $info['cantidad'] - $stock)
                 : 0.0;
+            if ($faltante <= self::TOLERANCIA_STOCK) {
+                $faltante = 0.0;
+            }
             $insumosList[] = $info + ['stock' => $stock, 'faltante' => $faltante];
         }
         usort($insumosList, fn ($a, $b) => strcmp($a['nombre'], $b['nombre']));
@@ -314,7 +319,7 @@ class ProduccionService
     {
         $saldo = $this->saldo($prep->prod_id);
 
-        if ($saldo + 0.0000001 < $cantidadBase) {
+        if ($saldo + self::TOLERANCIA_STOCK < $cantidadBase) {
             $faltante = $cantidadBase - $saldo;
             $receta = Receta::where('producto_id', $prep->prod_id)
                 ->where('activa', 1)
@@ -328,7 +333,7 @@ class ProduccionService
             $this->producirProducto($prep, $receta, $faltante, $stack, true);
 
             $saldo = $this->saldo($prep->prod_id);
-            if ($saldo + 0.0000001 < $cantidadBase) {
+            if ($saldo + self::TOLERANCIA_STOCK < $cantidadBase) {
                 throw new RuntimeException("No se pudo completar el stock de {$prep->prod_nombre}.");
             }
         }
@@ -366,7 +371,7 @@ class ProduccionService
 
         $saldo = $this->saldo($insumo->prod_id);
 
-        if ($saldo + 0.0000001 < $cantidadBase) {
+        if ($saldo + self::TOLERANCIA_STOCK < $cantidadBase) {
             throw new RuntimeException("Stock insuficiente de {$insumo->prod_nombre}: se necesitan ".round($cantidadBase, 4).' y hay '.round($saldo, 4).'.');
         }
 

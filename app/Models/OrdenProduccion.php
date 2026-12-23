@@ -13,6 +13,8 @@ class OrdenProduccion extends Model
         'fecha_entrega',
         'responsable_id',
         'almacen_id',
+        'almacen_destino_id',
+        'traslado_id',
         'estado',
         'observaciones'
     ];
@@ -30,5 +32,15 @@ class OrdenProduccion extends Model
     public function almacen()
     {
         return $this->belongsTo(Almacene::class, 'almacen_id', 'alm_id');
+    }
+
+    public function almacenDestino()
+    {
+        return $this->belongsTo(Almacene::class, 'almacen_destino_id', 'alm_id');
+    }
+
+    public function traslado()
+    {
+        return $this->belongsTo(Traslado::class, 'traslado_id');
     }
 }

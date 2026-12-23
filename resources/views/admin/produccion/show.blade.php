@@ -18,6 +18,12 @@
 @section('plugins.Toastr', true)
 
 @section('content')
+    @if (session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+    @if (session('error'))
+        <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
     @php
         $badgesEstado = [
             'PENDIENTE' => 'warning',
@@ -29,6 +35,8 @@
         $editable = in_array($orden->estado, ['PENDIENTE', 'EN_PROCESO'], true);
         $hayFaltantes = $preview && collect($preview['insumos'])->contains(fn ($i) => (float) $i['faltante'] > 0);
         $bloquearFinalizar = $previewError || $hayFaltantes;
+        $requiereTraslado = $orden->almacen_destino_id
+            && (int) $orden->almacen_destino_id !== (int) $orden->almacen_id;
     @endphp
 
     <div class="row">
@@ -58,8 +66,8 @@
                             </span>
                         </li>
                         <li class="list-group-item">
-                            <b>Almacén</b>
-                            @if ($editable)
+                            <b>Almac�n producci�n</b>
+                            @if ($editable && ! $orden->almacen_destino_id)
                                 <select id="almacen_produccion" class="form-control form-control-sm mt-2">
                                     @foreach ($almacenes as $almacen)
                                         <option value="{{ $almacen->alm_id }}"
@@ -69,9 +77,28 @@
                                     @endforeach
                                 </select>
                             @else
-                                <span class="float-right">{{ $orden->almacen->alm_nombre ?? '—' }}</span>
+                                <span class="float-right">{{ $orden->almacen->alm_nombre ?? '-' }}</span>
+                                @if ($editable && $orden->almacen_destino_id)
+                                    <input type="hidden" id="almacen_produccion" value="{{ $orden->almacen_id }}">
+                                @endif
                             @endif
                         </li>
+                        @if ($orden->almacen_destino_id)
+                            <li class="list-group-item">
+                                <b>Tienda destino</b>
+                                <span class="float-right">{{ $orden->almacenDestino->alm_nombre ?? '-' }}</span>
+                            </li>
+                        @endif
+                        @if ($orden->traslado_id)
+                            <li class="list-group-item">
+                                <b>Traslado</b>
+                                <span class="float-right">
+                                    <a href="{{ route('admin.traslados.show', $orden->traslado_id) }}" target="_blank">
+                                        #{{ $orden->traslado_id }}
+                                    </a>
+                                </span>
+                            </li>
+                        @endif
                     </ul>
 
                     <p class="text-muted mb-3">
@@ -101,14 +128,42 @@
                                 </div>
                             @elseif ($hayFaltantes)
                                 <div class="alert alert-danger small mb-0">
-                                    Hay insumos con stock insuficiente en este almacén. Revisa los faltantes o cambia de almacén.
+                                    Hay insumos con stock insuficiente en este almac�n. Revisa los faltantes o cambia de almac�n.
                                 </div>
                             @endif
                         </div>
+                        @if ($hayFaltantes && ! $previewError && auth()->user()->can('compras.crear'))
+                            <a href="{{ route('admin.compras.rapida', ['orden_id' => $orden->id]) }}" class="btn btn-warning btn-block mt-2">
+                                <i class="fas fa-basket-shopping"></i> Generar compra rapida de faltantes
+                            </a>
+                            <div class="small text-muted mt-1">Se abrira Compra rapida con los insumos faltantes precargados.</div>
+                        @endif
                     @elseif ($orden->estado === 'FINALIZADO')
-                        <div class="alert alert-success small mb-0">
-                            <i class="fas fa-check"></i> Producción completada. El stock y costos fueron actualizados.
-                        </div>
+                        @if ($requiereTraslado)
+                            @if ($orden->traslado_id)
+                                <div class="alert alert-success small mb-2">
+                                    <i class="fas fa-truck"></i> Producto enviado a tienda.
+                                    Traslado #{{ $orden->traslado_id }} generado.
+                                </div>
+                                <a href="{{ route('admin.traslados.show', $orden->traslado_id) }}" target="_blank"
+                                    class="btn btn-outline-success btn-block">
+                                    <i class="fas fa-file-alt"></i> Ver gu�a de traslado
+                                </a>
+                            @else
+                                <div class="alert alert-info small mb-2">
+                                    <i class="fas fa-warehouse"></i>
+                                    Producci�n terminada en <strong>{{ $orden->almacen->alm_nombre ?? 'TALLER' }}</strong>.
+                                    Pendiente enviar a <strong>{{ $orden->almacenDestino->alm_nombre ?? 'tienda destino' }}</strong>.
+                                </div>
+                                <button type="button" class="btn btn-primary btn-block mb-2" id="btn-enviar-tienda">
+                                    <i class="fas fa-truck"></i> Enviar a tienda y generar gu�a
+                                </button>
+                            @endif
+                        @else
+                            <div class="alert alert-success small mb-0">
+                                <i class="fas fa-check"></i> Producci�n completada. El stock y costos fueron actualizados.
+                            </div>
+                        @endif
                     @else
                         <div class="alert alert-secondary small mb-0">
                             <i class="fas fa-ban"></i> Orden anulada. No afecta el stock.
@@ -378,6 +433,35 @@
                     }).fail(function(xhr) {
                         Swal.fire('Error', (xhr.responseJSON && xhr.responseJSON.message) ||
                             'No se pudo anular la orden', 'error');
+                    });
+                });
+            });
+
+            $('#btn-enviar-tienda').on('click', function() {
+                Swal.fire({
+                    title: '�Enviar a tienda?',
+                    text: 'Se descontar� el stock del almac�n de producci�n, se sumar� a la tienda destino y se generar� el traslado.',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#007bff',
+                    confirmButtonText: 'S�, enviar',
+                    cancelButtonText: 'Cancelar'
+                }).then(function(result) {
+                    if (!result.isConfirmed) return;
+
+                    var $btn = $('#btn-enviar-tienda');
+                    $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Enviando...');
+
+                    $.post("{{ url('admin/produccion') }}/" + ordenId + "/enviar-tienda", {
+                        _token: CSRF
+                    }).done(function(res) {
+                        Swal.fire('Listo', res.message, 'success').then(function() {
+                            location.reload();
+                        });
+                    }).fail(function(xhr) {
+                        $btn.prop('disabled', false).html('<i class="fas fa-truck"></i> Enviar a tienda y generar gu�a');
+                        Swal.fire('Error', (xhr.responseJSON && xhr.responseJSON.message) ||
+                            'No se pudo enviar a tienda', 'error');
                     });
                 });
             });

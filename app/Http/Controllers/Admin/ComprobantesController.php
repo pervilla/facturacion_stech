@@ -162,7 +162,6 @@ class ComprobantesController extends Controller
                 'total_detraccion' => 0.00,
                 'descuento_global' => 0.00,
                 'total_a_pagar' => $total,
-                'empresa_id' => 1,
                 'incluye_igv' => $incluye_igv,
                 'observaciones' => Str::upper($request->observaciones ?? ''),
                 'condicion_venta' => 'CONTADO',
@@ -186,7 +185,10 @@ class ComprobantesController extends Controller
             $comprobante = $comprobante->fresh(['entidadComercial.tipoCliente', 'items.productoUnidad.medida', 'tipoDocumento']);
             // Enviar a SUNAT solo para facturas y boletas - AHORA EN SEGUNDO PLANO
             $result = ['success' => true, 'message' => 'Ticket generado'];
-            $empresa = Empresa::firstOrFail();
+            $empresa = Empresa::find($comprobante->empresa_id);
+            if (! $empresa) {
+                throw new \RuntimeException('No se encontró la empresa del comprobante');
+            }
             if (in_array($request->tipo_documento_id, [1, 3])) {
                 // Verificar entidad comercial antes de encolar
                 if (! $comprobante->entidadComercial) {
@@ -392,7 +394,7 @@ class ComprobantesController extends Controller
                 'total_gravada' => $subtotal,
                 'total_igv' => $igv,
                 'total_a_pagar' => $total,
-                'empresa_id' => 1,
+                'empresa_id' => optional(Almacene::find(session('almacen')))->empresa_id,
                 'incluye_igv' => $incluye_igv,
                 'observaciones' => Str::upper($request->observaciones ?? ''),
                 'condicion_venta' => 'CONTADO',
@@ -593,8 +595,8 @@ class ComprobantesController extends Controller
 
     public function resendXml(Request $request)
     {
-        $empresa = Empresa::first();
-        $comprobante = Comprobante::find($request->comprobante_id);
+        $comprobante = Comprobante::findOrFail($request->comprobante_id);
+        $empresa = Empresa::find($comprobante->empresa_id) ?? Empresa::first();
         $sunatIntegration = new SunatIntegration($empresa);
         $resendResult = $sunatIntegration->resendXml($comprobante);
 
@@ -604,7 +606,7 @@ class ComprobantesController extends Controller
     public function checkStatus(Request $request)
     {
         $comprobante = Comprobante::findOrFail($request->comprobante_id);
-        $empresa = Empresa::first();
+        $empresa = Empresa::find($comprobante->empresa_id) ?? Empresa::first();
         $sunatIntegration = new SunatIntegration($empresa);
 
         return response()->json($sunatIntegration->checkStatus($comprobante));
@@ -613,7 +615,7 @@ class ComprobantesController extends Controller
     public function anularComprobante(Request $request)
     {
         $comprobante = Comprobante::findOrFail($request->comprobante_id);
-        $empresa = Empresa::first(); // Obtener los datos de la empresa
+        $empresa = Empresa::find($comprobante->empresa_id) ?? Empresa::first();
         $sunatIntegration = new SunatIntegration($empresa);
 
         $cliente = $comprobante->cliente;  // Relación con el cliente.
@@ -910,7 +912,9 @@ class ComprobantesController extends Controller
             $fecha = $request->input('fecha');
             
             // Instanciar el servicio SUNAT con la empresa requerida
-            $empresa = Empresa::first();
+            $empresa = $request->filled('empresa_id')
+                ? Empresa::find($request->input('empresa_id'))
+                : Empresa::first();
             if (!$empresa) {
                 return response()->json([
                     'success' => false,

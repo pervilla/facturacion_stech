@@ -16,6 +16,12 @@
 @stop
 
 @section('content')
+@if (session('success'))
+    <div class="alert alert-success">{{ session('success') }}</div>
+@endif
+@if (session('error'))
+    <div class="alert alert-danger">{{ session('error') }}</div>
+@endif
 <div class="row">
     <div class="col-md-4">
         <div class="card">
@@ -39,9 +45,45 @@
 
                     <dt class="col-sm-5">Observaciones</dt>
                     <dd class="col-sm-7">{{ $comprobante->observaciones ?? '—' }}</dd>
+
+                    @if ($comprobante->notas)
+                        <dt class="col-sm-5">Notas</dt>
+                        <dd class="col-sm-7">{!! nl2br(e($comprobante->notas)) !!}</dd>
+                    @endif
                 </dl>
             </div>
         </div>
+
+        @if ($comprobante->soporte_compra || $comprobante->evidencia_compra)
+        <div class="card">
+            <div class="card-header"><h3 class="card-title">Soporte / Evidencia</h3></div>
+            <div class="card-body">
+                @if ($comprobante->soporte_compra)
+                    @php $soporteUrl = asset('storage/' . $comprobante->soporte_compra); @endphp
+                    <div class="mb-2">
+                        <div class="small text-muted mb-1">Comprobante / boleta</div>
+                        @if (preg_match('/\.(jpg|jpeg|png|webp)$/i', $comprobante->soporte_compra))
+                            <a href="{{ $soporteUrl }}" target="_blank">
+                                <img src="{{ $soporteUrl }}" alt="Soporte" class="img-fluid img-thumbnail" style="max-height:180px;">
+                            </a>
+                        @else
+                            <a href="{{ $soporteUrl }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-file-pdf"></i> Ver soporte
+                            </a>
+                        @endif
+                    </div>
+                @endif
+                @if ($comprobante->evidencia_compra)
+                    <div>
+                        <div class="small text-muted mb-1">Evidencia de la compra</div>
+                        <a href="{{ asset('storage/' . $comprobante->evidencia_compra) }}" target="_blank">
+                            <img src="{{ asset('storage/' . $comprobante->evidencia_compra) }}" alt="Evidencia" class="img-fluid img-thumbnail" style="max-height:180px;">
+                        </a>
+                    </div>
+                @endif
+            </div>
+        </div>
+        @endif
 
         <div class="card">
             <div class="card-header"><h3 class="card-title">Totales</h3></div>

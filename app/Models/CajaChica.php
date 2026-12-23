@@ -25,4 +25,9 @@ class CajaChica extends Model
     {
         return $this->belongsTo(User::class, 'responsable_id');
     }
+
+    public function empresa()
+    {
+        return $this->belongsTo(Empresa::class, 'empresa_id');
+    }
 }

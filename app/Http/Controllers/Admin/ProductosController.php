@@ -63,6 +63,7 @@ class ProductosController extends Controller
                 'productos.prod_es_insumo',
                 'productos.prod_es_preparacion',
                 'productos.prod_maneja_stock',
+                'productos.prod_rendimiento',
                 'productos.prod_venta_rapida',
                 'productos.prod_cantidad_minima',
             ]);
@@ -141,11 +142,16 @@ class ProductosController extends Controller
             })
             ->addColumn('unidades_formateadas', function ($producto) {
                 if ($producto->prod_es_insumo) {
-                    return $producto->unidades->map(function ($unidad) {
+                    $rendimiento = (float) ($producto->prod_rendimiento ?? 1);
+                    $rendTxt = ($rendimiento > 0 && $rendimiento != 1)
+                        ? ' <small class="text-info">(rend. '.number_format($rendimiento * 100, 0).'%)</small>'
+                        : '';
+
+                    return $producto->unidades->map(function ($unidad) use ($rendTxt) {
                         $medidaNombre = optional($unidad->medida)->medida_nombre ?? 'Sin medida';
                         $unidadCorto = substr($medidaNombre, 0, 4);
 
-                        return "{$unidadCorto} - costo S/. ".number_format((float) $unidad->costo, 4);
+                        return "{$unidadCorto} - costo S/. ".number_format((float) $unidad->costo, 4).$rendTxt;
                     })->implode('<br>');
                 }
 
@@ -222,6 +228,7 @@ class ProductosController extends Controller
             'es_insumo' => 'nullable|string', // Cambiado a string para manejar "on"
             'es_preparacion' => 'nullable|string',
             'maneja_stock' => 'nullable|string',
+            'rendimiento' => 'nullable|numeric|min:0.0001|max:1000',
             'venta_rapida' => 'nullable|string', // Cambiado a string para manejar "on"
             'prod_padre_id' => 'nullable|integer|exists:productos,prod_id',
             'presentacion' => 'nullable|string|max:100',
@@ -282,6 +289,7 @@ class ProductosController extends Controller
                 'prod_es_insumo' => $esInsumo,
                 'prod_es_preparacion' => $esPreparacion,
                 'prod_maneja_stock' => $manejaStock,
+                'prod_rendimiento' => $request->filled('rendimiento') ? (float) $request->rendimiento : 1,
                 'prod_venta_rapida' => $ventaRapida,
             ]
         );
@@ -336,6 +344,7 @@ class ProductosController extends Controller
             'almacen_id' => 'nullable|integer|exists:almacenes,alm_id',
             'tipo' => 'nullable|in:insumo,preparacion',
             'maneja_stock' => 'nullable|in:0,1',
+            'rendimiento' => 'nullable|numeric|min:0.0001|max:1000',
         ]);
 
         $esPreparacion = $request->input('tipo') === 'preparacion';
@@ -364,7 +373,8 @@ class ProductosController extends Controller
                 : 1;
             $factor = $tienePresentacion ? (float) $request->factor : 1;
             $costoPresentacion = $tienePresentacion ? (float) $request->costo_presentacion : 0;
-            $costoBase = $tienePresentacion ? ($costoPresentacion / $factor) : 0;
+            $rendimiento = $request->filled('rendimiento') ? ((float) $request->rendimiento ?: 1) : 1;
+            $costoBase = $tienePresentacion ? ($costoPresentacion / ($factor * $rendimiento)) : 0;
 
             $producto = Producto::create([
                 'prod_nombre' => trim($request->nombre),
@@ -376,6 +386,7 @@ class ProductosController extends Controller
                 'prod_es_insumo' => 1,
                 'prod_es_preparacion' => $esPreparacionInt,
                 'prod_maneja_stock' => $manejaStock,
+                'prod_rendimiento' => $rendimiento,
                 'prod_venta_rapida' => 0,
                 'prod_padre_id' => null,
                 'prod_presentacion' => null,

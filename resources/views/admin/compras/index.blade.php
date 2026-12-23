@@ -46,6 +46,7 @@
                 <span class="info-box-text">Origen</span>
                 <span class="info-box-number">
                     <span class="badge badge-info mr-1" id="statsSunat">SUNAT 0</span>
+                    <span class="badge badge-success mr-1" id="statsInformal">INFORMAL 0</span>
                     <span class="badge badge-warning mr-1" id="statsTraslado">TRASLADO 0</span>
                     <span class="badge badge-secondary" id="statsManual">MANUAL 0</span>
                 </span>
@@ -56,6 +57,9 @@
 
 <div class="row mb-3">
     <div class="col-md-12">
+        <a href="{{ route('admin.compras.rapida') }}" class="btn btn-success">
+            <i class="fas fa-basket-shopping"></i> Compra Rapida (Mercado)
+        </a>
         <a href="{{ route('admin.compras.create') }}" class="btn btn-primary">
             <i class="fas fa-plus"></i> Nueva Compra Manual
         </a>
@@ -74,6 +78,13 @@
             <div class="col-md-4">
                 <select id="filtroProveedor" class="form-control form-control-sm select2-proveedor">
                     <option value="">Todos los proveedores</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select id="filtroOrigen" class="form-control form-control-sm">
+                    <option value="">Todos los origenes</option>
+                    <option value="FORMAL">Formales (SUNAT / Manual)</option>
+                    <option value="INFORMAL">Informales (Mercado)</option>
                 </select>
             </div>
             <div class="col-md-5">
@@ -148,6 +159,7 @@ $(document).ready(function() {
                 d.drCustomRanges = $('input[name="drCustomRanges"]').val();
                 d.proveedor_id = $('#filtroProveedor').val();
                 d.alm_id = $('#almSelect').val();
+                d.origen = $('#filtroOrigen').val();
             }
         },
         columns: [
@@ -165,6 +177,7 @@ $(document).ready(function() {
 
     $('#btnFiltrar').click(function() { table.ajax.reload(); cargarStats(); });
     $('#almSelect').change(function() { table.ajax.reload(); cargarStats(); });
+    $('#filtroOrigen').change(function() { table.ajax.reload(); cargarStats(); });
 
     $(document).on('click', '.btn-anular', function() {
         var id = $(this).data('id');
@@ -199,11 +212,13 @@ function cargarStats() {
     $.get('{{ route("admin.compras.stats") }}', {
         drCustomRanges: $('input[name="drCustomRanges"]').val(),
         proveedor_id: $('#filtroProveedor').val(),
-        alm_id: $('#almSelect').val()
+        alm_id: $('#almSelect').val(),
+        origen: $('#filtroOrigen').val()
     }).done(function(s) {
         $('#statsCount').text(s.count || 0);
         $('#statsTotal').text('S/ ' + (s.total || '0.00'));
         $('#statsSunat').text('SUNAT ' + (s.sunat || 0));
+        $('#statsInformal').text('INFORMAL ' + (s.informal || 0));
         $('#statsTraslado').text('TRASLADO ' + (s.traslado || 0));
         $('#statsManual').text('MANUAL ' + (s.manual || 0));
     });

@@ -39,6 +39,16 @@
                     </div>
                     
                     <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="modal_rendimiento">Rendimiento (insumos)</label>
+                                <input type="number" class="form-control form-control-sm" name="rendimiento" id="modal_rendimiento" step="0.0001" min="0.0001" max="1000" value="1">
+                                <small class="text-muted">1 = 100%, 0.85 = 85% aprovechable</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
                         <div class="col-md-3">
                             <div class="form-group">
                                 <label for="modal_stock">Stock</label>

@@ -346,7 +346,7 @@
                             Las preparaciones se producen con su propia receta. El costo se calculará automáticamente al producirlas.
                         </div>
                         <div class="row" id="ins_compra_row">
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <div class="form-group">
                                     <label for="ins_factor">Contenido (unidad base)</label>
                                     <input type="number" name="factor" id="ins_factor" class="form-control form-control-sm"
@@ -354,14 +354,22 @@
                                     <small class="text-muted">Ej: bolsa de 50 kg = 50000 g</small>
                                 </div>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <div class="form-group">
                                     <label for="ins_costo">Costo de la presentación</label>
                                     <input type="number" name="costo_presentacion" id="ins_costo" class="form-control form-control-sm"
                                         step="0.0001" min="0" value="0" required>
                                 </div>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label for="ins_rendimiento">Rendimiento</label>
+                                    <input type="number" name="rendimiento" id="ins_rendimiento" class="form-control form-control-sm"
+                                        step="0.0001" min="0.0001" max="1000" value="1">
+                                    <small class="text-muted">Ej: 0.85 = 85% aprovechable</small>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
                                 <div class="form-group">
                                     <label for="ins_costo_base">Costo por unidad base</label>
                                     <input type="text" id="ins_costo_base" class="form-control form-control-sm" readonly value="0.000000">
@@ -886,11 +894,12 @@
             function calcularCostoBaseInsumo() {
                 const factor = parseFloat($('#ins_factor').val()) || 0;
                 const costo = parseFloat($('#ins_costo').val()) || 0;
-                const base = factor > 0 ? (costo / factor) : 0;
+                const rendimiento = parseFloat($('#ins_rendimiento').val()) || 1;
+                const base = factor > 0 ? (costo / (factor * rendimiento)) : 0;
                 $('#ins_costo_base').val(base.toFixed(6));
             }
 
-            $('#ins_factor, #ins_costo').on('input change', calcularCostoBaseInsumo);
+            $('#ins_factor, #ins_costo, #ins_rendimiento').on('input change', calcularCostoBaseInsumo);
 
             function actualizarTipoInsumoModal() {
                 const esPrep = $('#ins_tipo').val() === 'preparacion';

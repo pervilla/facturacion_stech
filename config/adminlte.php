@@ -329,6 +329,7 @@ return [
                 ['text' => 'Logística', 'icon' => 'fas fa-fw fa-warehouse text-info', 'submenu' => [
                     ['text' => 'Compras', 'icon' => 'fas fa-fw fa-shopping-cart text-primary', 'can' => 'compras.ver', 'submenu' => [
                         ['text' => 'Compras (Dashboard)', 'url' => 'admin/compras-insumos', 'icon' => 'fas fa-fw fa-truck-loading text-primary', 'can' => 'compras.ver'],
+                        ['text' => 'Compra Rapida (Mercado)', 'url' => 'admin/compras-insumos/rapida', 'icon' => 'fas fa-fw fa-basket-shopping text-success', 'can' => 'compras.crear'],
                         ['text' => 'Nueva Compra Manual', 'url' => 'admin/compras-insumos/create', 'icon' => 'fas fa-fw fa-plus-circle text-success', 'can' => 'compras.crear'],
                         ['text' => 'Importar desde SUNAT', 'url' => 'admin/compras-insumos/sunat/importar', 'icon' => 'fas fa-fw fa-cloud-download-alt text-info', 'can' => 'compras.crear'],
                         ['text' => 'Traslado entre Almacenes', 'url' => 'admin/compras-insumos/traslado/nuevo', 'icon' => 'fas fa-fw fa-exchange-alt text-warning', 'can' => 'compras.crear'],

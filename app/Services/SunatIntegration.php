@@ -46,7 +46,11 @@ class SunatIntegration
 
     private function initializeSee(Empresa $empresa)
     {
-        $endpoint = $empresa->service === 'FE_PRODUCCION'
+        $produccionPermitida = app()->environment('production')
+            && (bool) config('services.sunat.enabled', false)
+            && $empresa->service === 'FE_PRODUCCION';
+
+        $endpoint = $produccionPermitida
             ? SunatEndpoints::FE_PRODUCCION
             : SunatEndpoints::FE_BETA;
 
@@ -233,10 +237,13 @@ class SunatIntegration
             $mtoValorUnitario = $cantidad > 0
                 ? floatval($item->subtotal) / $cantidad
                 : floatval($item->precio_base);
+            $mtoPrecioUnitario = $cantidad > 0
+                ? (floatval($item->subtotal) + floatval($item->igv)) / $cantidad
+                : floatval($item->importe);
 
             $sale = (new SaleDetail)
                 ->setCodProducto($item->producto_id ?? $item->id)
-                ->setUnidad($unidadMedida) // Usar el código de unidad correcto
+                ->setUnidad($unidadMedida) // Usar el c�digo de unidad correcto
                 ->setDescripcion($this->sanitizeDescription($item->descripcion))
                 ->setCantidad($cantidad)
                 ->setMtoValorUnitario($mtoValorUnitario)
@@ -246,7 +253,7 @@ class SunatIntegration
                 ->setIgv(floatval($item->igv))
                 ->setTipAfeIgv($itemTipAfeIgv) // Usar el calculado por item
                 ->setTotalImpuestos(floatval($item->igv))
-                ->setMtoPrecioUnitario(floatval($item->importe));
+                ->setMtoPrecioUnitario($mtoPrecioUnitario);
 
             $detailItems[] = $sale;
         }
