@@ -75,6 +75,11 @@
                             <i class="fas fa-layer-group"></i> Consolidar seleccionados (<span id="count-selected">0</span>)
                         </button>
                     @endcan
+                    @can('produccion.solicitar')
+                        <a href="{{ route('admin.pedidos-produccion.index') }}" class="btn btn-info btn-sm ml-2">
+                            <i class="fas fa-clipboard-list"></i> Pedir Producción
+                        </a>
+                    @endcan
                 </div>
                 <div class="col-md-7">
                     <div class="form-inline justify-content-end">
