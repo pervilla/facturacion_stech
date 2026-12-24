@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Almacene;
 use App\Models\CategoriaFinanciera;
 use App\Models\Comprobante;
+use App\Models\Empresa;
 use App\Models\EntidadComercial;
 use App\Models\Item;
 use App\Models\MovimientoFinanciero;
@@ -52,10 +53,24 @@ class TrasladoService
                 && (int) $origen->empresa_id !== (int) $destino->empresa_id;
             $generarGuia = ! empty($data['generar_guia']) || $esIntercompany;
 
+            $guia = null;
             if ($generarGuia && $origen && $destino) {
                 $guia = $this->generarGuiaRemision($traslado, $origen, $destino, $esIntercompany);
                 if ($esIntercompany) {
                     $this->generarComprobanteIntercompany($traslado, $origen, $destino, $guia);
+                }
+            }
+
+            if ($guia && ! empty($data['enviar_guia_sunat'])) {
+                try {
+                    $empresaGuia = Empresa::find($origen->empresa_id);
+                    if ($empresaGuia) {
+                        (new SunatIntegration($empresaGuia))->sendDespatch($guia, $traslado);
+                    }
+                } catch (\Throwable $e) {
+                    \Log::warning('No se pudo enviar la guía electrónica: '.$e->getMessage(), [
+                        'traslado_id' => $traslado->id,
+                    ]);
                 }
             }
 
@@ -171,6 +186,9 @@ class TrasladoService
             ]);
         }
 
+        $empresaOrigen = $origen->empresa ?: Empresa::find($origen->empresa_id);
+        $igvRate = $empresaOrigen ? $empresaOrigen->igvRate() : 0.18;
+
         $comprobante = Comprobante::create([
             'alm_id' => $origen->alm_id,
             'empresa_id' => $origen->empresa_id,
@@ -185,7 +203,7 @@ class TrasladoService
             'moneda_id' => 1,
             'estado_sunat' => 0,
             'condicion_venta' => 'CREDITO',
-            'incluye_igv' => 1,
+            'incluye_igv' => $igvRate > 0 ? 1 : 0,
             'comprobante_anticipo' => 0,
             'comprobante_anticipo_usado' => 0,
             'total_igv' => 0,
@@ -201,12 +219,23 @@ class TrasladoService
             'observaciones' => 'VENTA INTER-COMPANY: Traslado #'.$traslado->id,
         ]);
 
-        $total = 0;
+        $totalBase = 0;
+        $totalIgv = 0;
+        $totalGeneral = 0;
+
         foreach ($traslado->detalles as $det) {
             $unidad = ProductoUnidad::find($det->unidad_id);
             $costo = $unidad ? (float) $unidad->costo : 0;
-            $subtotal = (float) $det->cantidad * $costo;
-            $total += $subtotal;
+            $base = round((float) $det->cantidad * $costo, 2);
+            $igv = $igvRate > 0 ? round($base * $igvRate, 2) : 0;
+            $totalItem = round($base + $igv, 2);
+            $precioUnitario = $igvRate > 0
+                ? round($costo * (1 + $igvRate), 6)
+                : round($costo, 6);
+
+            $totalBase += $base;
+            $totalIgv += $igv;
+            $totalGeneral += $totalItem;
 
             Item::create([
                 'comprobante_id' => $comprobante->id,
@@ -217,16 +246,21 @@ class TrasladoService
                 'costo' => $costo,
                 'precio_base' => $costo,
                 'descuento' => 0,
-                'tipo_igv_id' => 1,
-                'total' => $subtotal,
-                'subtotal' => $subtotal,
-                'igv' => 0,
-                'importe' => $costo,
+                'tipo_igv_id' => $igvRate > 0 ? 1 : 2,
+                'total' => $totalItem,
+                'subtotal' => $base,
+                'igv' => $igv,
+                'importe' => $precioUnitario,
                 'eliminado' => 0,
             ]);
         }
 
-        $comprobante->update(['total_a_pagar' => $total, 'total_gravada' => $total]);
+        $comprobante->update([
+            'total_a_pagar' => round($totalGeneral, 2),
+            'total_gravada' => $igvRate > 0 ? round($totalBase, 2) : 0,
+            'total_exonerada' => $igvRate > 0 ? 0 : round($totalBase, 2),
+            'total_igv' => round($totalIgv, 2),
+        ]);
 
         $cat = CategoriaFinanciera::where('tipo', 'ingreso')->first();
 
@@ -236,13 +270,13 @@ class TrasladoService
             'tipo' => 'ingreso',
             'categoria_id' => $cat ? $cat->id : null,
             'concepto' => 'Venta Inter-Company a '.$empresaDestino->empresa,
-            'monto' => $total,
+            'monto' => round($totalGeneral, 2),
             'cliente_id' => $clienteDestino->id,
             'comprobante_id' => $comprobante->id,
             'estado_pago' => 'pendiente',
             'usuario_id' => Auth::id(),
         ]);
 
-        $this->accounting->registrarTrasladoIntercompany($traslado, $origen, $destino, $total);
+        $this->accounting->registrarTrasladoIntercompany($traslado, $origen, $destino, round($totalGeneral, 2));
     }
 }

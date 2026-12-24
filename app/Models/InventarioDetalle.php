@@ -26,11 +26,11 @@ class InventarioDetalle extends Model
     ];
 
     protected $casts = [
-        'stock_sistema' => 'integer',
-        'stock_fisico' => 'integer',
-        'diferencia' => 'integer',
-        'costo_unitario' => 'decimal:4',
-        'valor_diferencia' => 'decimal:2',
+        'stock_sistema' => 'float',
+        'stock_fisico' => 'float',
+        'diferencia' => 'float',
+        'costo_unitario' => 'float',
+        'valor_diferencia' => 'float',
         'fecha_conteo' => 'datetime'
     ];
 

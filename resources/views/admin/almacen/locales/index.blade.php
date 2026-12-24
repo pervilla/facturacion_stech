@@ -79,6 +79,12 @@
                         </x-adminlte-input>
 
                         {{-- With append slot, number type and sm size --}}
+                        <x-adminlte-input name="codigo_establecimiento" label="Código de establecimiento anexo SUNAT" placeholder="Ej: 0001" igroup-size="sm">
+                            <x-slot name="prependSlot"><div class="input-group-text"><i class="fas fa-hashtag"></i></div></x-slot>
+                        </x-adminlte-input>
+                        <x-adminlte-input name="ubigeo" label="Ubigeo SUNAT" placeholder="Ej: 150103" igroup-size="sm">
+                            <x-slot name="prependSlot"><div class="input-group-text"><i class="fas fa-map-pin"></i></div></x-slot>
+                        </x-adminlte-input>
                         <x-adminlte-input name="alm_direccion" label="Dirección" placeholder="Dirección" igroup-size="sm">
                             <x-slot name="prependSlot">
                                 <div class="input-group-text">
@@ -248,6 +254,8 @@
                 $("#empresa_id").val(data.empresa_id).change();
                 $("#alm_nombre").val(data.alm_nombre);
                 $("#alm_direccion").val(data.alm_direccion);
+                $("#codigo_establecimiento").val(data.codigo_establecimiento);
+                $("#ubigeo").val(data.ubigeo);
                 $("#alm_encargado").val(data.alm_encargado);
                 $("#alm_telefono").val(data.alm_telefono);
                 $("#alm_principal").val(data.alm_principal);
@@ -261,6 +269,8 @@
                 $("#empresa_id").val(data.empresa_id).change();
                 $("#alm_nombre").val(data.alm_nombre);
                 $("#alm_direccion").val(data.alm_direccion);
+                $("#codigo_establecimiento").val(data.codigo_establecimiento);
+                $("#ubigeo").val(data.ubigeo);
                 $("#alm_encargado").val(data.alm_encargado);
                 $("#alm_telefono").val(data.alm_telefono);
                 $("#alm_principal").val(data.alm_principal);

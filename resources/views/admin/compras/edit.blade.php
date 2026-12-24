@@ -71,7 +71,8 @@
                             <th style="width:35%">Producto</th>
                             <th style="width:15%">Unidad</th>
                             <th style="width:12%">Cantidad</th>
-                            <th style="width:15%">{{ $comprobante->origen_compra === 'INFORMAL' ? 'Precio pagado' : 'P. Unit. (inc IGV)' }}</th>
+                            <th style="width:12%">Modo</th>
+                            <th style="width:15%">Precio / Total</th>
                             <th style="width:15%">Total</th>
                             <th style="width:8%"></th>
                         </tr>
@@ -134,6 +135,10 @@ $itemsJson = $comprobante->items->map(function($item) use ($igvVal, $esInformal)
         'cantidad'        => (float) $item->cantidad,
         'precio'          => $precioConIgv,
         'costo'           => (float) ($item->precio_base ?? 0),
+        'modo'            => $item->modo_precio ?: 'unit',
+        'totalPagado'     => $item->total_pagado !== null
+            ? (float) $item->total_pagado
+            : round((float) $item->cantidad * $precioConIgv, 2),
         'unidades'        => $unidades,
     ];
 });
@@ -213,10 +218,36 @@ $(document).ready(function() {
     $(document).on('input', '.precio-input', function() {
         var idx = parseInt($(this).data('idx'));
         if (items[idx]) {
-            items[idx].precio = parseFloat($(this).val()) || 0;
+            var valor = parseFloat($(this).val()) || 0;
+            if (items[idx].modo === 'total') {
+                items[idx].totalPagado = valor;
+                items[idx].precio = items[idx].cantidad > 0 ? valor / items[idx].cantidad : 0;
+            } else {
+                items[idx].precio = valor;
+                items[idx].totalPagado = (items[idx].cantidad || 0) * valor;
+            }
             actualizarFila(idx);
             actualizarTotales();
         }
+    });
+
+    $(document).on('change', '.modo-select', function() {
+        var idx = parseInt($(this).data('idx'));
+        if (!items[idx]) return;
+        var nuevoModo = $(this).val();
+        if (nuevoModo === 'total') {
+            items[idx].totalPagado = (items[idx].cantidad || 0) * (items[idx].precio || 0);
+            items[idx].modo = 'total';
+            $('.precio-input[data-idx="' + idx + '"]').val(items[idx].totalPagado.toFixed(2));
+        } else {
+            items[idx].precio = (items[idx].cantidad || 0) > 0
+                ? (items[idx].totalPagado || 0) / items[idx].cantidad
+                : (items[idx].precio || 0);
+            items[idx].modo = 'unit';
+            $('.precio-input[data-idx="' + idx + '"]').val(items[idx].precio.toFixed(2));
+        }
+        actualizarFila(idx);
+        actualizarTotales();
     });
 
     $(document).on('click', '.btn-eliminar', function() {
@@ -268,6 +299,8 @@ function agregarProducto(p, isPreload) {
         cantidad: cant,
         precio: precio,
         costo: p.costo || (unid ? unid.costo : 0),
+        modo: p.modo || 'unit',
+        totalPagado: p.totalPagado !== undefined ? p.totalPagado : (cant * precio),
         unidades: p.unidades || []
     });
 
@@ -277,12 +310,16 @@ function agregarProducto(p, isPreload) {
         return '<option value="'+u.prod_unidad_id+'" data-costo="'+u.costo+'" '+sel+'>'+u.nombre+'</option>';
     }).join('');
 
-    var totalItem = cant * precio;
+    var esTotal = items[idx].modo === 'total';
+    var valorPrecio = esTotal ? items[idx].totalPagado : precio;
+    var totalItem = esTotal ? items[idx].totalPagado : (cant * precio);
+    var optsModo = '<option value="unit"'+(esTotal?'':' selected')+'>Por unidad</option><option value="total"'+(esTotal?' selected':'')+'>Total pagado</option>';
     var html = '<tr id="itemRow'+idx+'">'+
         '<td>'+items[idx].producto_nombre+'</td>'+
         '<td><select class="form-control form-control-sm unidad-select" data-idx="'+idx+'">'+optsUnidad+'</select></td>'+
         '<td><input type="number" class="form-control form-control-sm cantidad-input" data-idx="'+idx+'" value="'+cant+'" min="0.001" step="0.001"></td>'+
-        '<td><input type="number" class="form-control form-control-sm precio-input" data-idx="'+idx+'" value="'+precio.toFixed(2)+'" min="0" step="0.01"></td>'+
+        '<td><select class="form-control form-control-sm modo-select" data-idx="'+idx+'">'+optsModo+'</select></td>'+
+        '<td><input type="number" class="form-control form-control-sm precio-input" data-idx="'+idx+'" value="'+valorPrecio.toFixed(2)+'" min="0" step="0.01"></td>'+
         '<td class="text-right" id="itemTotal'+idx+'">S/ '+totalItem.toFixed(2)+'</td>'+
         '<td><button class="btn btn-xs btn-danger btn-eliminar" data-idx="'+idx+'"><i class="fas fa-trash"></i></button></td>'+
         '</tr>';
@@ -293,7 +330,7 @@ function agregarProducto(p, isPreload) {
 
 function actualizarFila(idx) {
     var it = items[idx];
-    var total = it.cantidad * it.precio;
+    var total = it.modo === 'total' ? (it.totalPagado || 0) : (it.cantidad * it.precio);
     $('#itemTotal'+idx).text('S/ ' + total.toFixed(2));
 }
 
@@ -306,7 +343,9 @@ function reindexTabla() {
 
 function actualizarTotales() {
     var total = 0;
-    items.forEach(function(it) { total += (it.cantidad || 0) * (it.precio || 0); });
+    items.forEach(function(it) {
+        total += it.modo === 'total' ? (it.totalPagado || 0) : (it.cantidad || 0) * (it.precio || 0);
+    });
     $('#totalGeneral').text('S/ ' + total.toFixed(2));
     $('#contadorItems').text(items.length + ' items');
 }
@@ -338,7 +377,11 @@ function guardarCambios() {
                         producto_id: it.producto_id,
                         unidad_id: it.unidad_id,
                         cantidad: it.cantidad,
-                        precio: it.precio
+                        precio: it.modo === 'total'
+                            ? (it.cantidad > 0 ? (it.totalPagado || 0) / it.cantidad : 0)
+                            : it.precio,
+                        modo: it.modo || 'unit',
+                        total: it.modo === 'total' ? (it.totalPagado || 0) : (it.cantidad || 0) * (it.precio || 0)
                     };
                 })
             }

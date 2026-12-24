@@ -31,7 +31,8 @@ class Almacene extends Model
 
 	protected $casts = [
 		'alm_principal' => 'int',
-		'alm_estado' => 'int'
+		'alm_estado' => 'int',
+		'es_taller' => 'int'
 	];
 
 	protected $fillable = [
@@ -42,7 +43,10 @@ class Almacene extends Model
 		'alm_telefono',
 		'alm_principal',
 		'alm_color',
-		'alm_estado'
+		'alm_estado',
+		'es_taller',
+		'codigo_establecimiento',
+		'ubigeo'
 	];
 
     public function empresa()
@@ -70,17 +74,31 @@ class Almacene extends Model
         return $this->belongsTo(Almacene::class, 'alm_id', 'alm_id');
     }
 
-    public static function tallerId(): int
+    public static function tallerId(?int $empresaId = null): int
     {
+        $query = static::query();
+        if ($empresaId) {
+            $query->where('empresa_id', $empresaId);
+        }
+
+        $porFlag = (clone $query)->where('es_taller', 1)->orderBy('alm_id')->value('alm_id');
+        if ($porFlag) {
+            return (int) $porFlag;
+        }
+
         $configId = config('produccion.almacen_taller_id');
         if ($configId) {
-            $exists = static::where('alm_id', (int) $configId)->value('alm_id');
+            $existsQuery = static::where('alm_id', (int) $configId);
+            if ($empresaId) {
+                $existsQuery->where('empresa_id', $empresaId);
+            }
+            $exists = $existsQuery->value('alm_id');
             if ($exists) {
                 return (int) $exists;
             }
         }
 
-        $porNombre = static::where('alm_nombre', 'like', '%TALLER%')
+        $porNombre = (clone $query)->where('alm_nombre', 'like', '%TALLER%')
             ->orderBy('alm_id')
             ->value('alm_id');
 
@@ -88,7 +106,9 @@ class Almacene extends Model
             return (int) $porNombre;
         }
 
-        $fallback = session('almacen') ?: static::orderBy('alm_id')->value('alm_id');
+        $fallback = (clone $query)->orderBy('alm_id')->value('alm_id')
+            ?: session('almacen')
+            ?: static::orderBy('alm_id')->value('alm_id');
 
         return (int) $fallback;
     }

@@ -388,7 +388,7 @@ class InventarioController extends Controller
 
             return response()->json([
                 'success' => true,
-                'stock_sistema' => (int) $stockActual,
+                'stock_sistema' => (float) $stockActual,
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -405,7 +405,7 @@ class InventarioController extends Controller
     {
         $request->validate([
             'detalle_id' => 'required|exists:inventario_detalles,id',
-            'stock_fisico' => 'required|integer|min:0',
+            'stock_fisico' => 'required|numeric|min:0',
             'observaciones' => 'nullable|string|max:500',
         ]);
 
@@ -441,7 +441,7 @@ class InventarioController extends Controller
     {
         $request->validate([
             'detalle_id' => 'required|exists:inventario_detalles,id',
-            'nuevo_stock_fisico' => 'required|integer|min:0',
+            'nuevo_stock_fisico' => 'required|numeric|min:0',
             'observaciones' => 'nullable|string|max:500',
         ]);
 
@@ -630,7 +630,7 @@ class InventarioController extends Controller
                     'producto_id' => (int) $detalle->prod_id,
                     'unidad_id' => $unidad_id, // Unidad base
                     'descripcion' => (string) $detalle->producto_nombre,
-                    'cantidad' => (int) $cantidad,
+                    'cantidad' => (float) $cantidad,
                     'precio_base' => $costoUnitario,
                     'costo' => $costoUnitario,
                     'total' => $total,

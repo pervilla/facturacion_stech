@@ -16,7 +16,14 @@ class OrdenProduccion extends Model
         'almacen_destino_id',
         'traslado_id',
         'estado',
-        'observaciones'
+        'observaciones',
+        'motivo_anulacion',
+        'anulado_por',
+        'anulado_at'
+    ];
+
+    protected $casts = [
+        'anulado_at' => 'datetime',
     ];
 
     public function detalles()

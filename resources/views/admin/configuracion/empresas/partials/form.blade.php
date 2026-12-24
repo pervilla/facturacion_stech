@@ -75,6 +75,49 @@
                             PRODUCCIÓN (EN VIVO)</option>
                     </select>
                 </div>
+                <div class="form-group">
+                    <label>IGV de la empresa (%)</label>
+                    <input type="number" name="igv_porcentaje" class="form-control" step="0.01" min="0" max="100"
+                        value="{{ old('igv_porcentaje', $empresa->igv_porcentaje ?? 18) }}">
+                    <small class="text-muted">Usar 18 para empresas gravadas; 0 para exoneradas.</small>
+                </div>
+                <hr>
+                <h5 class="text-primary mt-3">Datos de transporte para guía electrónica</h5>
+                <div class="row">
+                    <div class="col-md-4 form-group">
+                        <label>Placa del vehículo</label>
+                        <input type="text" name="transporte_placa" class="form-control"
+                            value="{{ old('transporte_placa', $empresa->transporte_placa ?? '') }}" placeholder="ABC-123">
+                    </div>
+                    <div class="col-md-4 form-group">
+                        <label>Tipo documento chofer</label>
+                        <select name="transporte_chofer_tipo_doc" class="form-control">
+                            <option value="1" {{ old('transporte_chofer_tipo_doc', $empresa->transporte_chofer_tipo_doc ?? '1') == '1' ? 'selected' : '' }}>DNI</option>
+                            <option value="4" {{ old('transporte_chofer_tipo_doc', $empresa->transporte_chofer_tipo_doc ?? '1') == '4' ? 'selected' : '' }}>Carnet de extranjería</option>
+                            <option value="7" {{ old('transporte_chofer_tipo_doc', $empresa->transporte_chofer_tipo_doc ?? '1') == '7' ? 'selected' : '' }}>Pasaporte</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 form-group">
+                        <label>Documento chofer</label>
+                        <input type="text" name="transporte_chofer_doc" class="form-control"
+                            value="{{ old('transporte_chofer_doc', $empresa->transporte_chofer_doc ?? '') }}">
+                    </div>
+                    <div class="col-md-6 form-group">
+                        <label>Nombres chofer</label>
+                        <input type="text" name="transporte_chofer_nombres" class="form-control"
+                            value="{{ old('transporte_chofer_nombres', $empresa->transporte_chofer_nombres ?? '') }}">
+                    </div>
+                    <div class="col-md-6 form-group">
+                        <label>Apellidos chofer</label>
+                        <input type="text" name="transporte_chofer_apellidos" class="form-control"
+                            value="{{ old('transporte_chofer_apellidos', $empresa->transporte_chofer_apellidos ?? '') }}">
+                    </div>
+                    <div class="col-md-6 form-group">
+                        <label>Licencia de conducir</label>
+                        <input type="text" name="transporte_chofer_licencia" class="form-control"
+                            value="{{ old('transporte_chofer_licencia', $empresa->transporte_chofer_licencia ?? '') }}">
+                    </div>
+                </div>
                 <div class="row">
                     <div class="col-md-6 form-group">
                         <label>Usuario SOL (RUC+USER)</label>

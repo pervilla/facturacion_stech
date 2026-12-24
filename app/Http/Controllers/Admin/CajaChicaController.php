@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CajaChica;
 use App\Models\CajaChicaMovimiento;
 use App\Models\Empresa;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -13,14 +14,127 @@ use Illuminate\Support\Facades\Storage;
 
 class CajaChicaController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $cajas = CajaChica::with(['responsable', 'empresa'])
-            ->orderByDesc('id')
-            ->get();
+        $cajas = $this->queryCajas($request)->orderByDesc('id')->get();
         $empresas = Empresa::where('activo', 1)->get();
+        $responsables = User::orderBy('name')->get(['id', 'name']);
 
-        return view('admin.caja_chica.index', compact('cajas', 'empresas'));
+        return view('admin.caja_chica.index', compact('cajas', 'empresas', 'responsables'));
+    }
+
+    private function queryCajas(Request $request)
+    {
+        $user = Auth::user();
+        $query = CajaChica::with(['responsable', 'empresa']);
+
+        if (! ($user && method_exists($user, 'hasRole') && $user->hasRole('admin'))) {
+            $empresasUsuario = $user ? $user->almacenes()->pluck('empresa_id')->filter()->unique()->all() : [];
+            $query->where(function ($q) use ($empresasUsuario, $user) {
+                if (! empty($empresasUsuario)) {
+                    $q->whereIn('empresa_id', $empresasUsuario);
+                }
+                if ($user) {
+                    $q->orWhere('responsable_id', $user->id);
+                }
+            });
+        }
+
+        if ($request->filled('empresa_id')) {
+            $query->where('empresa_id', $request->empresa_id);
+        }
+        if ($request->filled('responsable_id')) {
+            $query->where('responsable_id', $request->responsable_id);
+        }
+        if ($request->filled('estado')) {
+            $query->where('estado', strtoupper($request->estado));
+        }
+
+        return $query;
+    }
+
+    public function cerrar(Request $request, $id)
+    {
+        $request->validate([
+            'saldo_fisico' => 'nullable|numeric|min:0',
+            'observaciones' => 'nullable|string|max:500',
+        ]);
+
+        try {
+            DB::transaction(function () use ($request, $id) {
+                $caja = CajaChica::lockForUpdate()->findOrFail($id);
+                if (strtoupper((string) $caja->estado) !== 'ABIERTA') {
+                    throw new \Exception('La caja chica ya está cerrada.');
+                }
+
+                $saldoSistema = (float) $caja->saldo;
+                $saldoFinal = $request->filled('saldo_fisico') ? (float) $request->saldo_fisico : $saldoSistema;
+                $diferencia = round($saldoFinal - $saldoSistema, 2);
+
+                if (abs($diferencia) >= 0.01) {
+                    CajaChicaMovimiento::create([
+                        'caja_chica_id' => $caja->id,
+                        'tipo' => $diferencia > 0 ? 'INGRESO' : 'EGRESO',
+                        'monto' => abs($diferencia),
+                        'concepto' => 'Ajuste por arqueo de cierre',
+                        'usuario_id' => Auth::id(),
+                    ]);
+                    $caja->saldo = $saldoFinal;
+                }
+
+                $caja->estado = 'CERRADA';
+                $caja->fecha_cierre = now();
+                $caja->cerrada_por = Auth::id();
+                $caja->saldo_final = $saldoFinal;
+                $caja->diferencia_arqueo = $diferencia;
+                $caja->observaciones_cierre = $request->observaciones;
+                $caja->save();
+            });
+
+            return response()->json(['success' => true, 'message' => 'Caja chica cerrada correctamente.']);
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+    }
+
+    public function reabrir($id)
+    {
+        $caja = CajaChica::findOrFail($id);
+        if (strtoupper((string) $caja->estado) !== 'CERRADA') {
+            return response()->json(['success' => false, 'message' => 'La caja chica no está cerrada.'], 422);
+        }
+
+        $caja->update([
+            'estado' => 'ABIERTA',
+            'fecha_cierre' => null,
+            'cerrada_por' => null,
+            'saldo_final' => null,
+            'diferencia_arqueo' => 0,
+            'observaciones_cierre' => null,
+        ]);
+
+        return response()->json(['success' => true, 'message' => 'Caja chica reabierta correctamente.']);
+    }
+
+    public function reporte(Request $request)
+    {
+        $cajas = $this->queryCajas($request)->orderBy('nombre')->get();
+        $empresas = Empresa::where('activo', 1)->get();
+        $responsables = User::orderBy('name')->get(['id', 'name']);
+
+        $queryMov = CajaChicaMovimiento::with(['usuario', 'comprobante'])
+            ->whereIn('caja_chica_id', $cajas->pluck('id'));
+
+        if ($request->filled('fecha_inicio')) {
+            $queryMov->whereDate('created_at', '>=', $request->fecha_inicio);
+        }
+        if ($request->filled('fecha_fin')) {
+            $queryMov->whereDate('created_at', '<=', $request->fecha_fin);
+        }
+
+        $movimientos = $queryMov->orderBy('created_at')->get();
+
+        return view('admin.caja_chica.reporte', compact('cajas', 'movimientos', 'empresas', 'responsables'));
     }
 
     public function store(Request $request)

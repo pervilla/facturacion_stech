@@ -16,9 +16,12 @@ class ResumenController extends Controller
     {
         // Obtener resumenes agrupados por ticket y fecha
         // Asumimos que com_adjunto_id guarda el correlativo del resumen RC
+        $empresas = Empresa::where('activo', 1)->get();
+
         $resumenes = Comprobante::select(
             'ticket',
             'com_adjunto_id',
+            'empresa_id',
             'fecha_de_emision',
             'des_sunat',
             DB::raw('count(*) as total_boletas'),
@@ -29,12 +32,12 @@ class ResumenController extends Controller
             ->whereNotNull('ticket')
             ->where('ticket', '!=', '')
             ->where('com_adjunto_id', '>', 0) // Filtrar solo los que tienen ID de resumen
-            ->groupBy('ticket', 'com_adjunto_id', 'fecha_de_emision', 'des_sunat')
+            ->groupBy('ticket', 'com_adjunto_id', 'empresa_id', 'fecha_de_emision', 'des_sunat')
             ->orderBy('fecha_de_emision', 'desc')
             ->orderBy('com_adjunto_id', 'desc')
             ->get();
 
-        return view('admin.resumen.index', compact('resumenes'));
+        return view('admin.resumen.index', compact('resumenes', 'empresas'));
     }
 
     public function enviar(Request $request)
@@ -49,7 +52,9 @@ class ResumenController extends Controller
         }
 
         try {
-            $empresa = Empresa::first();
+            $empresa = $request->filled('empresa_id')
+                ? Empresa::find($request->input('empresa_id'))
+                : Empresa::first();
             if (! $empresa) {
                 return response()->json([
                     'success' => false,
@@ -84,7 +89,15 @@ class ResumenController extends Controller
         }
 
         try {
-            $empresa = Empresa::first();
+            $empresa = $request->filled('empresa_id')
+                ? Empresa::find($request->input('empresa_id'))
+                : Empresa::first();
+            if (! $empresa) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Empresa no configurada',
+                ], 422);
+            }
             $sunat = new SunatIntegration($empresa);
 
             // 1. Consultar estado en SUNAT

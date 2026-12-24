@@ -2,13 +2,23 @@
 
 namespace App\Services;
 
+use App\Models\Almacene;
 use App\Models\Comprobante;
 use App\Models\Empresa;
 use App\Models\Igv;
 use App\Models\ProductoUnidad;
+use App\Models\Traslado;
+use Carbon\Carbon;
 use Greenter\Model\Client\Client;
 use Greenter\Model\Company\Address;
 use Greenter\Model\Company\Company;
+use Greenter\Model\Despatch\Despatch;
+use Greenter\Model\Despatch\DespatchDetail;
+use Greenter\Model\Despatch\Direction;
+use Greenter\Model\Despatch\Driver;
+use Greenter\Model\Despatch\Shipment;
+use Greenter\Model\Despatch\Vehicle;
+use Greenter\Api as GreenterApi;
 use Greenter\Model\Sale\FormaPagos\FormaPagoContado;
 use Greenter\Model\Sale\Invoice;
 use Greenter\Model\Sale\Legend;
@@ -129,6 +139,245 @@ class SunatIntegration
                 'code' => 500,
                 'hash' => '',
             ];
+        }
+    }
+
+    public function sendDespatch(Comprobante $guia, Traslado $traslado): array
+    {
+        $oldSee = $this->see;
+
+        try {
+            $guia->loadMissing(['items.unidad.medida', 'items.producto', 'almacen']);
+            $empresa = Empresa::find($guia->empresa_id);
+            $origen = Almacene::with('empresa')->find($traslado->almacen_origen_id);
+            $destino = Almacene::with('empresa')->find($traslado->almacen_destino_id);
+            $empresaDestino = $destino?->empresa;
+
+            if (! $empresa || ! $origen || ! $destino || ! $empresaDestino) {
+                throw new RuntimeException('Falta empresa o almacenes para generar la guía electrónica.');
+            }
+            if (! $empresa->transporte_placa || ! $empresa->transporte_chofer_doc || ! $empresa->transporte_chofer_nombres) {
+                throw new RuntimeException('Configure placa y datos del chofer en la empresa para enviar la guía electrónica.');
+            }
+            if ($guia->items->isEmpty()) {
+                throw new RuntimeException('La guía no tiene productos.');
+            }
+
+            $empresaOrigen = $origen->empresa ?: $empresa;
+            $esIntercompany = $empresaOrigen->id !== $empresaDestino->id;
+            $fecha = Carbon::parse($traslado->fecha);
+
+            $client = (new Client)
+                ->setTipoDoc('6')
+                ->setNumDoc(trim((string) $empresaDestino->ruc))
+                ->setRznSocial(trim((string) $empresaDestino->empresa));
+
+            $partida = new Direction(
+                $origen->ubigeo ?: $empresaOrigen->ubigeo ?: '150101',
+                $origen->alm_direccion ?: $empresaOrigen->domicilio_fiscal ?: 'SIN DIRECCION'
+            );
+            $llegada = new Direction(
+                $destino->ubigeo ?: $empresaDestino->ubigeo ?: '150101',
+                $destino->alm_direccion ?: $empresaDestino->domicilio_fiscal ?: 'SIN DIRECCION'
+            );
+            if (! empty($origen->codigo_establecimiento)) {
+                $partida->setCodLocal($origen->codigo_establecimiento)->setRuc((string) $empresaOrigen->ruc);
+            }
+            if (! empty($destino->codigo_establecimiento)) {
+                $llegada->setCodLocal($destino->codigo_establecimiento)->setRuc((string) $empresaDestino->ruc);
+            }
+
+            $shipment = (new Shipment)
+                ->setCodTraslado($esIntercompany ? '01' : '04')
+                ->setDesTraslado($esIntercompany ? 'VENTA' : 'TRASLADO ENTRE ESTABLECIMIENTOS')
+                ->setModTraslado('02')
+                ->setFecTraslado($fecha)
+                ->setPesoTotal(1)
+                ->setUndPesoTotal('KGM')
+                ->setNumBultos(1)
+                ->setPartida($partida)
+                ->setLlegada($llegada)
+                ->setIndTransbordo(false)
+                ->setVehiculo((new Vehicle)->setPlaca($empresa->transporte_placa))
+                ->setChoferes([
+                    (new Driver)
+                        ->setTipo('Principal')
+                        ->setTipoDoc($empresa->transporte_chofer_tipo_doc ?: '1')
+                        ->setNroDoc($empresa->transporte_chofer_doc)
+                        ->setNombres($empresa->transporte_chofer_nombres)
+                        ->setApellidos($empresa->transporte_chofer_apellidos ?: '')
+                        ->setLicencia($empresa->transporte_chofer_licencia ?: ''),
+                ]);
+
+            $details = [];
+            foreach ($guia->items as $item) {
+                $unidadCode = $item->unidad->medida->medida_codigo_unidad ?? 'NIU';
+                $details[] = (new DespatchDetail)
+                    ->setCodigo((string) $item->producto_id)
+                    ->setDescripcion($item->descripcion ?: 'Producto')
+                    ->setUnidad($unidadCode)
+                    ->setCantidad((float) $item->cantidad);
+            }
+
+            $despatch = (new Despatch)
+                ->setVersion('2022')
+                ->setTipoDoc('09')
+                ->setSerie($guia->serie)
+                ->setCorrelativo(str_pad($guia->numero, 8, '0', STR_PAD_LEFT))
+                ->setFechaEmision(Carbon::parse($guia->fecha_de_emision))
+                ->setObservacion($guia->observaciones)
+                ->setCompany($this->company)
+                ->setDestinatario($client)
+                ->setEnvio($shipment)
+                ->setDetails($details);
+
+            if (! $empresa->sunat_client_id || ! $empresa->sunat_client_secret) {
+                throw new RuntimeException('Configure client_id y client_secret de SUNAT API en la empresa.');
+            }
+
+            $produccion = app()->environment('production')
+                && (bool) config('services.sunat.enabled', false)
+                && $empresa->service === 'FE_PRODUCCION';
+            $endpoints = $produccion
+                ? ['auth' => 'https://api-seguridad.sunat.gob.pe/v1', 'cpe' => 'https://api-cpe.sunat.gob.pe/v1']
+                : ['auth' => 'https://api-seguridad.sunat.gob.pe/v1', 'cpe' => 'https://api-cpe.sunat.gob.pe/v1'];
+
+            $api = new GreenterApi($endpoints);
+            $api->setApiCredentials($empresa->sunat_client_id, $empresa->sunat_client_secret);
+            $api->setClaveSOL($empresa->ruc, $empresa->user_sunat, $empresa->pwd_sunat);
+            $api->setCertificate(Storage::disk('certificado')->get($empresa->certificate));
+
+            $result = $api->send($despatch);
+
+            if ($api->getLastXml()) {
+                Storage::disk('facturas')->put($despatch->getName().'.xml', $api->getLastXml());
+            }
+
+            if (! $result->isSuccess()) {
+                $error = $result->getError();
+                $errorCode = is_numeric($error->getCode()) ? (int) $error->getCode() : 500;
+                $errorMessage = $error->getMessage();
+                Log::warning('SUNAT guía rechazada en envío', [
+                    'guia_id' => $guia->id,
+                    'code' => $errorCode,
+                    'message' => $errorMessage,
+                ]);
+                $guia->update([
+                    'cod_sunat' => $errorCode,
+                    'enviado_sunat' => 1,
+                    'estado_sunat' => $this->determineState($errorCode),
+                    'des_sunat' => Str::limit($errorMessage, 47),
+                ]);
+
+                return [
+                    'success' => false,
+                    'message' => $errorMessage,
+                    'code' => $errorCode,
+                    'hash' => '',
+                ];
+            }
+
+            $ticket = $result->getTicket();
+            if (! $ticket) {
+                throw new RuntimeException('SUNAT no devolvió ticket para la guía.');
+            }
+
+            $guia->update([
+                'ticket' => $ticket,
+                'enviado_sunat' => 1,
+                'estado_sunat' => 0,
+                'des_sunat' => 'En proceso en SUNAT',
+            ]);
+
+            $status = null;
+            for ($i = 0; $i < 6; $i++) {
+                sleep(2);
+                $status = $api->getStatus($ticket);
+                $statusCode = (string) ($status->getCode() ?? '');
+                $statusError = $status->getError();
+                if ($statusCode === '98' || (! $status->isSuccess() && $statusError && stripos((string) $statusError->getMessage(), 'proceso') !== false)) {
+                    continue;
+                }
+                break;
+            }
+
+            if (! $status || (! $status->isSuccess() && (string) ($status->getCode() ?? '') === '98')) {
+                return [
+                    'success' => true,
+                    'pending' => true,
+                    'message' => 'Guía enviada. Ticket '.$ticket.' en proceso en SUNAT.',
+                    'code' => 0,
+                    'ticket' => $ticket,
+                    'hash' => '',
+                ];
+            }
+
+            if (! $status->isSuccess()) {
+                $error = $status->getError();
+                $errorCode = is_numeric($error?->getCode()) ? (int) $error->getCode() : 500;
+                $errorMessage = $error?->getMessage() ?: 'Error procesando guía en SUNAT';
+                Log::warning('SUNAT guía rechazada', [
+                    'guia_id' => $guia->id,
+                    'code' => $errorCode,
+                    'message' => $errorMessage,
+                ]);
+                $guia->update([
+                    'cod_sunat' => $errorCode,
+                    'estado_sunat' => $this->determineState($errorCode),
+                    'des_sunat' => Str::limit($errorMessage, 47),
+                ]);
+
+                return [
+                    'success' => false,
+                    'message' => $errorMessage,
+                    'code' => $errorCode,
+                    'hash' => '',
+                ];
+            }
+
+            $cdrResponse = $status->getCdrResponse();
+            $code = (int) ($cdrResponse?->getCode() ?? 0);
+            $state = $this->determineState($code);
+            if ($status->getCdrZip()) {
+                Storage::disk('facturas')->put('R-'.$despatch->getName().'.zip', $status->getCdrZip());
+            }
+            $guia->update([
+                'cod_sunat' => $code,
+                'enviado_sunat' => 1,
+                'estado_sunat' => $state,
+                'des_sunat' => Str::limit((string) ($cdrResponse?->getDescription() ?? 'Aceptada'), 47),
+                'ticket' => $ticket,
+            ]);
+
+            return [
+                'success' => true,
+                'message' => (string) ($cdrResponse?->getDescription() ?? 'Guía aceptada por SUNAT'),
+                'code' => $code,
+                'state' => $state,
+                'ticket' => $ticket,
+                'hash' => '',
+            ];
+        } catch (\Throwable $e) {
+            Log::error('Error enviando guía electrónica', [
+                'guia_id' => $guia->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            $guia->update([
+                'cod_sunat' => 500,
+                'enviado_sunat' => 0,
+                'estado_sunat' => 3,
+                'des_sunat' => Str::limit($e->getMessage(), 47),
+            ]);
+
+            return [
+                'success' => false,
+                'message' => $e->getMessage(),
+                'code' => 500,
+                'hash' => '',
+            ];
+        } finally {
+            $this->see = $oldSee;
         }
     }
 

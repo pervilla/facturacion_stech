@@ -8,6 +8,7 @@ use App\Models\Comprobante;
 use App\Models\OrdenProduccion;
 use App\Models\OrdenProduccionDetalle;
 use App\Models\Producto;
+use App\Models\ProductoAlmacen;
 use App\Models\ProductoUnidad;
 use App\Models\Receta;
 use App\Models\RequerimientoProduccion;
@@ -271,20 +272,90 @@ class OrdenProduccionController extends Controller
         return response()->json(['success' => true, 'message' => 'Orden marcada como en proceso.']);
     }
 
-    public function anular($id)
+    public function anular(Request $request, $id)
     {
-        $orden = OrdenProduccion::findOrFail($id);
+        $orden = OrdenProduccion::with(['detalles.producto', 'detalles.receta'])->findOrFail($id);
+        $motivo = trim((string) $request->input('motivo', ''));
 
-        if (! in_array($orden->estado, ['PENDIENTE', 'EN_PROCESO'], true)) {
+        if (in_array($orden->estado, ['PENDIENTE', 'EN_PROCESO'], true)) {
+            $orden->update([
+                'estado' => 'ANULADO',
+                'motivo_anulacion' => $motivo ?: null,
+                'anulado_por' => Auth::id(),
+                'anulado_at' => now(),
+            ]);
+
+            return response()->json(['success' => true, 'message' => 'Orden anulada.']);
+        }
+
+        if ($orden->estado === 'ANULADO') {
+            return response()->json(['success' => false, 'message' => 'La orden ya está anulada.'], 422);
+        }
+
+        if ($orden->estado !== 'FINALIZADO') {
+            return response()->json(['success' => false, 'message' => 'No se puede anular la orden en su estado actual.'], 422);
+        }
+
+        if ($orden->traslado_id) {
             return response()->json([
                 'success' => false,
-                'message' => 'Solo se puede anular una orden pendiente o en proceso.',
+                'message' => 'La orden ya fue enviada a tienda. Debe registrar una devolución en lugar de anularla.',
             ], 422);
         }
 
-        $orden->update(['estado' => 'ANULADO']);
+        DB::beginTransaction();
+        try {
+            $movimientos = DB::table('produccion_movimientos')
+                ->where('orden_id', $orden->id)
+                ->orderByDesc('id')
+                ->get();
 
-        return response()->json(['success' => true, 'message' => 'Orden anulada.']);
+            foreach ($movimientos as $mov) {
+                $prodId = (int) $mov->producto_id;
+                $almId = (int) ($mov->almacen_id ?: $orden->almacen_id);
+                $cantidad = (float) $mov->cantidad;
+
+                if ($cantidad <= 0) {
+                    continue;
+                }
+
+                $producto = Producto::find($prodId);
+                if (! $producto) {
+                    continue;
+                }
+
+                if ($mov->tipo === 'produccion') {
+                    ProductoAlmacen::decrementarSaldo($prodId, $almId, $cantidad);
+                } elseif ($mov->tipo === 'consumo' && (int) $producto->prod_maneja_stock === 1) {
+                    ProductoAlmacen::incrementarSaldo($prodId, $almId, $cantidad);
+                }
+            }
+
+            $orden->update([
+                'estado' => 'ANULADO',
+                'motivo_anulacion' => $motivo ?: 'Anulación de orden finalizada',
+                'anulado_por' => Auth::id(),
+                'anulado_at' => now(),
+            ]);
+
+            RequerimientoProduccion::where('orden_produccion_id', $orden->id)
+                ->update([
+                    'estado' => 'APROBADO',
+                    'cantidad_atendida' => 0,
+                    'orden_produccion_id' => null,
+                ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Orden anulada. Se revirtieron insumos, preparaciones y stock del producto terminado.',
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return response()->json(['success' => false, 'message' => 'Error: '.$e->getMessage()], 500);
+        }
     }
 
     public function producir(Request $request)
@@ -328,8 +399,7 @@ class OrdenProduccionController extends Controller
             $orden->save();
 
             if ($orden->almacen_destino_id && (int) $orden->almacen_destino_id === (int) $almacenId) {
-                RequerimientoProduccion::where('orden_produccion_id', $orden->id)
-                    ->update(['estado' => 'ENTREGADO']);
+                $this->atenderRequerimientosOrden($orden);
             }
 
             DB::commit();
@@ -445,13 +515,27 @@ class OrdenProduccionController extends Controller
                 'usuario_id' => Auth::id(),
                 'observaciones' => 'Entrega orden de producción #'.$orden->id.' a '.$destino->alm_nombre,
                 'generar_guia' => true,
+                'enviar_guia_sunat' => true,
             ], $detalles);
 
             $orden->update(['traslado_id' => $traslado->id]);
-            RequerimientoProduccion::where('orden_produccion_id', $orden->id)
-                ->update(['estado' => 'ENTREGADO']);
+            $this->atenderRequerimientosOrden($orden);
 
             DB::commit();
+
+            try {
+                $usuarios = RequerimientoProduccion::where('orden_produccion_id', $orden->id)
+                    ->pluck('usuario_id')->filter()->unique();
+                foreach (\App\Models\User::whereIn('id', $usuarios)->get() as $destinatario) {
+                    $destinatario->notify(new \App\Notifications\NotificacionInterna(
+                        'Producto enviado a tienda',
+                        'La orden de producción #'.$orden->id.' fue enviada a '.$destino->alm_nombre.'.',
+                        route('admin.pedidos-produccion.historial')
+                    ));
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('No se pudo notificar envío a tienda: '.$e->getMessage());
+            }
 
             $guia = Comprobante::where('observaciones', 'GUIA DE TRASLADO ENTRE SEDES #'.$traslado->id)
                 ->orderByDesc('id')
@@ -475,6 +559,53 @@ class OrdenProduccionController extends Controller
             DB::rollBack();
 
             return response()->json(['success' => false, 'message' => 'Error: '.$e->getMessage()], 500);
+        }
+    }
+
+    private function atenderRequerimientosOrden(OrdenProduccion $orden): void
+    {
+        $detalles = $orden->detalles ?: $orden->detalles()->get();
+
+        foreach ($detalles as $detalle) {
+            $restante = max(0.0, (float) $detalle->cantidad_producida);
+            if ($restante <= 0) {
+                continue;
+            }
+
+            $requerimientos = RequerimientoProduccion::where('orden_produccion_id', $orden->id)
+                ->where('producto_id', $detalle->producto_id)
+                ->where('estado', '!=', 'ANULADO')
+                ->orderBy('id')
+                ->get();
+
+            foreach ($requerimientos as $requerimiento) {
+                if ($restante <= 0) {
+                    break;
+                }
+
+                $cantidad = (float) $requerimiento->cantidad;
+                $atendida = (float) ($requerimiento->cantidad_atendida ?? 0);
+                $pendiente = max(0.0, $cantidad - $atendida);
+                if ($pendiente <= 0.0001) {
+                    if ($requerimiento->estado !== 'ENTREGADO') {
+                        $requerimiento->update(['estado' => 'ENTREGADO']);
+                    }
+                    continue;
+                }
+
+                $atender = min($pendiente, $restante);
+                $nuevaAtendida = min($cantidad, $atendida + $atender);
+                $estado = ($nuevaAtendida + 0.0001 >= $cantidad)
+                    ? 'ENTREGADO'
+                    : ($nuevaAtendida > 0 ? 'PARCIAL' : $requerimiento->estado);
+
+                $requerimiento->update([
+                    'cantidad_atendida' => $nuevaAtendida,
+                    'estado' => $estado,
+                ]);
+
+                $restante -= $atender;
+            }
         }
     }
 }

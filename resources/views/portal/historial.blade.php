@@ -33,6 +33,7 @@
                 'APROBADO' => 'info',
                 'RECHAZADO' => 'danger',
                 'CONSOLIDADO' => 'success',
+                'PARCIAL' => 'warning',
                 'ENTREGADO' => 'primary',
                 'ANULADO' => 'secondary',
             ];

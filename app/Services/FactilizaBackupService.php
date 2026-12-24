@@ -23,21 +23,21 @@ class FactilizaBackupService
             }
             $this->config = [
                 'api_url' => $apiUrl,
-                'bearer_token' => $empresa->factiliza_bearer_token ?: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1NTgiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJjb25zdWx0b3IifQ.K8PwFsfNIpIl2ve0KJ2F08JZYLdGaBEx6_PvMRCm_Mw',
+                'bearer_token' => $empresa->factiliza_bearer_token ?: config('services.factiliza.bearer_token'),
                 'ruc' => $empresa->ruc,
-                'usuario' => $empresa->factiliza_usuario ?: $empresa->user_sunat ?: '44282162',
-                'password' => $empresa->factiliza_password ?: $empresa->pwd_sunat ?: 'Deimer04',
+                'usuario' => $empresa->factiliza_usuario ?: $empresa->user_sunat ?: config('services.factiliza.usuario'),
+                'password' => $empresa->factiliza_password ?: $empresa->pwd_sunat ?: config('services.factiliza.password'),
                 'empresa_ruc' => $empresa->ruc,
             ];
         } else {
-             // Fallback para no romper código antiguo que lo llame sin parámetros
+             // Fallback para no romper c�digo antiguo que lo llame sin par�metros
              $this->config = [
                 'api_url' => config('services.factiliza.api_url') ?? 'https://api.factiliza.com/v1/sunat/json',
-                'bearer_token' => config('services.factiliza.bearer_token') ?? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1NTgiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJjb25zdWx0b3IifQ.K8PwFsfNIpIl2ve0KJ2F08JZYLdGaBEx6_PvMRCm_Mw',
-                'ruc' => config('services.sunat.empresa_ruc') ?? config('services.factiliza.ruc') ?? '20613974866',
-                'usuario' => config('services.factiliza.usuario') ?? '44282162',
-                'password' => config('services.factiliza.password') ?? 'Deimer04',
-                'empresa_ruc' => config('services.sunat.empresa_ruc') ?? '20613974866',
+                'bearer_token' => config('services.factiliza.bearer_token'),
+                'ruc' => config('services.factiliza.ruc') ?? config('services.sunat.empresa_ruc'),
+                'usuario' => config('services.factiliza.usuario'),
+                'password' => config('services.factiliza.password'),
+                'empresa_ruc' => config('services.sunat.empresa_ruc') ?? config('services.factiliza.ruc'),
             ];
         }
     }

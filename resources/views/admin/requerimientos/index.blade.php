@@ -91,6 +91,8 @@
                             <option value="PENDIENTE">Pendientes</option>
                             <option value="APROBADO">Aprobados</option>
                             <option value="CONSOLIDADO">Consolidados</option>
+                            <option value="PARCIAL">Entrega parcial</option>
+                            <option value="CERRADO">Cerrado parcial</option>
                             <option value="ENTREGADO">Entregados a tienda</option>
                             <option value="RECHAZADO">Rechazados</option>
                             <option value="ANULADO">Anulados</option>
@@ -435,6 +437,28 @@
 
             $('#tabla-requerimientos tbody').on('click', '.btn-consolidar-uno', function() {
                 consolidarRequerimientos([$(this).data('id')]);
+            });
+
+            $('#tabla-requerimientos tbody').on('click', '.btn-reprogramar-parcial', function() {
+                var id = $(this).data('id');
+                Swal.fire({
+                    title: 'Reprogramar cantidad pendiente?',
+                    text: 'Se creará un nuevo requerimiento aprobado por el saldo pendiente.',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: 'Sí, reprogramar'
+                }).then(function(result) {
+                    if (!result.isConfirmed) return;
+                    $.post("{{ url('admin/requerimientos-produccion') }}/" + id + "/reprogramar", {
+                        _token: "{{ csrf_token() }}"
+                    }).done(function(res) {
+                        Swal.fire('Listo', res.message || 'Reprogramado', 'success').then(function() {
+                            table.ajax.reload();
+                        });
+                    }).fail(function(xhr) {
+                        Swal.fire('Error', (xhr.responseJSON && xhr.responseJSON.message) || 'No se pudo reprogramar', 'error');
+                    });
+                });
             });
 
             // Modal requerimiento

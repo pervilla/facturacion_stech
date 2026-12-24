@@ -17,6 +17,38 @@
 @section('plugins.Sweetalert2', true)
 
 @section('content')
+    <div class="card card-body mb-3">
+        <form method="GET" action="{{ route('admin.caja_chica.index') }}" class="form-inline">
+            <label class="mr-2 small text-muted">Empresa</label>
+            <select name="empresa_id" class="form-control form-control-sm mr-2">
+                <option value="">Todas</option>
+                @foreach ($empresas as $empresa)
+                    <option value="{{ $empresa->id }}" {{ (string) request('empresa_id') === (string) $empresa->id ? 'selected' : '' }}>
+                        {{ $empresa->nombre_comercial ?: $empresa->empresa }}
+                    </option>
+                @endforeach
+            </select>
+            <label class="mr-2 small text-muted">Responsable</label>
+            <select name="responsable_id" class="form-control form-control-sm mr-2">
+                <option value="">Todos</option>
+                @foreach ($responsables as $responsable)
+                    <option value="{{ $responsable->id }}" {{ (string) request('responsable_id') === (string) $responsable->id ? 'selected' : '' }}>
+                        {{ $responsable->name }}
+                    </option>
+                @endforeach
+            </select>
+            <label class="mr-2 small text-muted">Estado</label>
+            <select name="estado" class="form-control form-control-sm mr-2">
+                <option value="">Todos</option>
+                <option value="ABIERTA" {{ request('estado') === 'ABIERTA' ? 'selected' : '' }}>Abierta</option>
+                <option value="CERRADA" {{ request('estado') === 'CERRADA' ? 'selected' : '' }}>Cerrada</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-primary mr-2"><i class="fas fa-filter"></i> Filtrar</button>
+            <a href="{{ route('admin.caja_chica.reporte', request()->query()) }}" class="btn btn-sm btn-outline-secondary" target="_blank">
+                <i class="fas fa-file-alt"></i> Reporte
+            </a>
+        </form>
+    </div>
     <div class="row">
         @forelse ($cajas as $caja)
             <div class="col-md-6 col-lg-4">
@@ -38,12 +70,24 @@
                             S/ {{ number_format((float) $caja->saldo, 2) }}
                         </div>
                         <div class="small text-muted mt-2">
-                            Responsable: {{ $caja->responsable->name ?? '—' }}
+                            Responsable: {{ $caja->responsable->name ?? '-' }}
+                            @if ($caja->fecha_cierre)
+                                <br>Cerrada: {{ $caja->fecha_cierre->format('d/m/Y H:i') }}
+                            @endif
                         </div>
                         <div class="mt-3 d-flex flex-wrap" style="gap:6px;">
-                            <button type="button" class="btn btn-sm btn-success" onclick="abrirModalMovimiento({{ $caja->id }})">
-                                <i class="fas fa-plus"></i> Movimiento
-                            </button>
+                            @if (strtoupper((string) $caja->estado) === 'ABIERTA')
+                                <button type="button" class="btn btn-sm btn-success" onclick="abrirModalMovimiento({{ $caja->id }})">
+                                    <i class="fas fa-plus"></i> Movimiento
+                                </button>
+                                <button type="button" class="btn btn-sm btn-warning" data-id="{{ $caja->id }}" data-saldo="{{ number_format((float) $caja->saldo, 2, '.', '') }}" onclick="abrirCerrarCaja(this.dataset.id, this.dataset.saldo)">
+                                    <i class="fas fa-lock"></i> Cerrar
+                                </button>
+                            @else
+                                <button type="button" class="btn btn-sm btn-outline-success" onclick="reabrirCaja({{ $caja->id }})">
+                                    <i class="fas fa-lock-open"></i> Reabrir
+                                </button>
+                            @endif
                             <button type="button" class="btn btn-sm btn-info" data-nombre="{{ $caja->nombre }}" onclick="verHistorial({{ $caja->id }}, this.dataset.nombre)">
                                 <i class="fas fa-history"></i> Historial
                             </button>
@@ -143,6 +187,37 @@
         </div>
     </div>
 
+    <div class="modal fade" id="modalCerrar" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Cerrar Caja Chica / Arqueo</h5>
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="cerrarCajaId">
+                    <div class="form-group">
+                        <label>Saldo sistema</label>
+                        <input type="text" id="cerrarSaldoSistema" class="form-control" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>Saldo físico contado</label>
+                        <input type="number" id="cerrarSaldoFisico" class="form-control" step="0.01" min="0">
+                        <small class="text-muted">Si queda vacío se usa el saldo del sistema.</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Observaciones</label>
+                        <textarea id="cerrarObservaciones" class="form-control" rows="2" maxlength="500"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-warning" id="btnConfirmarCerrar">Cerrar caja</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal fade" id="modalHistorial" tabindex="-1">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
@@ -171,6 +246,45 @@
         $('#formMovimiento')[0].reset();
         $('#movCajaId').val(id);
         $('#modalMovimiento').modal('show');
+    }
+
+    function abrirCerrarCaja(id, saldo) {
+        $('#cerrarCajaId').val(id);
+        $('#cerrarSaldoSistema').val('S/ ' + saldo);
+        $('#cerrarSaldoFisico').val(saldo);
+        $('#cerrarObservaciones').val('');
+        $('#modalCerrar').modal('show');
+    }
+
+    $('#btnConfirmarCerrar').on('click', function () {
+        const id = $('#cerrarCajaId').val();
+        $.post("{{ url('admin/caja-chica') }}/" + id + "/cerrar", {
+            _token: csrfToken,
+            saldo_fisico: $('#cerrarSaldoFisico').val(),
+            observaciones: $('#cerrarObservaciones').val()
+        }).done(function (res) {
+            $('#modalCerrar').modal('hide');
+            Swal.fire('Listo', res.message || 'Caja cerrada', 'success').then(function () { location.reload(); });
+        }).fail(function (xhr) {
+            Swal.fire('Error', (xhr.responseJSON && xhr.responseJSON.message) || 'No se pudo cerrar la caja', 'error');
+        });
+    });
+
+    function reabrirCaja(id) {
+        Swal.fire({
+            title: 'Reabrir caja chica?',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Si, reabrir'
+        }).then(function (result) {
+            if (!result.isConfirmed) return;
+            $.post("{{ url('admin/caja-chica') }}/" + id + "/reabrir", { _token: csrfToken })
+                .done(function (res) {
+                    Swal.fire('Listo', res.message || 'Caja reabierta', 'success').then(function () { location.reload(); });
+                }).fail(function (xhr) {
+                    Swal.fire('Error', (xhr.responseJSON && xhr.responseJSON.message) || 'No se pudo reabrir', 'error');
+                });
+        });
     }
 
     $('#formCrear').submit(function (e) {

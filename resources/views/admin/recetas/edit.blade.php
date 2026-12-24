@@ -22,6 +22,23 @@
         </div>
     @endif
 
+    @php
+        $factorReceta = (float) optional($receta->unidad)->factor_conversion ?: 1;
+        $baseProducida = (float) $receta->cantidad_base * $factorReceta;
+        $nombreUnidadReceta = optional(optional($receta->unidad)->medida)->medida_nombre ?? 'UND';
+        $nombreUnidadBase = optional(optional($unidadBase)->medida)->medida_nombre ?? 'unidad base';
+    @endphp
+    <div class="alert alert-info">
+        <i class="fas fa-info-circle"></i>
+        Esta receta está configurada para rendir
+        <strong>{{ number_format((float) $receta->cantidad_base, 2) }} {{ $nombreUnidadReceta }}</strong>
+        por lote, que equivalen a <strong>{{ number_format($baseProducida, 2) }} {{ $nombreUnidadBase }}</strong> de stock base.
+        @if (abs($factorReceta - 1) >= 0.00001)
+            <br>
+            <small>La unidad de receta no es la unidad base de stock: el sistema convierte automáticamente usando el factor {{ number_format($factorReceta, 2) }}. Verifica si la orden se programa en unidades de receta o en piezas/unidades base.</small>
+        @endif
+    </div>
+
     <form id="form-receta">
         @csrf
         @method('PUT')
@@ -181,6 +198,38 @@
             </div>
         </div>
     </form>
+
+    <div class="card card-outline card-secondary mt-3">
+        <div class="card-header">
+            <h3 class="card-title">Historial de versiones (versión actual: {{ $receta->version ?? 1 }})</h3>
+        </div>
+        <div class="card-body table-responsive p-0">
+            <table class="table table-sm table-striped mb-0">
+                <thead>
+                    <tr>
+                        <th>Versión</th>
+                        <th>Fecha</th>
+                        <th>Nombre</th>
+                        <th>Rendimiento</th>
+                        <th>Ingredientes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($historial as $h)
+                        <tr>
+                            <td>v{{ $h->version }}</td>
+                            <td>{{ $h->created_at ? $h->created_at->format('d/m/Y H:i') : '-' }}</td>
+                            <td>{{ $h->snapshot['nombre'] ?? '-' }}</td>
+                            <td>{{ $h->snapshot['cantidad_base'] ?? '-' }}</td>
+                            <td>{{ count($h->snapshot['detalles'] ?? []) }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" class="text-center text-muted">Sin versiones anteriores.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
 @stop
 
 @section('js')

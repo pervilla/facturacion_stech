@@ -14,6 +14,18 @@ class CajaChica extends Model
         'saldo',
         'estado',
         'responsable_id',
+        'fecha_cierre',
+        'cerrada_por',
+        'saldo_final',
+        'diferencia_arqueo',
+        'observaciones_cierre',
+    ];
+
+    protected $casts = [
+        'fecha_cierre' => 'datetime',
+        'saldo' => 'float',
+        'saldo_final' => 'float',
+        'diferencia_arqueo' => 'float',
     ];
 
     public function movimientos()
@@ -24,6 +36,11 @@ class CajaChica extends Model
     public function responsable()
     {
         return $this->belongsTo(User::class, 'responsable_id');
+    }
+
+    public function cerradaPor()
+    {
+        return $this->belongsTo(User::class, 'cerrada_por');
     }
 
     public function empresa()

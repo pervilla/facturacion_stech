@@ -7,6 +7,7 @@ use App\Models\Producto;
 use App\Models\ProductoUnidad;
 use App\Models\Receta;
 use App\Models\RecetaDetalle;
+use App\Models\RecetaHistorial;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\DataTables;
@@ -184,7 +185,13 @@ class RecetaController extends Controller
         }
 
         $productos = Producto::active()->producibles()->get();
-        return view('admin.recetas.edit', compact('receta', 'productos'));
+        $unidadBase = optional($receta->producto)->unidades
+            ?->first(fn ($u) => abs((float) $u->factor_conversion - 1) < 0.00001);
+        $historial = RecetaHistorial::where('receta_id', $receta->id)
+            ->orderByDesc('version')
+            ->get();
+
+        return view('admin.recetas.edit', compact('receta', 'productos', 'historial', 'unidadBase'));
     }
 
     public function update(Request $request, $id)
@@ -208,14 +215,37 @@ class RecetaController extends Controller
 
         DB::beginTransaction();
         try {
-            $receta = Receta::findOrFail($id);
+            $receta = Receta::with('detalles')->findOrFail($id);
+            $versionAnterior = (int) ($receta->version ?: 1);
+
+            RecetaHistorial::create([
+                'receta_id' => $receta->id,
+                'producto_id' => $receta->producto_id,
+                'version' => $versionAnterior,
+                'usuario_id' => auth()->id(),
+                'created_at' => now(),
+                'snapshot' => [
+                    'nombre' => $receta->nombre,
+                    'cantidad_base' => $receta->cantidad_base,
+                    'unidad_id' => $receta->unidad_id,
+                    'descripcion' => $receta->descripcion,
+                    'activa' => $receta->activa,
+                    'detalles' => $receta->detalles->map(fn ($d) => [
+                        'insumo_id' => $d->insumo_id,
+                        'unidad_id' => $d->unidad_id,
+                        'cantidad' => $d->cantidad,
+                    ])->all(),
+                ],
+            ]);
+
             $receta->update([
                 'producto_id' => $request->producto_id,
                 'nombre' => $request->nombre,
                 'cantidad_base' => $request->cantidad_base,
                 'unidad_id' => $request->unidad_id,
                 'descripcion' => $request->descripcion,
-                'activa' => $activa
+                'activa' => $activa,
+                'version' => $versionAnterior + 1,
             ]);
 
             // Sincronizar detalles: Borrar anteriores y crear nuevos (más simple que actualizar uno por uno)

@@ -52,7 +52,7 @@
                                             <td>{{ Str::limit($resumen->des_sunat, 50) }}</td>
                                             <td>
                                                 <button class="btn btn-sm btn-info"
-                                                    onclick="consultarTicket('{{ $resumen->ticket }}')">
+                                                    onclick="consultarTicket('{{ $resumen->ticket }}', {{ $resumen->empresa_id ?? 'null' }})">
                                                     <i class="fas fa-sync"></i> Consultar
                                                 </button>
                                             </td>
@@ -79,9 +79,19 @@
                 </div>
                 <div class="modal-body">
                     <div class="form-group">
+                        <label>Empresa / RUC</label>
+                        <select class="form-control" id="empresa_resumen">
+                            @foreach ($empresas as $empresa)
+                                <option value="{{ $empresa->id }}">
+                                    {{ $empresa->nombre_comercial ?: $empresa->empresa }} - {{ $empresa->ruc }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group">
                         <label>Fecha de Boletas</label>
                         <input type="date" class="form-control" id="fecha_resumen" value="{{ date('Y-m-d') }}">
-                        <small class="text-muted">Se enviarán todas las boletas pendientes de esta fecha.</small>
+                        <small class="text-muted">Se enviar�n todas las boletas pendientes de esta fecha.</small>
                     </div>
 
                     <div id="loading-envio" style="display:none;" class="text-center text-purple">
@@ -109,7 +119,8 @@
 
             $.post("{{ route('admin.resumen.enviar') }}", {
                 _token: "{{ csrf_token() }}",
-                fecha_resumen: fecha
+                fecha_resumen: fecha,
+                empresa_id: $('#empresa_resumen').val()
             }).done(function(resp) {
                 $('#loading-envio').hide();
                 $('button').prop('disabled', false);
@@ -128,7 +139,7 @@
             });
         }
 
-        function consultarTicket(ticket) {
+        function consultarTicket(ticket, empresaId = null) {
             Swal.fire({
                 title: 'Consultando SUNAT',
                 text: 'Espere por favor...',
@@ -140,7 +151,8 @@
 
             $.post("{{ route('admin.resumen.consultar') }}", {
                 _token: "{{ csrf_token() }}",
-                ticket: ticket
+                ticket: ticket,
+                empresa_id: empresaId || $('#empresa_resumen').val()
             }).done(function(resp) {
                 Swal.close();
                 if (resp.success) {

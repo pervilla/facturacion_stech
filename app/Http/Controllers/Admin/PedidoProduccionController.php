@@ -122,6 +122,19 @@ class PedidoProduccionController extends Controller
             $lineas[] = 'Obs: '.$data['observaciones'];
         }
 
+        try {
+            $destinatarios = \App\Models\User::permission('produccion.gestionar')->get();
+            foreach ($destinatarios as $destinatario) {
+                $destinatario->notify(new \App\Notifications\NotificacionInterna(
+                    'Nuevo requerimiento de producción',
+                    $user->name.' solicitó producción para '.$almacen->alm_nombre.'.',
+                    route('admin.requerimientos.index')
+                ));
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('No se pudo notificar requerimiento: '.$e->getMessage());
+        }
+
         $resumen = implode("\n", $lineas);
         $whatsapp = $this->whatsappNumber();
         $whatsappUrl = $whatsapp ? 'https://wa.me/'.$whatsapp.'?text='.rawurlencode($resumen) : null;

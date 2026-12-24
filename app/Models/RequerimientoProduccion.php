@@ -8,10 +8,16 @@ class RequerimientoProduccion extends Model
 {
     protected $table = 'requerimientos_produccion';
 
+    protected $casts = [
+        'cantidad' => 'float',
+        'cantidad_atendida' => 'float',
+    ];
+
     protected $fillable = [
         'empresa_id',
         'producto_id',
         'cantidad',
+        'cantidad_atendida',
         'almacen_id',
         'usuario_id',
         'estado',

@@ -314,10 +314,21 @@ return [
             ],
         ],
         [
-            'text' => 'Pedir Producción',
+            'text' => 'Pedir Producci�n',
             'url' => 'admin/pedidos-produccion',
             'icon' => 'fas fa-fw fa-clipboard-list text-info',
             'can' => 'produccion.solicitar',
+        ],
+        [
+            'text' => 'Notificaciones',
+            'url' => 'admin/notificaciones',
+            'icon' => 'fas fa-fw fa-bell text-warning',
+        ],
+        [
+            'text' => 'SIRE Ventas',
+            'url' => 'admin/comprobantes/sire',
+            'icon' => 'fas fa-fw fa-file-invoice-dollar text-info',
+            'can' => 'ventas.listar',
         ],
 
         // ADMINISTRACIÓN (combina LOGÍSTICA y FINANZAS)

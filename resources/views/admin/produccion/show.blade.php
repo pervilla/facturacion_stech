@@ -164,6 +164,11 @@
                                 <i class="fas fa-check"></i> Producci�n completada. El stock y costos fueron actualizados.
                             </div>
                         @endif
+                        @if (! $orden->traslado_id)
+                            <button type="button" class="btn btn-outline-danger btn-block mt-2" id="btn-anular-finalizada">
+                                <i class="fas fa-ban"></i> Anular orden finalizada
+                            </button>
+                        @endif
                     @else
                         <div class="alert alert-secondary small mb-0">
                             <i class="fas fa-ban"></i> Orden anulada. No afecta el stock.
@@ -422,6 +427,38 @@
 
                     $.post("{{ url('admin/produccion') }}/" + ordenId + "/anular", {
                         _token: CSRF
+                    }).done(function(res) {
+                        if (res.success) {
+                            Swal.fire('Listo', res.message, 'success').then(function() {
+                                location.reload();
+                            });
+                        } else {
+                            Swal.fire('Error', res.message || 'No se pudo anular', 'error');
+                        }
+                    }).fail(function(xhr) {
+                        Swal.fire('Error', (xhr.responseJSON && xhr.responseJSON.message) ||
+                            'No se pudo anular la orden', 'error');
+                    });
+                });
+            });
+
+            $('#btn-anular-finalizada').on('click', function() {
+                Swal.fire({
+                    title: 'Anular orden finalizada?',
+                    text: 'Se revertiran insumos, preparaciones y stock del producto terminado. Solo se permite antes de enviar a tienda.',
+                    input: 'text',
+                    inputPlaceholder: 'Motivo de anulacion',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    confirmButtonText: 'Si, anular',
+                    cancelButtonText: 'Cancelar'
+                }).then(function(result) {
+                    if (!result.isConfirmed) return;
+
+                    $.post("{{ url('admin/produccion') }}/" + ordenId + "/anular", {
+                        _token: CSRF,
+                        motivo: result.value || ''
                     }).done(function(res) {
                         if (res.success) {
                             Swal.fire('Listo', res.message, 'success').then(function() {

@@ -14,6 +14,8 @@ class Kernel extends ConsoleKernel
     {
         // $schedule->command('inspire')->hourly();
         $schedule->command('sunat:notificar-fallidos')->dailyAt('08:00');
+        $schedule->command('queue:prune-failed --hours=168')->daily();
+        $schedule->command('queue:prune-batches --hours=48')->daily();
     }
 
     /**

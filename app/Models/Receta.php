@@ -15,7 +15,13 @@ class Receta extends Model
         'unidad_id',
         'descripcion',
         'activa',
+        'version',
     ];
+
+    public function historial()
+    {
+        return $this->hasMany(RecetaHistorial::class, 'receta_id');
+    }
 
     public function producto()
     {

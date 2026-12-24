@@ -65,6 +65,13 @@ class Empresa extends Model
 		'pwd_sunat',
 		'service',
 		'activo',
+		'igv_porcentaje',
+		'transporte_placa',
+		'transporte_chofer_tipo_doc',
+		'transporte_chofer_doc',
+		'transporte_chofer_nombres',
+		'transporte_chofer_apellidos',
+		'transporte_chofer_licencia',
 		'sunat_client_id',
 		'sunat_client_secret',
 		'factiliza_api_url',
@@ -77,5 +84,19 @@ class Empresa extends Model
     public function almacenes()
     {
         return $this->hasMany(Almacene::class, 'empresa_id');
+    }
+
+    public function igvPorcentaje(): float
+    {
+        if ($this->igv_porcentaje === null || $this->igv_porcentaje === '') {
+            return 18.0;
+        }
+
+        return max(0.0, min(100.0, (float) $this->igv_porcentaje));
+    }
+
+    public function igvRate(): float
+    {
+        return $this->igvPorcentaje() / 100;
     }
 }

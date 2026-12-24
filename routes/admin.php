@@ -111,16 +111,28 @@ Route::controller(App\Http\Controllers\Admin\CompraController::class)->group(fun
     Route::get('compras-insumos/{id}', 'show')->name('admin.compras.show');
 });
 
+// Notificaciones internas
+Route::controller(App\Http\Controllers\Admin\NotificacionController::class)->group(function () {
+    Route::get('notificaciones', 'index')->name('admin.notificaciones.index');
+    Route::post('notificaciones/leer-todas', 'leerTodas')->name('admin.notificaciones.leer-todas');
+    Route::post('notificaciones/{id}/leer', 'leer')->name('admin.notificaciones.leer');
+});
+
 // Rutas de Caja Chica
-Route::controller(App\Http\Controllers\Admin\CajaChicaController::class)->group(function () {
+Route::controller(App\Http\Controllers\Admin\CajaChicaController::class)->middleware('can:finanzas.ver')->group(function () {
     Route::get('caja-chica', 'index')->name('admin.caja_chica.index');
+    Route::get('caja-chica/reporte', 'reporte')->name('admin.caja_chica.reporte');
     Route::post('caja-chica', 'store')->name('admin.caja_chica.store');
     Route::post('caja-chica/movimiento', 'registrarMovimiento')->name('admin.caja_chica.movimiento');
+    Route::post('caja-chica/{id}/cerrar', 'cerrar')->name('admin.caja_chica.cerrar');
+    Route::post('caja-chica/{id}/reabrir', 'reabrir')->name('admin.caja_chica.reabrir');
     Route::get('caja-chica/{id}/historial', 'historial')->name('admin.caja_chica.historial');
 });
 
 // Rutas de Recetas
-Route::resource('recetas', App\Http\Controllers\Admin\RecetaController::class)->names([
+Route::resource('recetas', App\Http\Controllers\Admin\RecetaController::class)
+    ->middleware('can:produccion.gestionar')
+    ->names([
     'index' => 'admin.recetas.index',
     'create' => 'admin.recetas.create',
     'store' => 'admin.recetas.store',
@@ -129,6 +141,7 @@ Route::resource('recetas', App\Http\Controllers\Admin\RecetaController::class)->
     'destroy' => 'admin.recetas.destroy',
 ]);
 Route::post('recetas/{id}/duplicar', [App\Http\Controllers\Admin\RecetaController::class, 'duplicar'])
+    ->middleware('can:produccion.gestionar')
     ->name('admin.recetas.duplicar');
 
 // Rutas de Produccion
@@ -138,9 +151,10 @@ Route::controller(App\Http\Controllers\Admin\RequerimientoProduccionController::
     Route::post('requerimientos-produccion', 'store')->name('admin.requerimientos.store');
     Route::post('requerimientos-produccion/consolidar', 'consolidar')->name('admin.requerimientos.consolidar');
     Route::post('requerimientos-produccion/{id}/estado', 'cambiarEstado')->name('admin.requerimientos.estado');
+    Route::post('requerimientos-produccion/{id}/reprogramar', 'reprogramarParcial')->name('admin.requerimientos.reprogramar')->middleware('can:produccion.gestionar');
 });
 
-Route::controller(App\Http\Controllers\Admin\OrdenProduccionController::class)->group(function () {
+Route::controller(App\Http\Controllers\Admin\OrdenProduccionController::class)->middleware('can:produccion.gestionar')->group(function () {
     Route::get('produccion', 'index')->name('admin.produccion.index');
     Route::get('produccion/nuevo', 'create')->name('admin.produccion.create');
     Route::post('produccion', 'store')->name('admin.produccion.store');
@@ -162,7 +176,7 @@ Route::middleware('can:produccion.solicitar')->group(function () {
 });
 
 // Rutas de Traslados
-Route::controller(App\Http\Controllers\Admin\TrasladoController::class)->group(function () {
+Route::controller(App\Http\Controllers\Admin\TrasladoController::class)->middleware('can:logistica.traslados')->group(function () {
     Route::get('traslados', 'index')->name('admin.traslados.index');
     Route::get('traslados/nuevo', 'create')->name('admin.traslados.create');
     Route::post('traslados', 'store')->name('admin.traslados.store');
@@ -483,6 +497,7 @@ Route::group(['middleware' => ['auth', 'role:admin']], function () {
     });
 
     Route::controller(\App\Http\Controllers\Admin\SireSunatController::class)->group(function () {
+        Route::get('comprobantes/sire', 'index')->name('admin.sire.index');
         Route::get('comprobantes/sire/solicitar/{periodo}', 'solicitarDescargaPropuesta')->name('admin.sire.solicitar');
         Route::get('comprobantes/sire/ticket/{ticket}/{periodo}', 'consultarTicketDescarga')->name('admin.sire.ticket');
         Route::get('comprobantes/sire/descargar/{ticket}/{periodo}', 'descargarPropuesta')->name('admin.sire.descargar');

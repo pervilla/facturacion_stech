@@ -14,7 +14,17 @@ class OrdenProduccionDetalle extends Model
         'receta_id',
         'cantidad_programada',
         'cantidad_producida', // Real produced
+        'merma_cantidad',
+        'merma_costo',
         'costo_unitario'
+    ];
+
+    protected $casts = [
+        'cantidad_programada' => 'float',
+        'cantidad_producida' => 'float',
+        'merma_cantidad' => 'float',
+        'merma_costo' => 'float',
+        'costo_unitario' => 'float',
     ];
 
     public function orden()

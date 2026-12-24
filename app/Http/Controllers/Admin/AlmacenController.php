@@ -43,7 +43,9 @@ class AlmacenController extends Controller
                 'alm_telefono' => $request->alm_telefono,
                 'alm_principal' => $request->alm_principal,
                 'alm_estado' => $request->alm_estado,
-                'alm_color' => $request->alm_color
+                'alm_color' => $request->alm_color,
+                'codigo_establecimiento' => $request->codigo_establecimiento,
+                'ubigeo' => $request->ubigeo
             ]
         );
     }

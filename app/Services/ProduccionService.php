@@ -63,10 +63,23 @@ class ProduccionService
 
             $resultado = $this->producirProducto($producto, $receta, $cantidadBaseConsumo, [], true, $cantidadBaseSalida);
 
+            $costoBaseUnitario = (float) $resultado['costo_base_unitario'];
+            $costoUnitario = $costoBaseUnitario * $factorUnidadReceta;
+            $mermaCantidad = max(0.0, $cantidadProgramada - $cantidadProducida);
+            $mermaBase = $mermaCantidad * $factorUnidadReceta;
+            $mermaCosto = $costoBaseUnitario * $mermaBase;
+
             $detalle->update([
                 'cantidad_producida' => $cantidadProducida,
-                'costo_unitario' => $resultado['costo_base_unitario'] * $factorUnidadReceta,
+                'merma_cantidad' => $mermaCantidad,
+                'merma_costo' => $mermaCosto,
+                'costo_unitario' => $costoUnitario,
             ]);
+
+            if ($mermaCantidad > 0) {
+                $this->detalleOrdenId = $detalle->id;
+                $this->registrarMovimiento('merma', $producto, $mermaBase, $costoBaseUnitario, $mermaCosto);
+            }
         }
 
         $this->detalleOrdenId = null;

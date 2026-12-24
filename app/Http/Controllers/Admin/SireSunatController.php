@@ -14,6 +14,12 @@ use Illuminate\Support\Str;
 
 class SireSunatController extends Controller
 {
+    public function index()
+    {
+        $empresas = \App\Models\Empresa::where('activo', 1)->get();
+
+        return view('admin.sire.index', compact('empresas'));
+    }
     private function getToken(?int $empresaId = null)
     {
         try {
@@ -758,9 +764,13 @@ class SireSunatController extends Controller
         return $html;
     }
 
-    private function makeSireRequest($url, $method = 'get', $data = [])
+    private function makeSireRequest($url, $method = 'get', $data = [], ?int $empresaId = null)
     {
-        $tokenData = $this->getToken();
+        if (! $empresaId && request()->filled('empresa_id')) {
+            $empresaId = (int) request('empresa_id');
+        }
+
+        $tokenData = $this->getToken($empresaId);
         if ($tokenData instanceof \Illuminate\Http\JsonResponse) {
             throw new \Exception('Error obteniendo token');
         }

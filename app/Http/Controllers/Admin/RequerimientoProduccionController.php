@@ -64,7 +64,17 @@ class RequerimientoProduccionController extends Controller
                     return $nombre;
                 })
                 ->addColumn('cantidad_fmt', function ($row) {
-                    return number_format((float) $row->cantidad, 2);
+                    $cantidad = (float) $row->cantidad;
+                    $atendida = (float) ($row->cantidad_atendida ?? 0);
+                    $pendiente = max(0, $cantidad - $atendida);
+                    $html = number_format($cantidad, 2);
+
+                    if ($atendida > 0 || in_array($row->estado, ['PARCIAL', 'ENTREGADO'], true)) {
+                        $html .= '<br><small class="text-muted">Atendido: '.number_format($atendida, 2)
+                            .' | Pendiente: '.number_format($pendiente, 2).'</small>';
+                    }
+
+                    return $html;
                 })
                 ->addColumn('usuario_nombre', function ($row) {
                     return e($row->usuario->name ?? '—');
@@ -78,6 +88,8 @@ class RequerimientoProduccionController extends Controller
                         'APROBADO' => 'info',
                         'RECHAZADO' => 'danger',
                         'CONSOLIDADO' => 'success',
+                        'PARCIAL' => 'warning',
+                        'CERRADO' => 'secondary',
                         'ENTREGADO' => 'primary',
                         'ANULADO' => 'secondary',
                     ];
@@ -105,13 +117,17 @@ class RequerimientoProduccionController extends Controller
                         $btn .= '<button type="button" class="btn btn-sm btn-outline-secondary mr-1 btn-anular-req" data-id="'.$row->id.'" title="Anular"><i class="fas fa-ban"></i></button>';
                     }
 
+                    if ($canManage && $row->estado === 'PARCIAL') {
+                        $btn .= '<button type="button" class="btn btn-sm btn-warning mr-1 btn-reprogramar-parcial" data-id="'.$row->id.'" title="Reprogramar cantidad pendiente"><i class="fas fa-redo"></i></button>';
+                    }
+
                     if ($row->estado === 'CONSOLIDADO' && $row->orden_produccion_id) {
                         $btn .= '<a href="'.route('admin.produccion.show', $row->orden_produccion_id).'" class="btn btn-sm btn-outline-primary" title="Ver orden de producción"><i class="fas fa-industry"></i> Orden #'.$row->orden_produccion_id.'</a>';
                     }
 
                     return $btn;
                 })
-                ->rawColumns(['producto_nombre', 'estado', 'acciones'])
+                ->rawColumns(['producto_nombre', 'cantidad_fmt', 'estado', 'acciones'])
                 ->with('stats', $stats)
                 ->make(true);
         }
@@ -249,6 +265,51 @@ class RequerimientoProduccionController extends Controller
             DB::rollBack();
 
             return response()->json(['success' => false, 'message' => 'Error: '.$e->getMessage()], 500);
+        }
+    }
+
+    public function reprogramarParcial($id)
+    {
+        if (! Auth::user()->can('produccion.gestionar')) {
+            return response()->json(['success' => false, 'message' => 'No tiene permisos para esta acción'], 403);
+        }
+
+        try {
+            $nuevo = DB::transaction(function () use ($id) {
+                $req = RequerimientoProduccion::lockForUpdate()->findOrFail($id);
+                if ($req->estado !== 'PARCIAL') {
+                    throw new \RuntimeException('Solo se puede reprogramar un requerimiento parcial.');
+                }
+
+                $pendiente = round((float) $req->cantidad - (float) $req->cantidad_atendida, 2);
+                if ($pendiente <= 0) {
+                    throw new \RuntimeException('El requerimiento no tiene cantidad pendiente.');
+                }
+
+                $nuevo = RequerimientoProduccion::create([
+                    'empresa_id' => $req->empresa_id,
+                    'producto_id' => $req->producto_id,
+                    'cantidad' => $pendiente,
+                    'cantidad_atendida' => 0,
+                    'almacen_id' => $req->almacen_id,
+                    'usuario_id' => $req->usuario_id,
+                    'estado' => 'APROBADO',
+                    'origen' => $req->origen,
+                    'observaciones' => 'Reposición parcial del requerimiento #'.$req->id,
+                ]);
+
+                $req->update(['estado' => 'CERRADO']);
+
+                return $nuevo;
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Cantidad pendiente reprogramada en el requerimiento #'.$nuevo->id.'.',
+                'nuevo_id' => $nuevo->id,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
     }
 

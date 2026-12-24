@@ -442,18 +442,37 @@ class CompraController extends Controller
                 $rendimiento = (float) $producto->prod_rendimiento ?: 1;
                 $factorConversion = (float) $unidadVendida->factor_conversion ?: 1;
                 $cantidad = (float) $itemData['cantidad'];
-                $precioBase = $esInformal
-                    ? round($itemData['precio'], 4)
-                    : round($itemData['precio'] / (1 + $igvRate), 4);
-                $subtotal  = round($precioBase * $cantidad, 2);
-                $igvItem   = $esInformal ? 0 : round($subtotal * $igvRate, 2);
-                $totalItem = round($subtotal + $igvItem, 2);
+                $modoPrecio = $itemData['modo'] ?? 'unit';
+
+                if ($modoPrecio === 'total' && isset($itemData['total']) && $itemData['total'] !== '') {
+                    $totalLinea = round((float) $itemData['total'], 2);
+                    if ($esInformal) {
+                        $precioBase = $cantidad > 0 ? ($totalLinea / $cantidad) : 0;
+                        $subtotal = $totalLinea;
+                        $igvItem = 0;
+                        $totalItem = $totalLinea;
+                    } else {
+                        $precioBase = $cantidad > 0 ? round(($totalLinea / (1 + $igvRate)) / $cantidad, 4) : 0;
+                        $subtotal = round($precioBase * $cantidad, 2);
+                        $igvItem = round($totalLinea - $subtotal, 2);
+                        $totalItem = $totalLinea;
+                    }
+                } else {
+                    $precioBase = $esInformal
+                        ? round($itemData['precio'], 4)
+                        : round($itemData['precio'] / (1 + $igvRate), 4);
+                    $subtotal  = round($precioBase * $cantidad, 2);
+                    $igvItem   = $esInformal ? 0 : round($subtotal * $igvRate, 2);
+                    $totalItem = round($subtotal + $igvItem, 2);
+                }
 
                 $lineas[] = [
                     'producto_id'   => $producto->prod_id,
                     'unidad_id'     => $unidadVendida->prod_unidad_id,
                     'cantidad'      => $cantidad,
                     'rendimiento'   => $rendimiento,
+                    'modo_precio'   => $modoPrecio === 'total' ? 'total' : 'unit',
+                    'total_pagado'  => $totalItem,
                     'precio_base'   => $precioBase,
                     'subtotal'      => $subtotal,
                     'igv'           => $igvItem,
@@ -520,6 +539,8 @@ class CompraController extends Controller
                     'unidad_id'      => $linea['unidad_id'],
                     'cantidad'       => $linea['cantidad'],
                     'rendimiento'    => $linea['rendimiento'],
+                    'modo_precio'    => $linea['modo_precio'],
+                    'total_pagado'   => $linea['total_pagado'],
                     'precio_base'    => $linea['precio_base'],
                     'importe'        => $linea['precio_base'],
                     'costo'          => $linea['precio_base'],
@@ -750,6 +771,8 @@ class CompraController extends Controller
                 'unidad_id'       => $unidad->prod_unidad_id,
                 'cantidad'        => $cantidad,
                 'rendimiento'     => $rendimiento,
+                'modo_precio'     => $modoPrecio === 'total' ? 'total' : 'unit',
+                'total_pagado'    => $subtotal,
                 'precio_base'     => $precioBase,
                 'subtotal'        => $subtotal,
                 'cantidad_base'   => $cantidad * $factorConversion * $rendimiento,
@@ -840,6 +863,8 @@ class CompraController extends Controller
                     'unidad_id'      => $linea['unidad_id'],
                     'cantidad'       => $linea['cantidad'],
                     'rendimiento'    => $linea['rendimiento'],
+                    'modo_precio'    => $linea['modo_precio'],
+                    'total_pagado'   => $linea['total_pagado'],
                     'precio_base'    => $linea['precio_base'],
                     'importe'        => $linea['precio_base'],
                     'costo'          => $linea['precio_base'],
