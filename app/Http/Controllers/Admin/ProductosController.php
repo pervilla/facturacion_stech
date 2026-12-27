@@ -437,6 +437,69 @@ class ProductosController extends Controller
         }
     }
 
+    /**
+     * Agrega una nueva presentación (unidad de compra) a un producto existente
+     * desde la pantalla de Compra Rápida, sin salir del formulario de compra.
+     */
+    public function storeUnidadRapida(Request $request)
+    {
+        $data = $request->validate([
+            'prod_id' => 'required|integer|exists:productos,prod_id',
+            'medida_id' => 'required|integer|exists:medida,medida_id',
+            'factor_conversion' => 'required|numeric|min:0.0001|max:1000000',
+            'costo' => 'nullable|numeric|min:0',
+            'precio' => 'nullable|numeric|min:0',
+        ], [
+            'factor_conversion.required' => 'Indica el contenido de la presentación (ej: 19 si son 19 kg).',
+            'factor_conversion.min' => 'El contenido debe ser mayor a 0.',
+        ]);
+
+        $producto = Producto::findOrFail($data['prod_id']);
+        $factor = (float) $data['factor_conversion'];
+
+        $existente = ProductoUnidad::where('prod_id', $producto->prod_id)
+            ->where('medida_id', $data['medida_id'])
+            ->where('factor_conversion', $factor)
+            ->first();
+
+        if ($existente) {
+            $existente->load('medida');
+
+            return response()->json([
+                'success' => true,
+                'existente' => true,
+                'message' => 'Esa presentación ya existía y fue seleccionada.',
+                'unidad' => $this->formatearUnidadRapida($existente),
+            ]);
+        }
+
+        $unidad = ProductoUnidad::create([
+            'prod_id' => $producto->prod_id,
+            'medida_id' => $data['medida_id'],
+            'precio' => (float) ($data['precio'] ?? 0),
+            'costo' => (float) ($data['costo'] ?? 0),
+            'factor_conversion' => $factor,
+        ]);
+        $unidad->load('medida');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Presentación agregada correctamente.',
+            'unidad' => $this->formatearUnidadRapida($unidad),
+        ]);
+    }
+
+    private function formatearUnidadRapida(ProductoUnidad $unidad): array
+    {
+        return [
+            'prod_unidad_id' => (int) $unidad->prod_unidad_id,
+            'medida_id' => (int) $unidad->medida_id,
+            'nombre' => $unidad->medida->medida_nombre ?? 'UND',
+            'costo' => (float) ($unidad->costo ?? 0),
+            'factor' => (float) ($unidad->factor_conversion ?? 1),
+        ];
+    }
+
     public function obtenerUnidades(Request $request)
     {
         // Validar que se reciba el ID del producto

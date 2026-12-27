@@ -251,7 +251,7 @@
                 </button>
             </div>
             <p class="muted" style="font-size:12px; margin:0 0 6px;">Puedes ingresar el precio por unidad o el <strong>total pagado</strong> (Ej: 5 kg por S/ 50). Cambia entre kg, gramos o unidad y el sistema convierte la cantidad automáticamente. El stock y costo se calculan según la unidad y el rendimiento del insumo.</p>
-            <p class="muted" style="font-size:12px; margin:0 0 10px;"><i class="fas fa-pen"></i> Después de agregar un producto, edita su unidad, cantidad y precio directamente en su tarjeta. Presionar <strong>Enter</strong> ya no guarda la compra: solo el botón <strong>Registrar compra</strong>.</p>
+            <p class="muted" style="font-size:12px; margin:0 0 10px;"><i class="fas fa-pen"></i> Después de agregar un producto, edita su unidad, cantidad y precio directamente en su tarjeta. Si falta una presentación (ej: 19 kg), pulsa <strong>Agregar presentación</strong>. Presionar <strong>Enter</strong> ya no guarda la compra: solo el botón <strong>Registrar compra</strong>.</p>
 
             <div class="toolbar" style="margin-bottom:8px;">
                 <div class="search-wrap" style="width:100%; flex:1 1 auto;">
@@ -336,6 +336,42 @@
         </form>
     </div>
 </div>
+
+<div class="modal-backdrop" id="modalPresentacion">
+    <div class="modal-card">
+        <div class="modal-head">
+            <h3>Nueva presentación <small id="presentacionProducto" class="text-muted" style="font-weight:400;font-size:13px;"></small></h3>
+            <button type="button" class="sheet-close" onclick="cerrarPresentacion()"><i class="fas fa-xmark"></i></button>
+        </div>
+        <form id="formPresentacion">
+            <input type="hidden" name="prod_id" id="presentacionProdId">
+            <div class="grid2">
+                <div class="field">
+                    <label class="label">Unidad de medida</label>
+                    <select name="medida_id" id="presentacionMedida" class="input" required>
+                        @foreach ($medidas as $medida)
+                            <option value="{{ $medida->medida_id }}">{{ $medida->medida_nombre }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="field">
+                    <label class="label" id="presentacionContenidoLabel">Contenido de la presentación</label>
+                    <input type="number" name="factor_conversion" class="input" step="0.0001" min="0.0001" value="1" required>
+                    <span class="help" id="presentacionContenidoHelp">Indica cuántas unidades base contiene la presentación.</span>
+                </div>
+                <div class="field" style="grid-column:1/-1;">
+                    <label class="label">Costo de la presentación (opcional)</label>
+                    <input type="number" name="costo" class="input" step="0.01" min="0" value="0">
+                    <span class="help">Se usará como precio inicial del ítem; luego puedes editarlo en la tarjeta.</span>
+                </div>
+            </div>
+            <div id="presentacionError" class="alert alert-error" style="display:none; margin-top:10px;"></div>
+            <button type="submit" class="btn btn-primary btn-block" id="btnGuardarPresentacion" style="margin-top:12px;">
+                <i class="fas fa-plus"></i> Agregar presentación
+            </button>
+        </form>
+    </div>
+</div>
 @endsection
 
 @section('scripts')
@@ -343,6 +379,7 @@
     const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
     const buscarUrl = '{{ route('admin.compras.buscar-productos') }}';
     const insumoUrl = '{{ route('admin.compras.rapida.insumo') }}';
+    const unidadUrl = '{{ route('admin.compras.rapida.unidad') }}';
 
     let items = @json($prefillItems ?? []);
     let resultados = [];
@@ -356,6 +393,23 @@
 
     function money(value) {
         return 'S/ ' + (Number(value) || 0).toFixed(2);
+    }
+
+    function unidadBaseDe(it) {
+        const unidades = (it && Array.isArray(it.unidades)) ? it.unidades : [];
+        return unidades.find(function (u) { return Number(u.factor || 1) === 1; })
+            || unidades.slice().sort(function (a, b) { return Number(a.factor || 1) - Number(b.factor || 1); })[0]
+            || null;
+    }
+
+    function unidadLabel(u, it) {
+        const factor = Number(u.factor || 1);
+        if (!factor || factor === 1) {
+            return u.nombre || 'UND';
+        }
+        const base = unidadBaseDe(it);
+        const baseTxt = base && base.nombre ? ' ' + base.nombre : '';
+        return (u.nombre || 'UND') + ' (x' + factor + baseTxt + ')';
     }
 
     function filtrarPorEmpresa() {
@@ -663,7 +717,7 @@
             const esTotal = (it.modo || 'unit') === 'total';
             const unidades = (it.unidades || []).map(function (u) {
                 const sel = Number(u.prod_unidad_id) === Number(it.unidad_id) ? ' selected' : '';
-                return '<option value="' + u.prod_unidad_id + '"' + sel + '>' + esc(u.nombre) + ' (x' + Number(u.factor || 1) + ')</option>';
+                return '<option value="' + u.prod_unidad_id + '"' + sel + '>' + esc(unidadLabel(u, it)) + '</option>';
             }).join('');
 
             const precioHtml = esTotal
@@ -692,6 +746,7 @@
                 '<div class="item-grid">' +
                     '<div class="field"><label class="label">Unidad de compra</label>' +
                         '<select class="input" onchange="cambiarUnidad(' + idx + ', this.value)">' + unidades + '</select>' +
+                        '<button type="button" class="btn btn-ghost btn-sm" style="margin-top:6px;width:100%;" onclick="abrirPresentacion(' + idx + ')"><i class="fas fa-plus"></i> Agregar presentación</button>' +
                         '<input type="hidden" name="items[' + idx + '][producto_id]" value="' + it.producto_id + '">' +
                         '<input type="hidden" name="items[' + idx + '][unidad_id]" value="' + it.unidad_id + '">' +
                         '<input type="hidden" name="items[' + idx + '][descripcion]" value="' + esc(it.descripcion) + '">' +
@@ -721,6 +776,99 @@
         });
         document.getElementById('totalDisplay').textContent = money(total);
     }
+
+    let presentacionIndex = null;
+
+    function abrirPresentacion(idx) {
+        const it = items[idx];
+        if (!it) return;
+        presentacionIndex = idx;
+
+        const form = document.getElementById('formPresentacion');
+        form.reset();
+        document.getElementById('presentacionProdId').value = it.producto_id;
+        document.getElementById('presentacionProducto').textContent = '- ' + it.nombre;
+
+        // Preseleccionar la unidad de medida de la unidad actual del ítem (ej: KILOGRAMO).
+        const actual = (it.unidades || []).find(function (u) {
+            return Number(u.prod_unidad_id) === Number(it.unidad_id);
+        });
+        if (actual && actual.medida_id) {
+            document.getElementById('presentacionMedida').value = String(actual.medida_id);
+        }
+
+        // Indicar en qué unidad base se debe expresar el contenido (ej: GRAMO o KILOGRAMO).
+        const base = unidadBaseDe(it);
+        const baseNombre = (base && base.nombre) ? base.nombre : 'unidad base';
+        document.getElementById('presentacionContenidoLabel').textContent = 'Contenido de la presentación (en ' + baseNombre + ')';
+        let ayuda = 'Indica cuántas unidades base (' + baseNombre + ') contiene la presentación.';
+        if (/^GRAMO/i.test(baseNombre)) {
+            ayuda = 'La unidad base es GRAMO: para un balde de 19 kg escribe 19000.';
+        } else if (/^(KILOGRAMO|KILO)/i.test(baseNombre)) {
+            ayuda = 'La unidad base es KILOGRAMO: para un balde de 19 kg escribe 19.';
+        }
+        document.getElementById('presentacionContenidoHelp').textContent = ayuda;
+
+        document.getElementById('presentacionError').style.display = 'none';
+        document.getElementById('modalPresentacion').classList.add('open');
+    }
+
+    function cerrarPresentacion() {
+        document.getElementById('modalPresentacion').classList.remove('open');
+        document.getElementById('presentacionError').style.display = 'none';
+    }
+
+    document.getElementById('formPresentacion').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') {
+            e.preventDefault();
+        }
+    });
+
+    document.getElementById('formPresentacion').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const btn = document.getElementById('btnGuardarPresentacion');
+        const errorBox = document.getElementById('presentacionError');
+        errorBox.style.display = 'none';
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Agregando...';
+
+        try {
+            const resp = await fetch(unidadUrl, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                body: new FormData(this)
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.success) {
+                const msg = data.message || (data.errors ? Object.values(data.errors).flat().join(' ') : 'No se pudo agregar la presentación.');
+                throw new Error(msg);
+            }
+
+            const it = items[presentacionIndex];
+            if (it && data.unidad) {
+                const nueva = data.unidad;
+                it.unidades = Array.isArray(it.unidades) ? it.unidades : [];
+                const existe = it.unidades.some(function (u) {
+                    return Number(u.prod_unidad_id) === Number(nueva.prod_unidad_id);
+                });
+                if (!existe) it.unidades.push(nueva);
+                it.unidad_id = nueva.prod_unidad_id;
+
+                if (Number(nueva.costo) > 0) {
+                    it.precio = Number(nueva.costo);
+                    it.totalPagado = redondear((Number(it.cantidad) || 0) * it.precio, 2);
+                }
+                renderItems();
+            }
+            cerrarPresentacion();
+        } catch (err) {
+            errorBox.textContent = err.message || 'Error al agregar la presentación.';
+            errorBox.style.display = 'flex';
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-plus"></i> Agregar presentación';
+        }
+    });
 
     // Evitar que Enter dentro de un campo guarde la compra por accidente.
     // En el buscador, Enter agrega el primer resultado si existe.

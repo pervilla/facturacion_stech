@@ -359,6 +359,7 @@ class CompraController extends Controller
                     'unidades'     => $p->unidades->map(function ($u) {
                         return [
                             'prod_unidad_id' => $u->prod_unidad_id,
+                            'medida_id'      => (int) $u->medida_id,
                             'nombre'         => $u->medida->medida_nombre ?? 'UND',
                             'costo'          => (float) ($u->costo ?? 0),
                             'factor'         => (float) ($u->factor_conversion ?? 1),
@@ -375,7 +376,112 @@ class CompraController extends Controller
         $comprobante = Comprobante::with(['items.producto', 'items.unidad.medida', 'entidadComercial', 'almacen.empresa'])
             ->findOrFail($id);
 
-        return view('admin.compras.show', compact('comprobante'));
+        $esInformal = $comprobante->origen_compra === 'INFORMAL';
+        $cajaMovimiento = CajaChicaMovimiento::where('comprobante_id', $comprobante->id)
+            ->where('tipo', 'EGRESO')
+            ->first();
+        $cajaUsada = $cajaMovimiento ? CajaChica::find($cajaMovimiento->caja_chica_id) : null;
+        $cajasChica = collect();
+
+        if ($esInformal && ! $comprobante->anulado && ! $comprobante->eliminado && ! $cajaMovimiento) {
+            $cajasChica = CajaChica::where('estado', 'ABIERTA')
+                ->where(function ($q) use ($comprobante) {
+                    $q->whereNull('empresa_id')->orWhere('empresa_id', $comprobante->empresa_id);
+                })
+                ->orderByDesc('id')
+                ->get();
+        }
+
+        return view('admin.compras.show', compact('comprobante', 'esInformal', 'cajaMovimiento', 'cajaUsada', 'cajasChica'));
+    }
+
+    /**
+     * Asocia una compra rápida (informal) ya registrada a una caja chica abierta,
+     * registrando el egreso y descontando el saldo sin necesidad de anular la compra.
+     */
+    public function descontarCajaChica(Request $request, $id)
+    {
+        $request->validate([
+            'caja_chica_id' => 'required|integer|exists:caja_chica,id',
+        ], [
+            'caja_chica_id.required' => 'Seleccione una caja chica.',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $comprobante = Comprobante::with('entidadComercial')->findOrFail($id);
+
+            if ($comprobante->origen_compra !== 'INFORMAL') {
+                throw ValidationException::withMessages(['caja_chica_id' => 'Solo se puede descontar de caja chica en compras rápidas (informales).']);
+            }
+            if ($comprobante->anulado || $comprobante->eliminado) {
+                throw ValidationException::withMessages(['caja_chica_id' => 'La compra está anulada; no se puede descontar de caja chica.']);
+            }
+            if (! $this->almacenPermitido((int) $comprobante->alm_id)) {
+                throw ValidationException::withMessages(['caja_chica_id' => 'No tiene acceso al almacén de esta compra.']);
+            }
+
+            $existente = CajaChicaMovimiento::where('comprobante_id', $comprobante->id)
+                ->where('tipo', 'EGRESO')
+                ->lockForUpdate()
+                ->first();
+            if ($existente) {
+                throw ValidationException::withMessages(['caja_chica_id' => 'Esta compra ya fue descontada de caja chica.']);
+            }
+
+            $caja = CajaChica::lockForUpdate()->find($request->caja_chica_id);
+            if (! $caja || strtoupper((string) $caja->estado) !== 'ABIERTA') {
+                throw ValidationException::withMessages(['caja_chica_id' => 'La caja chica seleccionada no está abierta.']);
+            }
+            if ($caja->empresa_id !== null && (int) $caja->empresa_id !== (int) $comprobante->empresa_id) {
+                throw ValidationException::withMessages(['caja_chica_id' => 'La caja chica no pertenece a la empresa de la compra.']);
+            }
+
+            $monto = (float) $comprobante->total_a_pagar;
+            if ($monto <= 0) {
+                throw ValidationException::withMessages(['caja_chica_id' => 'La compra no tiene un monto válido para descontar.']);
+            }
+            if (((float) $caja->saldo + 0.0001) < $monto) {
+                throw ValidationException::withMessages([
+                    'caja_chica_id' => 'Saldo insuficiente en la caja chica (disponible: S/ '.number_format((float) $caja->saldo, 2).').',
+                ]);
+            }
+
+            $proveedor = $comprobante->entidadComercial->razon_social ?? 'Proveedor de mercado';
+            CajaChicaMovimiento::create([
+                'caja_chica_id'  => $caja->id,
+                'tipo'           => 'EGRESO',
+                'monto'          => $monto,
+                'concepto'       => Str::limit('Compra rapida #'.$comprobante->id.' - '.$proveedor, 255),
+                'usuario_id'     => auth()->user()->id,
+                'comprobante_id' => $comprobante->id,
+            ]);
+
+            $caja->saldo = (float) $caja->saldo - $monto;
+            $caja->save();
+
+            DB::commit();
+
+            $msg = 'Se descontó S/ '.number_format($monto, 2).' de la caja chica '.$caja->nombre.'.';
+
+            if ($request->expectsJson()) {
+                return response()->json(['success' => true, 'message' => $msg, 'saldo' => (float) $caja->saldo]);
+            }
+
+            return redirect()->route('admin.compras.show', $comprobante->id)->with('success', $msg);
+        } catch (ValidationException $e) {
+            DB::rollBack();
+            throw $e;
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            \Log::error('CompraController@descontarCajaChica: '.$e->getMessage());
+
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => 'No se pudo descontar de caja chica.'], 500);
+            }
+
+            return redirect()->route('admin.compras.show', $id)->with('error', 'No se pudo descontar de caja chica.');
+        }
     }
 
     public function edit($id)
@@ -2203,6 +2309,7 @@ class CompraController extends Controller
             $unidades = $producto->unidades->map(function ($u) {
                 return [
                     'prod_unidad_id' => (int) $u->prod_unidad_id,
+                    'medida_id' => (int) $u->medida_id,
                     'nombre' => optional($u->medida)->medida_nombre ?? 'UND',
                     'costo' => (float) ($u->costo ?? 0),
                     'factor' => (float) ($u->factor_conversion ?? 1),

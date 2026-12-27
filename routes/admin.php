@@ -58,10 +58,12 @@ Route::controller(App\Http\Controllers\Admin\CompraController::class)->group(fun
     Route::get('compras-insumos/rapida', 'compraRapidaCreate')->name('admin.compras.rapida');
     Route::post('compras-insumos/rapida', 'compraRapidaStore')->name('admin.compras.rapida.store');
     Route::post('compras-insumos/rapida/insumo', [ProductosController::class, 'storeInsumoRapido'])->name('admin.compras.rapida.insumo');
+    Route::post('compras-insumos/rapida/unidad', [ProductosController::class, 'storeUnidadRapida'])->name('admin.compras.rapida.unidad');
 
     Route::get('compras-insumos/{id}/edit', 'edit')->name('admin.compras.edit');
     Route::put('compras-insumos/{id}', 'update')->name('admin.compras.update');
     Route::delete('compras-insumos/{id}', 'destroy')->name('admin.compras.destroy');
+    Route::post('compras-insumos/{id}/descontar-caja', 'descontarCajaChica')->name('admin.compras.descontar-caja');
 
     // SUNAT
     Route::get('compras-insumos/sunat/importar', 'sunatImportar')->name('admin.compras.sunat.importar');

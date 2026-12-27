@@ -95,6 +95,46 @@
                 </table>
             </div>
         </div>
+
+        @if ($esInformal && ! $comprobante->anulado && ! $comprobante->eliminado)
+        <div class="card">
+            <div class="card-header"><h3 class="card-title">Caja chica</h3></div>
+            <div class="card-body">
+                @if ($cajaMovimiento)
+                    <div class="alert alert-info mb-0">
+                        <i class="fas fa-check-circle"></i>
+                        Descontado de caja chica: <strong>S/ {{ number_format($cajaMovimiento->monto, 2) }}</strong>
+                        @if ($cajaUsada) ({{ $cajaUsada->nombre }}) @endif
+                    </div>
+                @elseif ($cajasChica->isEmpty())
+                    <p class="text-muted mb-0">No hay cajas chicas abiertas para esta empresa. Abre una caja chica para poder descontar esta compra.</p>
+                @else
+                    <p class="small text-muted">Esta compra no se descontó de caja chica. Puedes registrarlo ahora sin anular la compra:</p>
+                    <form method="POST" action="{{ route('admin.compras.descontar-caja', $comprobante->id) }}">
+                        @csrf
+                        <div class="form-group">
+                            <label for="caja_chica_id">Caja chica</label>
+                            <select name="caja_chica_id" id="caja_chica_id" class="form-control" required>
+                                @foreach ($cajasChica as $caja)
+                                    @php $sinSaldo = ((float) $caja->saldo + 0.0001) < (float) $comprobante->total_a_pagar; @endphp
+                                    <option value="{{ $caja->id }}" {{ $sinSaldo ? 'disabled' : '' }}>
+                                        {{ $caja->nombre }} — Saldo S/ {{ number_format($caja->saldo, 2) }}{{ $sinSaldo ? ' (saldo insuficiente)' : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        @if ($errors->any())
+                            <div class="alert alert-danger py-2">{{ $errors->first() }}</div>
+                        @endif
+                        <button type="submit" class="btn btn-warning btn-sm"
+                            onclick="return confirm('¿Descontar S/ {{ number_format($comprobante->total_a_pagar, 2) }} de la caja chica seleccionada?');">
+                            <i class="fas fa-coins"></i> Descontar de caja chica
+                        </button>
+                    </form>
+                @endif
+            </div>
+        </div>
+        @endif
     </div>
 
     <div class="col-md-8">
