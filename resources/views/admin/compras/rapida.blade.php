@@ -1,6 +1,6 @@
 @extends('portal.layout')
 
-@section('title', 'Compra rapida')
+@section('title', 'Compra rápida')
 
 @section('head')
 <style>
@@ -112,7 +112,7 @@
         <div class="brand">
             <div class="brand-icon"><i class="fas fa-basket-shopping"></i></div>
             <div class="brand-text">
-                Compra rapida
+                Compra rápida
                 <small>Mercado / compra informal</small>
             </div>
         </div>
@@ -132,7 +132,7 @@
 
 <div class="container">
     <div class="page-head">
-        <h1>Compra rapida</h1>
+        <h1>Compra rápida</h1>
         <p>Registra compras del mercado o sin comprobante formal. El costo real se calcula por rendimiento y no se separa IGV.</p>
     </div>
 
@@ -183,7 +183,7 @@
                     </select>
                 </div>
                 <div class="field">
-                    <label class="label">Almacen destino</label>
+                    <label class="label">Almacén destino</label>
                     <select name="alm_id" id="almacenSelect" class="input" required>
                         @foreach ($almacenes as $alm)
                             <option value="{{ $alm->alm_id }}" data-empresa="{{ $alm->empresa_id }}" {{ (string) old('alm_id', $prefillAlmacenId ?? '') === (string) $alm->alm_id ? 'selected' : '' }}>
@@ -250,7 +250,8 @@
                     <i class="fas fa-plus"></i> Nuevo insumo
                 </button>
             </div>
-            <p class="muted" style="font-size:12px; margin:0 0 10px;">Puedes ingresar el precio por unidad o el <strong>total pagado</strong> (Ej: 5 kg por S/ 50). Cambia entre kg, gramos o unidad y el sistema convierte la cantidad automaticamente. El stock y costo se calculan segun la unidad y el rendimiento del insumo.</p>
+            <p class="muted" style="font-size:12px; margin:0 0 6px;">Puedes ingresar el precio por unidad o el <strong>total pagado</strong> (Ej: 5 kg por S/ 50). Cambia entre kg, gramos o unidad y el sistema convierte la cantidad automáticamente. El stock y costo se calculan según la unidad y el rendimiento del insumo.</p>
+            <p class="muted" style="font-size:12px; margin:0 0 10px;"><i class="fas fa-pen"></i> Después de agregar un producto, edita su unidad, cantidad y precio directamente en su tarjeta. Presionar <strong>Enter</strong> ya no guarda la compra: solo el botón <strong>Registrar compra</strong>.</p>
 
             <div class="toolbar" style="margin-bottom:8px;">
                 <div class="search-wrap" style="width:100%; flex:1 1 auto;">
@@ -449,6 +450,7 @@
         const q = document.getElementById('buscarProducto').value.trim();
         const box = document.getElementById('resultadosBusqueda');
         if (q.length < 2) {
+            resultados = [];
             box.style.display = 'none';
             box.innerHTML = '';
             return;
@@ -542,6 +544,7 @@
         document.getElementById('buscarProducto').value = '';
         document.getElementById('resultadosBusqueda').style.display = 'none';
         document.getElementById('resultadosBusqueda').innerHTML = '';
+        resultados = [];
         renderItems();
     }
 
@@ -719,7 +722,42 @@
         document.getElementById('totalDisplay').textContent = money(total);
     }
 
+    // Evitar que Enter dentro de un campo guarde la compra por accidente.
+    // En el buscador, Enter agrega el primer resultado si existe.
+    document.getElementById('formCompra').addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        const t = e.target;
+        if (!t) return;
+
+        if (t.id === 'buscarProducto') {
+            e.preventDefault();
+            if (resultados.length > 0 && t.value.trim().length >= 2) {
+                agregarProducto(0);
+            } else {
+                t.blur();
+            }
+            return;
+        }
+
+        if (t.tagName === 'INPUT' && ['submit', 'button', 'file', 'checkbox', 'radio'].indexOf(t.type) === -1) {
+            e.preventDefault();
+            t.blur();
+        }
+    });
+
+    // En el modal de nuevo insumo, Enter tampoco debe crear el insumo por accidente.
+    document.getElementById('formNuevoInsumo').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') {
+            e.preventDefault();
+        }
+    });
+
     document.getElementById('formCompra').addEventListener('submit', function (e) {
+        const btnGuardar = document.getElementById('btnGuardar');
+        if (btnGuardar.disabled) {
+            e.preventDefault();
+            return;
+        }
         if (!items.length) {
             e.preventDefault();
             alert('Agrega al menos un producto a la compra.');
@@ -738,8 +776,8 @@
                 return;
             }
         }
-        document.getElementById('btnGuardar').disabled = true;
-        document.getElementById('btnGuardar').innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+        btnGuardar.disabled = true;
+        btnGuardar.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
     });
 
     (function initEmpresaDesdeCaja() {
