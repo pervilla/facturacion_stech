@@ -939,8 +939,12 @@ class CompraController extends Controller
 
     public function sunatImportar()
     {
-        $empresas = Empresa::where('activo', 1)->get();
-        return view('admin.compras.sunat.importar', compact('empresas'));
+        $empresas = Empresa::where('activo', 1)->orderBy('id')->get();
+        $empresaDefaultId = optional($empresas->first(function ($emp) {
+            return ! empty($emp->sunat_client_id) && ! empty($emp->sunat_client_secret);
+        }))->id;
+
+        return view('admin.compras.sunat.importar', compact('empresas', 'empresaDefaultId'));
     }
 
     public function sunatProcesar()
@@ -967,8 +971,8 @@ class CompraController extends Controller
         $importFact = ImportFact::where('ruc', $ruc)->where('nro_factura', $nroFactura)->first();
         $empresaId  = $importFact ? $importFact->empresa_id : null;
 
-        $sire = new SireSunatController;
-        $html = $sire->getComprobanteHtml($ruc, $tipoDoc, $nroFactura, $tipoData, $empresaId);
+        $cpe = app(\App\Services\Sunat\SunatCpeService::class);
+        $html = $cpe->getComprobanteHtml($ruc, $tipoDoc, $nroFactura, $tipoData, $empresaId);
 
         if ($html) {
             $printStyles = '<style>@media print{body{font-size:12px}.no-print{display:none!important}table{page-break-inside:avoid}}.print-btn{position:fixed;top:10px;right:10px;z-index:1000;padding:10px 20px;background:#007bff;color:#fff;border:none;border-radius:5px;cursor:pointer}</style><button class="print-btn no-print" onclick="window.print()">Imprimir</button>';
@@ -985,7 +989,7 @@ class CompraController extends Controller
             $factiliza = new \App\Services\FactilizaBackupService($factilizaEmpresa);
             $datos = $factiliza->getComprobanteSoloVista($ruc, $tipoDoc, $serie, $numero);
             if ($datos) {
-                $importarCtrl = new \App\Http\Controllers\Admin\ImportarController;
+                $importarCtrl = new \App\Services\ImportFactService;
                 $htmlFactiliza = $importarCtrl->generarHtmlDesdeFactiliza($datos);
                 return response($htmlFactiliza)->header('Content-Type', 'text/html');
             }
@@ -1046,27 +1050,24 @@ class CompraController extends Controller
     public function sunatLista(Request $request): JsonResponse
     {
         $request->validate([
+            'empresa_id'    => 'required|integer|exists:empresas,id',
             'codEstado'     => 'required|string',
             'codDocIde'     => 'required|string',
             'fecEmisionIni' => 'required|date_format:d/m/Y',
             'fecEmisionFin' => 'required|date_format:d/m/Y',
+        ], [
+            'empresa_id.required' => 'Seleccione una empresa.',
+            'empresa_id.exists'   => 'La empresa seleccionada no existe.',
         ]);
 
-        $empresa = null;
-        if ($request->filled('empresa_id')) {
-            $empresa = Empresa::find($request->empresa_id);
-        }
-        if (! $empresa || ! $empresa->sunat_client_id) {
-            $empresa = Empresa::whereNotNull('sunat_client_id')
-                ->where('sunat_client_id', '!=', '')
-                ->orderBy('id')->first();
-        }
+        $empresa = Empresa::find($request->empresa_id);
 
-        if (! $empresa) {
+        if (! $empresa || empty($empresa->sunat_client_id) || empty($empresa->sunat_client_secret)) {
+            $nombre = $empresa->empresa ?? 'Seleccionada';
             return response()->json([
-                'status' => 400,
-                'message' => 'Ninguna empresa tiene credenciales SUNAT configuradas (sunat_client_id + sunat_client_secret). Configurelos en Empresa y Sedes.',
-            ], 400);
+                'status' => 422,
+                'message' => "La empresa {$nombre} no tiene credenciales SUNAT API configuradas (sunat_client_id + sunat_client_secret). Configúrelas en Empresa antes de consultar SUNAT.",
+            ], 422);
         }
 
         $sire = new SireSunatController;
@@ -1082,10 +1083,12 @@ class CompraController extends Controller
             $data = $resultado->getData(true);
             if (($data['status'] ?? 200) != 200) {
                 $message = $data['message'] ?? 'Error desconocido';
+                $status = $data['status'] ?? 500;
+                // Si la API devolvió "sin resultados", mantener el mensaje tal cual.
                 return response()->json([
-                    'status' => $data['status'] ?? 500,
-                    'message' => "Error SUNAT ({$empresa->empresa}): {$message}",
-                ], $data['status'] ?? 500);
+                    'status' => $status,
+                    'message' => $status == 404 ? $message : "Error SUNAT ({$empresa->empresa}): {$message}",
+                ], $status);
             }
         }
 

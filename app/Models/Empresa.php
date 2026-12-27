@@ -6,6 +6,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -39,6 +40,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Empresa extends Model
 {
+	use HasFactory;
+
 	protected $table = 'empresas';
 	public $timestamps = false;
 
@@ -74,6 +77,8 @@ class Empresa extends Model
 		'transporte_chofer_licencia',
 		'sunat_client_id',
 		'sunat_client_secret',
+		'sunat_gre_client_id',
+		'sunat_gre_client_secret',
 		'factiliza_api_url',
 		'factiliza_bearer_token',
 		'factiliza_usuario',
@@ -84,6 +89,27 @@ class Empresa extends Model
     public function almacenes()
     {
         return $this->hasMany(Almacene::class, 'empresa_id');
+    }
+
+    /**
+     * Credenciales API SUNAT para GRE (Guía de Remisión Electrónica).
+     * Si no hay credenciales específicas de GRE, usa las generales (SIRE/CPE).
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    public function credencialesGre(): array
+    {
+        $clientId = $this->sunat_gre_client_id ?: $this->sunat_client_id;
+        $clientSecret = $this->sunat_gre_client_secret ?: $this->sunat_client_secret;
+
+        return [$clientId, $clientSecret];
+    }
+
+    public function tieneCredencialesGre(): bool
+    {
+        [$clientId, $clientSecret] = $this->credencialesGre();
+
+        return ! empty($clientId) && ! empty($clientSecret);
     }
 
     public function igvPorcentaje(): float

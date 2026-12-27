@@ -119,6 +119,8 @@ class EmpresaController extends Controller
             'activo' => 'nullable|string|max:40',
             'sunat_client_id' => 'nullable|string|max:250',
             'sunat_client_secret' => 'nullable|string|max:250',
+            'sunat_gre_client_id' => 'nullable|string|max:250',
+            'sunat_gre_client_secret' => 'nullable|string|max:250',
             'factiliza_api_url' => 'nullable|string|max:250',
             'factiliza_bearer_token' => 'nullable|string',
             'factiliza_usuario' => 'nullable|string|max:50',

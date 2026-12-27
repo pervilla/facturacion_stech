@@ -110,7 +110,7 @@ class CajaController extends Controller
             case 'kardex':
                 return redirect()->route('admin.movimiento.nuevo');       
             case 'importar':
-                    return redirect()->route('admin.importar.index');   
+                    return redirect()->route('admin.compras.sunat.importar');   
             default:
                 return redirect()->back();                
         }

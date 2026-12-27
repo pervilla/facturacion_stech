@@ -27,6 +27,13 @@
                             <label>Correo electrónico</label>
                             <input type="email" name="email" class="form-control" value="{{Auth::user()->email}}" required="">                       
                           </div>                      
+                        </div>
+                        <div class="row">
+                          <div class="form-group col-12">
+                            <label>Teléfono / WhatsApp</label>
+                            <input type="text" name="telefono" class="form-control" value="{{ old('telefono', Auth::user()->telefono ?? '') }}" placeholder="Ej: 987654321">
+                            <small class="text-muted">Se usa para notificaciones por WhatsApp si están habilitadas.</small>
+                          </div>
                         </div>                    
                     </div>
                     @can('admin.user.rol')

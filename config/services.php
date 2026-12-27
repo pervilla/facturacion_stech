@@ -39,6 +39,7 @@ return [
         'username'      => env('SUNAT_USERNAME'),
         'password'      => env('SUNAT_PASSWORD'),
         'base_url'      => env('SUNAT_BASE_URL', 'https://api-cpe.sunat.gob.pe/v1/contribuyente/consultacpe'),
+        'sire_base_url' => env('SUNAT_SIRE_BASE_URL', 'https://api-sire.sunat.gob.pe/v1/contribuyente/migeigv'),
         'empresa_ruc'   => env('SUNAT_EMPRESA_RUC'),
         // Ajusta este valor según tu empresa
     ],
@@ -49,6 +50,17 @@ return [
         'ruc'           => env('FACTILIZA_RUC'),
         'usuario'       => env('FACTILIZA_USUARIO'),
         'password'      => env('FACTILIZA_PASSWORD'),
+    ],
+    'notificaciones' => [
+        'email_interno'    => env('NOTIFICACIONES_EMAIL_INTERNO', false),
+        'whatsapp_interno' => env('NOTIFICACIONES_WHATSAPP_INTERNO', false),
+    ],
+    'whatsapp' => [
+        'enabled'             => env('WHATSAPP_API_ENABLED', false),
+        'api_url'             => env('WHATSAPP_API_URL', 'https://graph.facebook.com/v21.0'),
+        'phone_number_id'     => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'token'               => env('WHATSAPP_TOKEN'),
+        'default_country_code' => env('WHATSAPP_DEFAULT_COUNTRY_CODE', '51'),
     ],
     'empresa' => [
         'almacen_principal'      => env('ALMACEN_PRINCIPAL', '0'),

@@ -8,15 +8,15 @@ use App\Models\Empresa;
 use App\Models\EntidadComercial;
 use App\Models\Item;
 use App\Services\SunatIntegration;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
-use Tests\TestCase;
 use Mockery;
+use Tests\TestCase;
 
 class ReenviarComprobanteSunatJobTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseTransactions;
 
     protected $comprobante;
     protected $empresa;
@@ -25,186 +25,168 @@ class ReenviarComprobanteSunatJobTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        
-        // Crear datos de prueba
+
         $this->empresa = Empresa::factory()->create();
         $this->entidadComercial = EntidadComercial::factory()->create();
-        
+
         $this->comprobante = Comprobante::factory()->create([
             'empresa_id' => $this->empresa->id,
             'cliente_id' => $this->entidadComercial->id,
-            'tipo_documento_id' => 1, // Factura
+            'tipo_documento_id' => 1,
             'serie' => 'F001',
             'numero' => 123,
             'enviado_sunat' => 0,
-            'estado_sunat' => 0
+            'estado_sunat' => 0,
         ]);
 
-        // Crear items para el comprobante
         Item::factory()->count(2)->create([
-            'comprobante_id' => $this->comprobante->id
+            'comprobante_id' => $this->comprobante->id,
         ]);
     }
 
-    /** @test */
-    public function puede_encolar_job_de_reenvio()
+    private function idPrivado(ReenviarComprobanteSunat $job, string $propiedad)
+    {
+        $ref = new \ReflectionProperty(ReenviarComprobanteSunat::class, $propiedad);
+        $ref->setAccessible(true);
+
+        return $ref->getValue($job);
+    }
+
+    public function test_puede_encolar_job_de_reenvio(): void
     {
         Queue::fake();
 
-        // Encolar el job
         ReenviarComprobanteSunat::dispatch($this->comprobante->id, $this->empresa->id);
 
-        // Verificar que el job fue encolado
         Queue::assertPushed(ReenviarComprobanteSunat::class, function ($job) {
-            return $job->comprobanteId === $this->comprobante->id &&
-                   $job->empresaId === $this->empresa->id;
+            return $this->idPrivado($job, 'comprobanteId') === $this->comprobante->id
+                && $this->idPrivado($job, 'empresaId') === $this->empresa->id;
         });
+        Queue::assertPushedOn('sunat', ReenviarComprobanteSunat::class);
     }
 
-    /** @test */
-    public function job_procesa_comprobante_exitosamente()
+    public function test_job_procesa_comprobante_exitosamente(): void
     {
-        // Mock del SunatIntegration
-        $mockSunatIntegration = Mockery::mock(SunatIntegration::class);
-        $mockSunatIntegration->shouldReceive('sendInvoice')
+        $mock = Mockery::mock(SunatIntegration::class);
+        $mock->shouldReceive('sendInvoice')
             ->once()
-            ->andReturn([
-                'success' => true,
-                'code' => '0',
-                'message' => 'Aceptado'
-            ]);
+            ->andReturn(['success' => true, 'code' => '0', 'message' => 'Aceptado']);
+        $this->app->instance(SunatIntegration::class, $mock);
 
-        $this->app->instance(SunatIntegration::class, $mockSunatIntegration);
+        (new ReenviarComprobanteSunat($this->comprobante->id, $this->empresa->id))->handle();
 
-        // Ejecutar el job
-        $job = new ReenviarComprobanteSunat($this->comprobante->id, $this->empresa->id);
-        $job->handle();
-
-        // Verificar que no hubo excepciones
-        $this->assertTrue(true);
+        $this->comprobante->refresh();
+        $this->assertSame(1, (int) $this->comprobante->enviado_sunat);
+        $this->assertSame(1, (int) $this->comprobante->estado_sunat);
+        $this->assertSame(0, (int) $this->comprobante->cod_sunat);
+        $this->assertStringContainsString('Aceptado', (string) $this->comprobante->des_sunat);
     }
 
-    /** @test */
-    public function job_maneja_error_temporal_correctamente()
+    public function test_job_maneja_error_temporal_correctamente(): void
     {
-        Log::shouldReceive('info')->once();
-        Log::shouldReceive('warning')->once();
+        Log::spy();
 
-        // Mock del SunatIntegration con error temporal
-        $mockSunatIntegration = Mockery::mock(SunatIntegration::class);
-        $mockSunatIntegration->shouldReceive('sendInvoice')
+        $mock = Mockery::mock(SunatIntegration::class);
+        $mock->shouldReceive('sendInvoice')
             ->once()
-            ->andReturn([
-                'success' => false,
-                'message' => 'Connection timeout'
-            ]);
+            ->andReturn(['success' => false, 'message' => 'Connection timeout']);
+        $this->app->instance(SunatIntegration::class, $mock);
 
-        $this->app->instance(SunatIntegration::class, $mockSunatIntegration);
-
-        // Ejecutar el job y esperar excepción
         $job = new ReenviarComprobanteSunat($this->comprobante->id, $this->empresa->id);
-        
+
         $this->expectException(\Exception::class);
         $this->expectExceptionMessage('Error temporal de SUNAT: Connection timeout');
-        
-        $job->handle();
+
+        try {
+            $job->handle();
+        } finally {
+            Log::shouldHaveReceived('warning')->once();
+        }
     }
 
-    /** @test */
-    public function job_maneja_error_permanente_correctamente()
+    public function test_job_maneja_error_permanente_correctamente(): void
     {
-        Log::shouldReceive('info')->once();
-        Log::shouldReceive('error')->once();
+        Log::spy();
 
-        // Mock del SunatIntegration con error permanente
-        $mockSunatIntegration = Mockery::mock(SunatIntegration::class);
-        $mockSunatIntegration->shouldReceive('sendInvoice')
+        $mock = Mockery::mock(SunatIntegration::class);
+        $mock->shouldReceive('sendInvoice')
             ->once()
-            ->andReturn([
-                'success' => false,
-                'message' => 'Invalid document format'
-            ]);
+            ->andReturn(['success' => false, 'message' => 'Invalid document format']);
+        $this->app->instance(SunatIntegration::class, $mock);
 
-        $this->app->instance(SunatIntegration::class, $mockSunatIntegration);
+        (new ReenviarComprobanteSunat($this->comprobante->id, $this->empresa->id))->handle();
 
-        // Ejecutar el job
-        $job = new ReenviarComprobanteSunat($this->comprobante->id, $this->empresa->id);
-        
-        $this->expectException(\Exception::class);
-        $job->handle();
+        $this->comprobante->refresh();
+        $this->assertSame(1, (int) $this->comprobante->enviado_sunat);
+        $this->assertSame(0, (int) $this->comprobante->estado_sunat);
+        $this->assertStringContainsString('Invalid document format', (string) $this->comprobante->des_sunat);
+        Log::shouldHaveReceived('error')->once();
     }
 
-    /** @test */
-    public function job_no_procesa_comprobante_inexistente()
+    public function test_job_no_procesa_comprobante_inexistente(): void
     {
-        Log::shouldReceive('warning')->once();
+        Log::spy();
 
-        $job = new ReenviarComprobanteSunat(99999, $this->empresa->id);
-        $job->handle();
+        (new ReenviarComprobanteSunat(99999, $this->empresa->id))->handle();
 
-        // El job debe completarse sin errores
-        $this->assertTrue(true);
+        Log::shouldHaveReceived('warning')->once();
+        $this->assertNull(Comprobante::find(99999));
     }
 
-    /** @test */
-    public function job_no_procesa_comprobante_ya_enviado()
+    public function test_job_no_procesa_comprobante_ya_enviado(): void
     {
-        Log::shouldReceive('info')->once();
+        $this->comprobante->update(['enviado_sunat' => 1, 'estado_sunat' => 1]);
 
-        // Marcar comprobante como ya enviado
-        $this->comprobante->update([
-            'enviado_sunat' => 1,
-            'estado_sunat' => 1
-        ]);
+        $mock = Mockery::mock(SunatIntegration::class);
+        $mock->shouldNotReceive('sendInvoice');
+        $this->app->instance(SunatIntegration::class, $mock);
 
-        $job = new ReenviarComprobanteSunat($this->comprobante->id, $this->empresa->id);
-        $job->handle();
+        (new ReenviarComprobanteSunat($this->comprobante->id, $this->empresa->id))->handle();
 
-        // El job debe completarse sin errores
-        $this->assertTrue(true);
+        $this->comprobante->refresh();
+        $this->assertSame(1, (int) $this->comprobante->enviado_sunat);
+        $this->assertSame(1, (int) $this->comprobante->estado_sunat);
     }
 
-    /** @test */
-    public function job_falla_con_comprobante_sin_items()
+    public function test_job_falla_con_comprobante_sin_items(): void
     {
-        Log::shouldReceive('error')->once();
+        Log::spy();
 
-        // Eliminar items del comprobante
         $this->comprobante->items()->delete();
 
-        $job = new ReenviarComprobanteSunat($this->comprobante->id, $this->empresa->id);
-        
-        $this->expectException(\Exception::class);
-        $job->handle();
+        $mock = Mockery::mock(SunatIntegration::class);
+        $mock->shouldNotReceive('sendInvoice');
+        $this->app->instance(SunatIntegration::class, $mock);
+
+        (new ReenviarComprobanteSunat($this->comprobante->id, $this->empresa->id))->handle();
+
+        Log::shouldHaveReceived('error')->once();
+        $this->comprobante->refresh();
+        $this->assertSame(0, (int) $this->comprobante->enviado_sunat);
     }
 
-    /** @test */
-    public function job_tiene_configuracion_correcta_de_reintentos()
+    public function test_job_tiene_configuracion_correcta_de_reintentos(): void
     {
         $job = new ReenviarComprobanteSunat($this->comprobante->id, $this->empresa->id);
 
-        $this->assertEquals(5, $job->tries);
-        $this->assertEquals(3, $job->maxExceptions);
-        $this->assertEquals([60, 300, 900, 1800, 3600], $job->backoff());
+        $this->assertSame(10, $job->tries);
+        $this->assertSame(5, $job->maxExceptions);
+        $this->assertSame([60, 300, 900, 1800, 3600, 7200, 10800, 14400, 21600, 28800], $job->backoff());
     }
 
-    /** @test */
-    public function detecta_errores_temporales_correctamente()
+    public function test_detecta_errores_temporales_correctamente(): void
     {
         $job = new ReenviarComprobanteSunat($this->comprobante->id, $this->empresa->id);
-        
-        // Usar reflexión para acceder al método privado
+
         $reflection = new \ReflectionClass($job);
         $method = $reflection->getMethod('isRetryableError');
         $method->setAccessible(true);
 
-        // Errores temporales
         $this->assertTrue($method->invoke($job, 'Connection timeout'));
         $this->assertTrue($method->invoke($job, 'Service temporarily unavailable'));
         $this->assertTrue($method->invoke($job, 'Network unreachable'));
         $this->assertTrue($method->invoke($job, 'Server error'));
 
-        // Errores permanentes
         $this->assertFalse($method->invoke($job, 'Invalid document'));
         $this->assertFalse($method->invoke($job, 'Authentication failed'));
         $this->assertFalse($method->invoke($job, 'Not Found'));

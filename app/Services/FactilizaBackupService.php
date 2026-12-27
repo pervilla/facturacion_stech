@@ -334,7 +334,7 @@ class FactilizaBackupService
             }
 
             // Auto-corregir códigos problemáticos y actualizar relaciones
-            $importarController = new \App\Http\Controllers\Admin\ImportarController;
+            $importarController = new \App\Services\ImportFactService;
             $importarController->autoCorregirCodigos($idImport);
 
             $importarController->actualizar_relaciones_import_fact($cliente->id);

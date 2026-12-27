@@ -12,14 +12,17 @@ class EmpresaFactory extends Factory
     public function definition()
     {
         return [
-            'razon_social' => $this->faker->company,
+            'empresa' => $this->faker->company,
+            'nombre_comercial' => $this->faker->company,
+            'descripcion1' => $this->faker->sentence(4),
             'ruc' => $this->faker->numerify('###########'),
-            'direccion' => $this->faker->address,
-            'telefono' => $this->faker->phoneNumber,
-            'email' => $this->faker->companyEmail,
-            'estado' => 1,
-            'created_at' => now(),
-            'updated_at' => now(),
+            'domicilio_fiscal' => $this->faker->address,
+            'correo' => $this->faker->companyEmail,
+            'certificate' => 'certificado_prueba',
+            'user_sunat' => 'USUARIO',
+            'pwd_sunat' => 'clave123',
+            'service' => 'FE_BETA',
+            'activo' => '1',
         ];
     }
 }

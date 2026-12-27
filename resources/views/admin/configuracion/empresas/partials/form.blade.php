@@ -138,19 +138,37 @@
                 </div>
 
                 <hr>
-                <h5 class="text-primary mt-3">Configuración SUNAT API</h5>
+                <h5 class="text-primary mt-3">Configuración SUNAT API — Facturación / SIRE / CPE</h5>
                 <div class="row">
                     <div class="col-md-6 form-group">
-                        <label>SUNAT Client ID</label>
+                        <label>SUNAT Client ID (SIRE/CPE)</label>
                         <input type="text" name="sunat_client_id" class="form-control"
                             value="{{ old('sunat_client_id', $empresa->sunat_client_id ?? '') }}" placeholder="Ej: d8821652-...">
                     </div>
                     <div class="col-md-6 form-group">
-                        <label>SUNAT Client Secret</label>
+                        <label>SUNAT Client Secret (SIRE/CPE)</label>
                         <input type="text" name="sunat_client_secret" class="form-control"
                             value="{{ old('sunat_client_secret', $empresa->sunat_client_secret ?? '') }}" placeholder="Ej: C2J9D1...">
                     </div>
                 </div>
+                <h5 class="text-primary mt-2">Configuración SUNAT API — GRE (Guía de Remisión Electrónica)</h5>
+                <div class="row">
+                    <div class="col-md-6 form-group">
+                        <label>SUNAT Client ID (GRE)</label>
+                        <input type="text" name="sunat_gre_client_id" class="form-control"
+                            value="{{ old('sunat_gre_client_id', $empresa->sunat_gre_client_id ?? '') }}"
+                            placeholder="Credencial generada en SOL → GRE → Credenciales API SUNAT">
+                    </div>
+                    <div class="col-md-6 form-group">
+                        <label>SUNAT Client Secret (GRE)</label>
+                        <input type="text" name="sunat_gre_client_secret" class="form-control"
+                            value="{{ old('sunat_gre_client_secret', $empresa->sunat_gre_client_secret ?? '') }}"
+                            placeholder="Clave de la credencial GRE">
+                    </div>
+                </div>
+                <small class="text-muted d-block mb-3">
+                    Si las credenciales GRE se dejan vacías, la Guía de Remisión Electrónica usará las credenciales de Facturación / SIRE / CPE.
+                </small>
 
                 <hr>
                 <h5 class="text-danger mt-3">Configuración Factiliza</h5>

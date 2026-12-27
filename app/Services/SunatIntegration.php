@@ -231,8 +231,9 @@ class SunatIntegration
                 ->setEnvio($shipment)
                 ->setDetails($details);
 
-            if (! $empresa->sunat_client_id || ! $empresa->sunat_client_secret) {
-                throw new RuntimeException('Configure client_id y client_secret de SUNAT API en la empresa.');
+            [$greClientId, $greClientSecret] = $empresa->credencialesGre();
+            if (! $greClientId || ! $greClientSecret) {
+                throw new RuntimeException('Configure client_id y client_secret de SUNAT API (GRE) en la empresa.');
             }
 
             $produccion = app()->environment('production')
@@ -243,7 +244,7 @@ class SunatIntegration
                 : ['auth' => 'https://api-seguridad.sunat.gob.pe/v1', 'cpe' => 'https://api-cpe.sunat.gob.pe/v1'];
 
             $api = new GreenterApi($endpoints);
-            $api->setApiCredentials($empresa->sunat_client_id, $empresa->sunat_client_secret);
+            $api->setApiCredentials($greClientId, $greClientSecret);
             $api->setClaveSOL($empresa->ruc, $empresa->user_sunat, $empresa->pwd_sunat);
             $api->setCertificate(Storage::disk('certificado')->get($empresa->certificate));
 

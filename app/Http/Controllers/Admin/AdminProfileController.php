@@ -12,10 +12,17 @@ class AdminProfileController extends Controller
         return view('admin.profile.index');
     }
     public function updateProfile(Request $request){
+        $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255'],
+            'telefono' => ['nullable', 'string', 'max:30'],
+        ]);
+
         /** @var \App\Models\User $user **/
         $user = Auth::user();
         $user->name = $request->name;
         $user->email = $request->email;
+        $user->telefono = $request->telefono;
         $user->save();
         return redirect()->back()->withSuccess('Se actualizo el perfil correctamente');
     }

@@ -128,8 +128,11 @@ class ReenviarComprobanteSunat implements ShouldQueue
                 'estado_sunat' => 0
             ]);
 
-            // Crear instancia de SunatIntegration y enviar
-            $sunatIntegration = new SunatIntegration($empresa);
+            // Si SunatIntegration está enlazado en el contenedor (pruebas), usarlo;
+            // en producción se instancia normalmente con la empresa del comprobante.
+            $sunatIntegration = app()->bound(SunatIntegration::class)
+                ? app(SunatIntegration::class)
+                : new SunatIntegration($empresa);
             $result = $sunatIntegration->sendInvoice($comprobante, $items);
 
             if ($result['success']) {

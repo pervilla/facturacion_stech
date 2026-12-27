@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\TipoCliente;
 use App\Models\Empleado;
@@ -10,6 +11,8 @@ use App\Models\GrupoCliente;
 
 class EntidadComercial extends Model
 {
+    use HasFactory;
+
     protected $table = 'entidades_comerciales';
 
     protected $fillable = [

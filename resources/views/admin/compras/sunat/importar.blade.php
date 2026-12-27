@@ -4,7 +4,7 @@
 
 @section('content_header')
     <div class="d-flex justify-content-between">
-        <h1>Importar Comprobantes desde SUNAT</h1>
+        <h1>Importar Compras desde SUNAT (SIRE RCE)</h1>
         <a href="{{ route('admin.compras.index') }}" class="btn btn-secondary btn-sm">
             <i class="fas fa-arrow-left"></i> Volver
         </a>
@@ -19,10 +19,12 @@
                 <label>Empresa</label>
                 <select id="empresaId" class="form-control">
                     @foreach ($empresas as $emp)
+                        @php $tieneCredenciales = !empty($emp->sunat_client_id) && !empty($emp->sunat_client_secret); @endphp
                         <option value="{{ $emp->id }}"
-                            {{ $emp->sunat_client_id ? '' : 'disabled' }}>
+                            {{ (!empty($empresaDefaultId) && $empresaDefaultId == $emp->id) ? 'selected' : '' }}
+                            {{ $tieneCredenciales ? '' : 'disabled' }}>
                             {{ $emp->empresa }}
-                            {{ $emp->sunat_client_id ? '' : '(sin credenciales)' }}
+                            {{ $tieneCredenciales ? '' : '(sin credenciales)' }}
                         </option>
                     @endforeach
                 </select>
@@ -52,11 +54,13 @@
         </div>
         <div class="row mt-3">
             <div class="col-md-12 d-flex align-items-center">
-                <button id="btnCargarLocales" class="btn btn-outline-primary mr-3">
-                    <i class="fas fa-sync"></i> Cargar importados
+                <button id="btnActualizarLista" class="btn btn-outline-primary mr-3"
+                    title="Recarga la lista local de comprobantes ya importados (no consulta SUNAT)">
+                    <i class="fas fa-sync"></i> Actualizar lista
                 </button>
-                <button id="btnBuscarSunat" class="btn btn-info mr-3">
-                    <i class="fas fa-cloud-download-alt"></i> Buscar en SUNAT
+                <button id="btnBuscarSunat" class="btn btn-info mr-3"
+                    title="Consulta la propuesta de compras (RCE) en SIRE - SUNAT">
+                    <i class="fas fa-cloud-download-alt"></i> Buscar en SUNAT (RCE)
                 </button>
                 <span id="sunatStatus" class="text-muted"></span>
             </div>
@@ -92,7 +96,7 @@
             <tbody>
                 <tr id="rowVacio">
                     <td colspan="9" class="text-center text-muted py-4">
-                        <i class="fas fa-info-circle"></i> Seleccione empresa y haga clic en <strong>Cargar importados</strong> o <strong>Buscar en SUNAT</strong>
+                        <i class="fas fa-info-circle"></i> Seleccione empresa y haga clic en <strong>Buscar en SUNAT (RCE)</strong> para consultar SUNAT o <strong>Actualizar lista</strong> para recargar los ya importados
                     </td>
                 </tr>
             </tbody>
@@ -112,18 +116,18 @@ var ROUTES = {
 };
 
 $(document).ready(function() {
-    cargarLocales();
+    cargarImportados();
 
     var searchTimer = null;
 
-    $('#btnCargarLocales').click(function() { cargarLocales(); });
+    $('#btnActualizarLista').click(function() { cargarImportados(); });
     $('#btnBuscarSunat').click(function() { buscarEnSunat(); });
 
-    $('#empresaId, #codDocIdeLocal, #fechaIni, #fechaFin').change(function() { cargarLocales(); });
+    $('#empresaId, #codDocIdeLocal, #fechaIni, #fechaFin').change(function() { cargarImportados(); });
 
     $('#buscarTexto').on('input', function() {
         clearTimeout(searchTimer);
-        searchTimer = setTimeout(function() { cargarLocales(); }, 300);
+        searchTimer = setTimeout(function() { cargarImportados(); }, 300);
     });
 
     $('#checkTodos').change(function() {
@@ -146,7 +150,7 @@ function filtros() {
     };
 }
 
-function cargarLocales(silent) {
+function cargarImportados(silent) {
     if (silent !== true) {
         $('#sunatStatus').html('<i class="fas fa-spinner fa-spin"></i> Cargando...').css('color', '');
     }
@@ -187,7 +191,7 @@ function buscarEnSunat() {
         $('#btnBuscarSunat').prop('disabled', false);
 
         if (res.data && res.data.length > 0) {
-            cargarLocales(true).done(function() {
+            cargarImportados(true).done(function() {
                 Swal.fire('Listo', 'Se encontraron ' + res.data.length + ' comprobante(s)', 'success');
             });
         } else {
@@ -279,10 +283,10 @@ function importarUno(idx, lista) {
         var fails = lista.filter(function(x) { return x.error; }).length;
         if (fails > 0) {
             Swal.fire({ icon: 'warning', title: 'Descarga con errores', text: fails + ' de ' + lista.length + ' fallaron. Revise manualmente.' })
-                .then(function() { cargarLocales(); });
+                .then(function() { cargarImportados(); });
         } else {
             Swal.fire({ icon: 'success', title: 'Descarga completada', text: 'Los detalles estan listos para procesar' })
-                .then(function() { cargarLocales(); });
+                .then(function() { cargarImportados(); });
         }
         return;
     }

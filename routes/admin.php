@@ -11,7 +11,6 @@ use App\Http\Controllers\Admin\EntidadComercialController;
 use App\Http\Controllers\Admin\FinanzasController;
 use App\Http\Controllers\Admin\HomeController;
 use App\Http\Controllers\Admin\HospitalityController;
-use App\Http\Controllers\Admin\ImportarController;
 use App\Http\Controllers\Admin\InventarioController;
 use App\Http\Controllers\Admin\ItemsController;
 use App\Http\Controllers\Admin\MedidaController;
@@ -40,30 +39,11 @@ Route::controller(HospitalityController::class)->group(function () {
     Route::post('hospitality/ordenes/{orden}/facturar', 'facturarOrden')->name('hospitality.facturar-orden');
 });
 
-Route::controller(ImportarController::class)->group(function () {
-    Route::get('importar', 'index')->name('admin.importar.index');
-    Route::post('importar/list', 'list')->name('admin.importar.list');
-    Route::post('importar/select2', 'select2');
-    Route::post('importar/listaComprasSunat', 'listaComprasSunat')->name('importar.listaComprasSunat');
-    Route::post('importar/getsunat', 'getsunat')->name('importar.getsunat');
-    Route::post('importar/listarDetalleDocumentos', 'listarDetalleDocumentos')->name('admin.importar.listar-detalle-documentos');
-    Route::post('importar/update_producto', 'update_producto');
-    Route::post('importar/procesarFactura', 'procesarFactura');
-    Route::post('importar/promediar-costos', 'promediar_costos');
-    Route::post('importar/crear-guia-ingreso', 'crear_guia_ingreso');
-    Route::post('importar/cambiar_monto', 'cambiar_monto');
-    Route::post('importar/actualizaProd', 'actualizaProd');
-    Route::post('importar/eliminar-item', 'eliminaProd');
-    Route::post('importar/actualizar-unidad', 'actualizarUnidad');
-    Route::post('importar/actualizar-tipo-unidad', 'actualizarTipoUnidad');
-    Route::post('importar/importa-detalle-comprobante', 'importaDetalleComprobante');
-    Route::post('importar/regenerar-codigos', 'regenerarCodigos');
-    Route::post('importar/eliminar-items', 'eliminaItems');
-    Route::post('importar/aplicar_adicionales', 'aplicar_adicionales');
-    Route::post('importar/aplicar_bonificacion', 'aplicar_bonificacion');
-    Route::get('importar/visor-comprobante', 'visorComprobante')->name('admin.importar.visor-comprobante');
-
-});
+// Módulo antiguo de importación de compras: reemplazado por Compras > Importar desde SUNAT (SIRE RCE).
+// Se conserva /admin/importar como redirección para enlaces antiguos (ej. desde Caja).
+Route::get('importar', function () {
+    return redirect()->route('admin.compras.sunat.importar');
+})->name('admin.importar.index');
 
 // Rutas de Compras e Insumos (NUEVO MODULO UNIFICADO)
 Route::controller(App\Http\Controllers\Admin\CompraController::class)->group(function () {
@@ -114,6 +94,7 @@ Route::controller(App\Http\Controllers\Admin\CompraController::class)->group(fun
 // Notificaciones internas
 Route::controller(App\Http\Controllers\Admin\NotificacionController::class)->group(function () {
     Route::get('notificaciones', 'index')->name('admin.notificaciones.index');
+    Route::get('notificaciones/no-leidas', 'noLeidas')->name('admin.notificaciones.no-leidas');
     Route::post('notificaciones/leer-todas', 'leerTodas')->name('admin.notificaciones.leer-todas');
     Route::post('notificaciones/{id}/leer', 'leer')->name('admin.notificaciones.leer');
 });
@@ -498,9 +479,11 @@ Route::group(['middleware' => ['auth', 'role:admin']], function () {
 
     Route::controller(\App\Http\Controllers\Admin\SireSunatController::class)->group(function () {
         Route::get('comprobantes/sire', 'index')->name('admin.sire.index');
-        Route::get('comprobantes/sire/solicitar/{periodo}', 'solicitarDescargaPropuesta')->name('admin.sire.solicitar');
+        // solicitar y descargar consumen servicios de SUNAT: POST + CSRF
+        Route::post('comprobantes/sire/solicitar/{periodo}', 'solicitarDescargaPropuesta')->name('admin.sire.solicitar');
         Route::get('comprobantes/sire/ticket/{ticket}/{periodo}', 'consultarTicketDescarga')->name('admin.sire.ticket');
-        Route::get('comprobantes/sire/descargar/{ticket}/{periodo}', 'descargarPropuesta')->name('admin.sire.descargar');
+        Route::post('comprobantes/sire/descargar/{ticket}/{periodo}', 'descargarPropuesta')->name('admin.sire.descargar');
+        Route::get('comprobantes/sire/listado/{periodo}', 'listado')->name('admin.sire.listado');
     });
 
     // Rutas de Reportes

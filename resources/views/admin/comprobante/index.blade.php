@@ -46,10 +46,10 @@
 
                                 <div class="input-group col-lg-8 float-right">
                                     <div class="input-group-prepend">
-                                        <button id="btn-sire-general" class="btn btn-info mr-2"
-                                            title="Descargar Propuesta RVIE">
+                                        <a href="{{ route('admin.sire.index') }}" id="btn-sire-general" class="btn btn-info mr-2"
+                                            title="Ir a SIRE Ventas (Propuesta RVIE)">
                                             <i class="fas fa-download"></i> SIRE RVIE
-                                        </button>
+                                        </a>
                                         <button class="btn btn-purple mr-2" data-toggle="modal"
                                             data-target="#modalResumenDiario" title="Generar Resumen Diario">
                                             <i class="fas fa-file-archive"></i> Resumen
@@ -644,9 +644,12 @@
                 // Botones de accion
                 var buttonsHtml = '';
                 if (mostrarBotonSire) {
-                    buttonsHtml += `<button class="btn btn-info" onclick="iniciarConsultaSire('${periodo}')">
-                                    <i class="fas fa-sync"></i> Verificar en RVIE (${periodo})
-                                   </button>`;
+                    var empresaParam = data.empresa_id || '';
+                    var sireUrl = "{{ route('admin.sire.index') }}?empresa_id=" + encodeURIComponent(empresaParam) +
+                        "&periodo=" + encodeURIComponent(periodo);
+                    buttonsHtml += `<a class="btn btn-info" href="${sireUrl}">
+                                    <i class="fas fa-sync"></i> Verificar en SIRE Ventas (${periodo})
+                                   </a>`;
                 }
                 // Agregar boton para 'CheckStatus' antiguo (OSE) si se desea mantener funcionalidad manual
                 buttonsHtml += ` <button class="btn btn-outline-secondary ml-2" onclick="checkSunatStatus(${data.id})">
@@ -654,140 +657,10 @@
                                  </button>`;
 
                 $('#sire_actions_default').html(buttonsHtml);
-                $('#sire_response_container').hide();
                 $('#sire_loading_area').hide();
 
                 $('#modalSireStatus').modal('show');
             });
-
-            // Logica para el boton general de SIRE
-            $('#btn-sire-general').click(function() {
-                Swal.fire({
-                    title: 'Descargar Propuesta RVIE',
-                    text: 'Ingrese el periodo a descargar (Formato YYYYMM)',
-                    input: 'text',
-                    inputValue: moment().format('YYYYMM'),
-                    showCancelButton: true,
-                    confirmButtonText: 'Descargar',
-                    cancelButtonText: 'Cancelar',
-                    inputValidator: (value) => {
-                        if (!value || !/^\d{6}$/.test(value)) {
-                            return 'Necesitas escribir un periodo válido (Ej: 202401)'
-                        }
-                    }
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        iniciarConsultaSire(result.value);
-                    }
-                });
-            });
-
-            // Funciones Globales para SIRE
-            window.iniciarConsultaSire = function(periodo) {
-                // UI Loading
-                $('#sire_actions_default').hide();
-                $('#sire_loading_area').show();
-                $('#sire_loading_msg').text('Solicitando descarga de propuesta...');
-
-                // Paso 1: Solicitar Ticket
-                $.ajax({
-                    url: "{{ url('admin/comprobantes/sire/solicitar') }}/" + periodo,
-                    type: 'GET',
-                    success: function(resp) {
-                        if (resp.success && resp.data.numTicket) {
-                            var ticket = resp.data.numTicket;
-                            $('#sire_loading_msg').text('Ticket generado: ' + ticket +
-                                '. Esperando generación...');
-                            pollTicketStatus(ticket, periodo);
-                        } else {
-                            mostrarErrorSire(resp.message || 'Error al solicitar ticket');
-                        }
-                    },
-                    error: function(err) {
-                        mostrarErrorSire('Error de conexión al solicitar ticket');
-                    }
-                });
-            };
-
-            function pollTicketStatus(ticket, periodo, intentos = 0) {
-                if (intentos > 20) { // Timeout aprox 60+ seg
-                    mostrarErrorSire('Tiempo de espera agotado para la generación del reporte (Timeout).');
-                    return;
-                }
-
-                setTimeout(function() {
-                    $.ajax({
-                        // Se agrega parametro periodo necesario para el nuevo endpoint (Path Param)
-                        url: "{{ url('admin/comprobantes/sire/ticket') }}/" + ticket + "/" +
-                            periodo,
-                        type: 'GET',
-                        success: function(resp) {
-                            if (resp.success) {
-                                // Verificar si ya tenemos filename (indicador de completado)
-                                if (resp.filename) {
-                                    descargarYProcesar(ticket, periodo);
-                                } else {
-                                    // Seguir esperando
-                                    $('#sire_loading_msg').text(
-                                        'Procesando en SUNAT... (Intento ' + (intentos +
-                                            1) + ')');
-                                    pollTicketStatus(ticket, periodo, intentos + 1);
-                                }
-                            } else {
-                                // Si da error 'real', mostrar. Pero si es solo 'no listo' (raro con success=false), reintentar?
-                                // Por ahora mostrar error logueado
-                                mostrarErrorSire(resp.message);
-                            }
-                        },
-                        error: function() {
-                            // Error de red
-                            pollTicketStatus(ticket, periodo, intentos + 1);
-                        }
-                    });
-                }, 3000);
-            }
-
-            function descargarYProcesar(ticket, periodo) {
-                $('#sire_loading_msg').text('Descargando archivo ZIP y procesando...');
-
-                $.ajax({
-                    // NOTA: El endpoint descarga usa 'ticket' pero internamente consulta el filename
-                    // O debemos actualizar el endpoint de JS para usar el filename si ya lo tenemos?
-                    // Mi backend 'descargarPropuesta($ticket...)' ya hace el trabajo de volver a consultar el filename.
-                    // Asi que mantenemos la llamada con ticket.
-                    url: "{{ url('admin/comprobantes/sire/descargar') }}/" + ticket + "/" + periodo,
-                    type: 'GET',
-                    success: function(resp) {
-                        if (resp.success) {
-                            Swal.fire({
-                                icon: 'success',
-                                title: 'Proceso Exitoso',
-                                text: resp.message
-                            }).then(() => {
-                                $('#modalSireStatus').modal('hide');
-                                dtable.ajax.reload(null, false);
-                            });
-                        } else {
-                            if (resp.message && resp.message.includes('aún no está listo')) {
-                                // Fallback por si acaso
-                                $('#sire_loading_msg').text('Sincronizando...');
-                                pollTicketStatus(ticket, periodo);
-                            } else {
-                                mostrarErrorSire(resp.message);
-                            }
-                        }
-                    },
-                    error: function(err) {
-                        mostrarErrorSire('Error al enviar solicitud de descarga.');
-                    }
-                });
-            }
-
-            function mostrarErrorSire(msg) {
-                $('#sire_loading_area').hide();
-                $('#sire_actions_default').show();
-                Swal.fire('Error', msg, 'error');
-            }
 
             window.checkSunatStatus = function(id) {
                 $.ajax({

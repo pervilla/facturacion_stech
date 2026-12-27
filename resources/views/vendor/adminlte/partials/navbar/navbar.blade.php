@@ -58,6 +58,9 @@
         {{-- Toggle del tema de la barra lateral (claro/oscuro) --}}
         {{-- @include('admin.partials.sidebar-theme-toggle') --}}
 
+        {{-- Campana de notificaciones internas --}}
+        @include('admin.partials.navbar-notificaciones')
+
         {{-- Panel Customize --}}
         @include('admin.partials.customize-trigger')
 
