@@ -155,17 +155,13 @@ CREATE TABLE `categorias_financieras` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `nombre` varchar(100) NOT NULL,
   `tipo` enum('ingreso','egreso') NOT NULL,
-  `cont_cuenta_id` bigint(20) unsigned DEFAULT NULL,
-  `tipo_gasto_ref` varchar(20) DEFAULT NULL,
   `color` varchar(7) NOT NULL DEFAULT '#007bff',
   `icono` varchar(50) NOT NULL DEFAULT 'fas fa-money-bill',
   `activo` tinyint(1) NOT NULL DEFAULT 1,
   `orden` int(11) NOT NULL DEFAULT 0,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `categorias_financieras_cont_cuenta_id_foreign` (`cont_cuenta_id`),
-  CONSTRAINT `categorias_financieras_cont_cuenta_id_foreign` FOREIGN KEY (`cont_cuenta_id`) REFERENCES `cont_cuentas` (`id`)
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `clientes_ecommerce`;
@@ -290,55 +286,6 @@ CREATE TABLE `comprobantes` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `comprobante_serie_numero` (`serie`,`numero`,`tipo_documento_id`,`empresa_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=3232 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
-DROP TABLE IF EXISTS `cont_asiento_detalles`;
-CREATE TABLE `cont_asiento_detalles` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  `asiento_id` bigint(20) unsigned NOT NULL,
-  `cuenta_id` bigint(20) unsigned NOT NULL,
-  `debe` decimal(15,2) NOT NULL DEFAULT 0.00,
-  `haber` decimal(15,2) NOT NULL DEFAULT 0.00,
-  `nota` varchar(255) DEFAULT NULL,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `cont_asiento_detalles_asiento_id_foreign` (`asiento_id`),
-  KEY `cont_asiento_detalles_cuenta_id_foreign` (`cuenta_id`),
-  CONSTRAINT `cont_asiento_detalles_asiento_id_foreign` FOREIGN KEY (`asiento_id`) REFERENCES `cont_asientos` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `cont_asiento_detalles_cuenta_id_foreign` FOREIGN KEY (`cuenta_id`) REFERENCES `cont_cuentas` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=93 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-DROP TABLE IF EXISTS `cont_asientos`;
-CREATE TABLE `cont_asientos` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  `empresa_id` int(10) unsigned NOT NULL,
-  `fecha` date NOT NULL,
-  `glosa` varchar(500) NOT NULL,
-  `referencia_tipo` varchar(255) DEFAULT NULL,
-  `referencia_id` bigint(20) unsigned DEFAULT NULL,
-  `comprobante_id` bigint(20) unsigned DEFAULT NULL,
-  `usuario_id` bigint(20) unsigned NOT NULL,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=47 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-DROP TABLE IF EXISTS `cont_cuentas`;
-CREATE TABLE `cont_cuentas` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  `codigo` varchar(20) NOT NULL,
-  `nombre` varchar(255) NOT NULL,
-  `tipo` enum('ACTIVO','PASIVO','PATRIMONIO','INGRESO','GASTO') NOT NULL,
-  `naturaleza` enum('DEUDORA','ACREEDORA') NOT NULL,
-  `permite_movimiento` tinyint(1) NOT NULL DEFAULT 1,
-  `padre_id` bigint(20) unsigned DEFAULT NULL,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `cont_cuentas_codigo_unique` (`codigo`),
-  KEY `cont_cuentas_padre_id_foreign` (`padre_id`),
-  CONSTRAINT `cont_cuentas_padre_id_foreign` FOREIGN KEY (`padre_id`) REFERENCES `cont_cuentas` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=19 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `empleados`;
 CREATE TABLE `empleados` (
@@ -677,7 +624,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) NOT NULL,
   `batch` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=73 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=74 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `model_has_permissions`;
 CREATE TABLE `model_has_permissions` (
@@ -715,13 +662,8 @@ CREATE TABLE `movimientos_financieros` (
   `fecha` date NOT NULL,
   `tipo` enum('ingreso','egreso') NOT NULL,
   `categoria_id` bigint(20) unsigned NOT NULL,
-  `subcategoria_id` bigint(20) unsigned DEFAULT NULL,
   `concepto` varchar(255) NOT NULL,
   `monto` decimal(15,2) NOT NULL,
-  `comprobante_id` int(10) unsigned DEFAULT NULL,
-  `import_fact_id` int(10) unsigned DEFAULT NULL,
-  `caja_movimiento_id` int(10) unsigned DEFAULT NULL,
-  `entidad_comercial_id` bigint(20) unsigned DEFAULT NULL,
   `proveedor_id` int(10) unsigned DEFAULT NULL,
   `cliente_id` int(10) unsigned DEFAULT NULL,
   `estado_pago` enum('pendiente','pagado','parcial','vencido','anulado') NOT NULL DEFAULT 'pendiente',
@@ -737,17 +679,12 @@ CREATE TABLE `movimientos_financieros` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `mov_fin_comprobante_unique` (`comprobante_id`),
   KEY `movimientos_financieros_categoria_id_foreign` (`categoria_id`),
-  KEY `movimientos_financieros_subcategoria_id_foreign` (`subcategoria_id`),
   KEY `movimientos_financieros_fecha_tipo_index` (`fecha`,`tipo`),
   KEY `movimientos_financieros_estado_pago_index` (`estado_pago`),
-  KEY `movimientos_financieros_comprobante_id_index` (`comprobante_id`),
   KEY `movimientos_financieros_proveedor_id_index` (`proveedor_id`),
   KEY `movimientos_financieros_cliente_id_index` (`cliente_id`),
-  KEY `movimientos_financieros_entidad_comercial_id_index` (`entidad_comercial_id`),
-  CONSTRAINT `movimientos_financieros_categoria_id_foreign` FOREIGN KEY (`categoria_id`) REFERENCES `categorias_financieras` (`id`),
-  CONSTRAINT `movimientos_financieros_subcategoria_id_foreign` FOREIGN KEY (`subcategoria_id`) REFERENCES `subcategorias_financieras` (`id`)
+  CONSTRAINT `movimientos_financieros_categoria_id_foreign` FOREIGN KEY (`categoria_id`) REFERENCES `categorias_financieras` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=58 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `notifications`;
@@ -1164,20 +1101,6 @@ CREATE TABLE `ser_nums` (
   PRIMARY KEY (`id`,`almacen_id`,`tipo_documento_id`,`viene_de`)
 ) ENGINE=InnoDB AUTO_INCREMENT=71 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-DROP TABLE IF EXISTS `subcategorias_financieras`;
-CREATE TABLE `subcategorias_financieras` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  `categoria_id` bigint(20) unsigned NOT NULL,
-  `nombre` varchar(100) NOT NULL,
-  `activo` tinyint(1) NOT NULL DEFAULT 1,
-  `orden` int(11) NOT NULL DEFAULT 0,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `subcategorias_financieras_categoria_id_foreign` (`categoria_id`),
-  CONSTRAINT `subcategorias_financieras_categoria_id_foreign` FOREIGN KEY (`categoria_id`) REFERENCES `categorias_financieras` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 DROP TABLE IF EXISTS `tdoc_identidad`;
 CREATE TABLE `tdoc_identidad` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -1306,5 +1229,5 @@ CREATE TABLE `users` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `users_email_unique` (`email`)
-) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

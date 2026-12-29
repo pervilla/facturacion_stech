@@ -3,8 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Comprobante;
-use App\Models\ContCuenta;
-use App\Models\CategoriaFinanciera;
 use App\Models\Empresa;
 use App\Models\EntidadComercial;
 use App\Models\FinanzasPago;
@@ -65,25 +63,6 @@ class CreditoVentasComprasTest extends TestCase
             'costo' => 50,
             'factor_conversion' => 1,
         ], 'prod_unidad_id');
-
-        // Categorías/cuentas mínimas para que Finanzas pueda registrar cobros/pagos
-        foreach ([
-            ['10', 'Efectivo', 'ACTIVO', 'DEUDORA'],
-            ['70', 'Ingresos', 'INGRESO', 'ACREEDORA'],
-            ['60', 'Compras', 'GASTO', 'DEUDORA'],
-            ['42', 'CxP', 'PASIVO', 'ACREEDORA'],
-        ] as $c) {
-            ContCuenta::firstOrCreate(['codigo' => $c[0]], ['nombre' => $c[1], 'tipo' => $c[2], 'naturaleza' => $c[3]]);
-        }
-        CategoriaFinanciera::firstOrCreate(['nombre' => 'Ventas POS', 'tipo' => 'ingreso'], [
-            'cont_cuenta_id' => ContCuenta::where('codigo', '70')->value('id'),
-            'activo' => 1,
-        ]);
-        CategoriaFinanciera::firstOrCreate(['nombre' => 'Compras de Insumos', 'tipo' => 'egreso'], [
-            'cont_cuenta_id' => ContCuenta::where('codigo', '60')->value('id'),
-            'tipo_gasto_ref' => 'otros',
-            'activo' => 1,
-        ]);
     }
 
     private function crearCliente(): EntidadComercial

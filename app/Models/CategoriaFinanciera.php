@@ -14,8 +14,6 @@ class CategoriaFinanciera extends Model
     protected $fillable = [
         'nombre',
         'tipo',
-        'cont_cuenta_id',
-        'tipo_gasto_ref',
         'color',
         'icono',
         'activo',
@@ -26,16 +24,6 @@ class CategoriaFinanciera extends Model
         'activo' => 'boolean',
         'orden' => 'integer'
     ];
-
-    /**
-     * Relación con subcategorías
-     */
-    public function subcategorias()
-    {
-        return $this->hasMany(SubcategoriaFinanciera::class, 'categoria_id')
-            ->where('activo', true)
-            ->orderBy('orden');
-    }
 
     /**
      * Relación con movimientos financieros

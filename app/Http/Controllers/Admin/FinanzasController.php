@@ -5,15 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CategoriaFinanciera;
 use App\Models\Comprobante;
-use App\Models\ContAsiento;
-use App\Models\ContAsientoDetalle;
-use App\Models\ContCuenta;
 use App\Models\Empresa;
 use App\Models\EntidadComercial;
 use App\Models\FinanzasPago;
 use App\Models\MovimientoFinanciero;
-use App\Models\SubcategoriaFinanciera;
-use App\Services\AccountingService;
 use App\Services\Finanzas\FinanzasService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -25,10 +20,8 @@ class FinanzasController extends Controller
 {
     private const METODOS_PAGO = 'efectivo,transferencia,tarjeta,yape,plin,cheque,deposito';
 
-    public function __construct(
-        private FinanzasService $finanzas,
-        private AccountingService $accounting
-    ) {
+    public function __construct(private FinanzasService $finanzas)
+    {
     }
 
     /**
@@ -187,8 +180,7 @@ class FinanzasController extends Controller
     public function movimientos(Request $request)
     {
         if ($request->ajax()) {
-            $query = MovimientoFinanciero::with(['empresa', 'categoria', 'subcategoria', 'cliente', 'proveedor'])
-                ->whereNull('movimientos_financieros.comprobante_id')
+            $query = MovimientoFinanciero::with(['empresa', 'categoria', 'cliente', 'proveedor'])
                 ->select('movimientos_financieros.*');
 
             $this->aplicarFiltrosManuales($query, $request);
@@ -393,7 +385,6 @@ class FinanzasController extends Controller
     private function dataTableManualesPendientes(string $tipo, ?int $empresaId)
     {
         $query = MovimientoFinanciero::with(['empresa', 'categoria', 'cliente', 'proveedor'])
-            ->whereNull('movimientos_financieros.comprobante_id')
             ->where('movimientos_financieros.tipo', $tipo)
             ->whereIn('movimientos_financieros.estado_pago', ['pendiente', 'parcial'])
             ->when($empresaId, fn ($q) => $q->where('movimientos_financieros.empresa_id', $empresaId))
@@ -458,7 +449,6 @@ class FinanzasController extends Controller
             'tipo' => 'required|in:ingreso,egreso',
             'empresa_id' => 'required|exists:empresas,id',
             'categoria_id' => 'required|exists:categorias_financieras,id',
-            'subcategoria_id' => 'nullable|exists:subcategorias_financieras,id',
             'concepto' => 'required|string|max:255',
             'monto' => 'required|numeric|min:0.01',
             'estado_pago' => 'required|in:pendiente,pagado',
@@ -480,18 +470,6 @@ class FinanzasController extends Controller
             ]);
         }
 
-        if (! empty($data['subcategoria_id'])) {
-            $pertenece = SubcategoriaFinanciera::where('id', $data['subcategoria_id'])
-                ->where('categoria_id', $categoria->id)
-                ->exists();
-
-            if (! $pertenece) {
-                throw ValidationException::withMessages([
-                    'subcategoria_id' => 'La subcategoría no pertenece a la categoría seleccionada.',
-                ]);
-            }
-        }
-
         return $data;
     }
 
@@ -505,7 +483,6 @@ class FinanzasController extends Controller
             'fecha' => $data['fecha'],
             'tipo' => $data['tipo'],
             'categoria_id' => $data['categoria_id'],
-            'subcategoria_id' => $data['subcategoria_id'] ?? null,
             'concepto' => $data['concepto'],
             'monto' => $data['monto'],
             'estado_pago' => $data['estado_pago'],
@@ -532,7 +509,6 @@ class FinanzasController extends Controller
                 ['usuario_id' => Auth::id() ?: 1]
             ));
 
-            $this->crearAsientoMovimiento($movimiento);
             DB::commit();
 
             return response()->json([
@@ -558,7 +534,7 @@ class FinanzasController extends Controller
         DB::beginTransaction();
 
         try {
-            $movimiento = MovimientoFinanciero::whereNull('comprobante_id')->findOrFail($id);
+            $movimiento = MovimientoFinanciero::findOrFail($id);
 
             if ($movimiento->estado_pago === 'parcial') {
                 throw ValidationException::withMessages([
@@ -574,7 +550,6 @@ class FinanzasController extends Controller
             $data = $this->validarMovimientoManual($request);
             $movimiento->update($this->datosMovimientoManual($data, $request->input('fecha_pago')));
 
-            $this->crearAsientoMovimiento($movimiento->fresh());
             DB::commit();
 
             return response()->json([
@@ -597,8 +572,7 @@ class FinanzasController extends Controller
 
     public function showMovement($id)
     {
-        $movimiento = MovimientoFinanciero::with(['empresa', 'categoria', 'subcategoria', 'cliente', 'proveedor', 'usuario'])
-            ->whereNull('comprobante_id')
+        $movimiento = MovimientoFinanciero::with(['empresa', 'categoria', 'cliente', 'proveedor', 'usuario'])
             ->findOrFail($id);
 
         $entidad = $movimiento->entidad;
@@ -611,8 +585,6 @@ class FinanzasController extends Controller
             'tipo' => $movimiento->tipo,
             'categoria_id' => $movimiento->categoria_id,
             'categoria' => $movimiento->categoria->nombre ?? '-',
-            'subcategoria_id' => $movimiento->subcategoria_id,
-            'subcategoria' => $movimiento->subcategoria->nombre ?? null,
             'concepto' => $movimiento->concepto,
             'monto' => (float) $movimiento->monto,
             'monto_pagado' => (float) $movimiento->monto_pagado,
@@ -644,7 +616,7 @@ class FinanzasController extends Controller
         DB::beginTransaction();
 
         try {
-            $movimiento = MovimientoFinanciero::whereNull('comprobante_id')->lockForUpdate()->findOrFail($id);
+            $movimiento = MovimientoFinanciero::lockForUpdate()->findOrFail($id);
 
             if ($movimiento->estado_pago === 'anulado') {
                 throw ValidationException::withMessages(['movimiento' => 'El movimiento está anulado.']);
@@ -670,7 +642,6 @@ class FinanzasController extends Controller
                 $movimiento->registrarPagoParcial($monto, $fecha, $request->metodo_pago);
             }
 
-            $this->registrarAsientoPago($movimiento, $monto, $request->metodo_pago);
             DB::commit();
 
             return response()->json([
@@ -700,7 +671,7 @@ class FinanzasController extends Controller
         DB::beginTransaction();
 
         try {
-            $movimiento = MovimientoFinanciero::whereNull('comprobante_id')->lockForUpdate()->findOrFail($id);
+            $movimiento = MovimientoFinanciero::lockForUpdate()->findOrFail($id);
 
             if ($movimiento->estado_pago === 'anulado') {
                 throw ValidationException::withMessages(['movimiento' => 'El movimiento ya está anulado.']);
@@ -714,7 +685,6 @@ class FinanzasController extends Controller
                 'monto_pendiente' => 0,
             ]);
 
-            $this->eliminarAsientosMovimiento((int) $movimiento->id);
             DB::commit();
 
             return response()->json([
@@ -862,16 +832,6 @@ class FinanzasController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function getSubcategorias($categoriaId)
-    {
-        $subcategorias = SubcategoriaFinanciera::where('categoria_id', $categoriaId)
-            ->where('activo', true)
-            ->orderBy('orden')
-            ->get();
-
-        return response()->json($subcategorias);
-    }
-
     public function getEntidades(Request $request)
     {
         $tipo = $request->get('tipo');
@@ -905,145 +865,5 @@ class FinanzasController extends Controller
             });
 
         return response()->json($entidades);
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Asientos contables automáticos de movimientos manuales
-    |--------------------------------------------------------------------------
-    */
-
-    private function crearAsientoMovimiento(MovimientoFinanciero $movimiento): void
-    {
-        if (! $movimiento->empresa_id) {
-            throw new \RuntimeException('El movimiento no tiene empresa asignada.');
-        }
-
-        $this->eliminarAsientosMovimiento((int) $movimiento->id);
-
-        $categoria = $movimiento->categoria;
-        if (! $categoria) {
-            throw new \RuntimeException('La categoría financiera del movimiento no existe.');
-        }
-
-        $cuentaCategoriaId = $this->resolverCuentaCategoria($categoria);
-        if (! $cuentaCategoriaId) {
-            throw new \RuntimeException('La categoría no tiene una cuenta contable configurada.');
-        }
-
-        $pendiente = in_array($movimiento->estado_pago, ['pendiente', 'parcial'], true);
-        $cuentaCaja = $this->cuentaIdPorCodigo($this->cuentaCajaCodigo($movimiento->metodo_pago));
-
-        if ($movimiento->tipo === 'ingreso') {
-            $cuentaDebe = $pendiente ? $this->cuentaIdPorCodigo('12') : $cuentaCaja;
-            $detalles = [
-                ['cuenta_id_directo' => $cuentaDebe, 'debe' => $movimiento->monto, 'haber' => 0, 'nota' => $pendiente ? 'Cuentas por cobrar' : 'Ingreso a caja/bancos'],
-                ['cuenta_id_directo' => $cuentaCategoriaId, 'debe' => 0, 'haber' => $movimiento->monto, 'nota' => $movimiento->concepto],
-            ];
-        } else {
-            $cuentaHaber = $pendiente ? $this->cuentaIdPorCodigo('42') : $cuentaCaja;
-            $detalles = [
-                ['cuenta_id_directo' => $cuentaCategoriaId, 'debe' => $movimiento->monto, 'haber' => 0, 'nota' => $movimiento->concepto],
-                ['cuenta_id_directo' => $cuentaHaber, 'debe' => 0, 'haber' => $movimiento->monto, 'nota' => $pendiente ? 'Cuentas por pagar' : 'Salida de caja/bancos'],
-            ];
-        }
-
-        if (in_array(null, array_column($detalles, 'cuenta_id_directo'), true)) {
-            throw new \RuntimeException('Falta configurar cuentas contables base (10/104/12/42).');
-        }
-
-        $this->accounting->createAsiento(
-            $movimiento->empresa_id,
-            $movimiento->fecha,
-            ($movimiento->tipo === 'ingreso' ? 'Ingreso' : 'Gasto').' manual: '.$movimiento->concepto,
-            $detalles,
-            'Finanzas',
-            $movimiento->id,
-            null,
-            $movimiento->usuario_id ?? Auth::id() ?? 1
-        );
-    }
-
-    private function registrarAsientoPago(MovimientoFinanciero $movimiento, float $monto, ?string $metodoPago): void
-    {
-        if ($monto <= 0) {
-            return;
-        }
-
-        $cuentaCaja = $this->cuentaIdPorCodigo($this->cuentaCajaCodigo($metodoPago));
-
-        if ($movimiento->tipo === 'ingreso') {
-            $detalles = [
-                ['cuenta_id_directo' => $cuentaCaja, 'debe' => $monto, 'haber' => 0, 'nota' => 'Cobro a cliente'],
-                ['cuenta_id_directo' => $this->cuentaIdPorCodigo('12'), 'debe' => 0, 'haber' => $monto, 'nota' => $movimiento->concepto],
-            ];
-            $glosa = 'Cobro mov #'.$movimiento->id.' - '.$movimiento->concepto;
-        } else {
-            $detalles = [
-                ['cuenta_id_directo' => $this->cuentaIdPorCodigo('42'), 'debe' => $monto, 'haber' => 0, 'nota' => $movimiento->concepto],
-                ['cuenta_id_directo' => $cuentaCaja, 'debe' => 0, 'haber' => $monto, 'nota' => 'Pago a proveedor'],
-            ];
-            $glosa = 'Pago mov #'.$movimiento->id.' - '.$movimiento->concepto;
-        }
-
-        if (in_array(null, array_column($detalles, 'cuenta_id_directo'), true)) {
-            \Log::warning('Finanzas: no se generó asiento de pago por cuentas contables faltantes', ['movimiento_id' => $movimiento->id]);
-
-            return;
-        }
-
-        $this->accounting->createAsiento(
-            $movimiento->empresa_id,
-            $movimiento->fecha_pago ?: now()->toDateString(),
-            $glosa,
-            $detalles,
-            'FinanzasPago',
-            $movimiento->id,
-            null,
-            Auth::id() ?? 1
-        );
-    }
-
-    private function eliminarAsientosMovimiento(int $movimientoId): void
-    {
-        $ids = ContAsiento::whereIn('referencia_tipo', ['Finanzas', 'FinanzasPago'])
-            ->where('referencia_id', $movimientoId)
-            ->pluck('id');
-
-        if ($ids->isNotEmpty()) {
-            ContAsientoDetalle::whereIn('asiento_id', $ids)->delete();
-            ContAsiento::whereIn('id', $ids)->delete();
-        }
-    }
-
-    private function resolverCuentaCategoria(CategoriaFinanciera $categoria): ?int
-    {
-        if ($categoria->cont_cuenta_id) {
-            return (int) $categoria->cont_cuenta_id;
-        }
-
-        $codigo = $categoria->tipo === 'ingreso' ? '70' : match ($categoria->tipo_gasto_ref) {
-            'personal' => '62',
-            'servicios' => '63',
-            default => '63',
-        };
-
-        return $this->cuentaIdPorCodigo($codigo);
-    }
-
-    private function cuentaIdPorCodigo(string $codigo): ?int
-    {
-        $id = ContCuenta::where('codigo', $codigo)->value('id');
-
-        return $id ? (int) $id : null;
-    }
-
-    private function cuentaCajaCodigo(?string $metodoPago): string
-    {
-        if (! $metodoPago || $metodoPago === 'efectivo') {
-            return '10';
-        }
-
-        return '104';
     }
 }

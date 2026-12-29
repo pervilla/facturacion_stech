@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * Fuente única de los indicadores financieros para una pyme:
  * - Ventas: comprobantes de venta vigentes (sin copiarlos).
  * - Compras: comprobantes de compra vigentes.
- * - Gastos / otros ingresos: movimientos manuales (comprobante_id NULL).
+ * - Gastos / otros ingresos: movimientos manuales (movimientos_financieros).
  * - Cobros / pagos a crédito: tabla finanzas_pagos.
  */
 class FinanzasService
@@ -43,7 +43,6 @@ class FinanzasService
     public function movimientosManualesQuery(?int $empresaId = null, ?string $tipo = null, bool $incluirAnulados = false): Builder
     {
         return MovimientoFinanciero::query()
-            ->whereNull('movimientos_financieros.comprobante_id')
             ->when(! $incluirAnulados, fn ($q) => $q->where('movimientos_financieros.estado_pago', '!=', 'anulado'))
             ->when($empresaId, fn ($q) => $q->where('movimientos_financieros.empresa_id', $empresaId))
             ->when($tipo, fn ($q) => $q->where('movimientos_financieros.tipo', $tipo));
@@ -103,7 +102,6 @@ class FinanzasService
 
         $pendiente = function (string $tipo) use ($empresaId): float {
             return (float) MovimientoFinanciero::query()
-                ->whereNull('comprobante_id')
                 ->where('tipo', $tipo)
                 ->whereIn('estado_pago', ['pendiente', 'parcial'])
                 ->when($empresaId, fn ($q) => $q->where('empresa_id', $empresaId))
@@ -282,7 +280,6 @@ class FinanzasService
         $enSieteDias = now()->addDays(7)->toDateString();
 
         $manualBase = MovimientoFinanciero::query()
-            ->whereNull('comprobante_id')
             ->where('tipo', $tipo)
             ->whereIn('estado_pago', ['pendiente', 'parcial'])
             ->when($empresaId, fn ($q) => $q->where('empresa_id', $empresaId));
@@ -313,7 +310,6 @@ class FinanzasService
             ->sum('monto');
 
         $manualMes = (float) MovimientoFinanciero::query()
-            ->whereNull('comprobante_id')
             ->where('tipo', $tipo)
             ->where('estado_pago', 'pagado')
             ->when($empresaId, fn ($q) => $q->where('empresa_id', $empresaId))
@@ -416,7 +412,6 @@ class FinanzasService
             ->first();
 
         $manual = MovimientoFinanciero::query()
-            ->whereNull('comprobante_id')
             ->selectRaw('MIN(YEAR(fecha)) as min_y, MAX(YEAR(fecha)) as max_y')
             ->first();
 

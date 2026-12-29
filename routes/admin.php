@@ -461,20 +461,11 @@ Route::group(['middleware' => ['auth', 'role:admin']], function () {
         Route::post('finanzas/movimientos/{id}/anular', 'anularMovimiento')->name('admin.finanzas.movimientos.anular');
         Route::post('finanzas/comprobantes/{id}/pago', 'registrarPagoComprobante')->name('admin.finanzas.comprobantes.pago');
         Route::get('finanzas/resumen-cuentas', 'resumenCuentas')->name('admin.finanzas.resumen-cuentas');
-        Route::get('finanzas/subcategorias/{categoria}', 'getSubcategorias')->name('admin.finanzas.subcategorias');
         Route::get('finanzas/entidades', 'getEntidades')->name('admin.finanzas.entidades');
         Route::get('finanzas/cuentas-por-pagar', 'cuentasPorPagar')->name('admin.finanzas.cuentas-por-pagar');
         Route::get('finanzas/cuentas-por-cobrar', 'cuentasPorCobrar')->name('admin.finanzas.cuentas-por-cobrar');
         Route::get('finanzas/reportes', 'reportes')->name('admin.finanzas.reportes');
-        Route::get('finanzas/importar', function () {
-            return redirect()->route('admin.finanzas')
-                ->with('info', 'Las ventas y compras ahora se muestran automáticamente en Finanzas. Ya no necesitas importarlas.');
-        })->name('admin.finanzas.importar');
     });
-
-    // Gastos Rápidos
-    Route::get('gastos/rapido', [App\Http\Controllers\Admin\GastoRapidoController::class, 'create'])->name('admin.gastos.rapido');
-    Route::post('gastos/rapido', [App\Http\Controllers\Admin\GastoRapidoController::class, 'store'])->name('admin.gastos.store');
 
     Route::get('compras', [ComprobantesController::class, 'index']);
     Route::post('compras/list', [ComprobantesController::class, 'list']);
@@ -502,9 +493,6 @@ Route::group(['middleware' => ['auth', 'role:admin']], function () {
         Route::get('reportes/produccion', 'produccion')->name('admin.reportes.produccion');
         Route::post('reportes/produccion/data', 'produccionData')->name('admin.reportes.produccion.data');
         Route::get('reportes/stock-consolidado', 'stockConsolidado')->name('admin.reportes.stock_consolidado');
-        Route::get('reportes/consolidado', function () {
-            return redirect()->route('admin.finanzas');
-        })->name('admin.reportes.consolidado');
     });
     Route::controller(CajaController::class)->group(function () {
         Route::get('caja/listado/{alm?}/{mes?}/{anio?}', 'listado')->name('admin.caja.listado');

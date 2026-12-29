@@ -17,12 +17,8 @@ class MovimientoFinanciero extends Model
         'fecha',
         'tipo',
         'categoria_id',
-        'subcategoria_id',
         'concepto',
         'monto',
-        'comprobante_id',
-        'import_fact_id',
-        'caja_movimiento_id',
         'proveedor_id',
         'cliente_id',
         'estado_pago',
@@ -57,16 +53,6 @@ class MovimientoFinanciero extends Model
     public function categoria()
     {
         return $this->belongsTo(CategoriaFinanciera::class, 'categoria_id');
-    }
-
-    public function subcategoria()
-    {
-        return $this->belongsTo(SubcategoriaFinanciera::class, 'subcategoria_id');
-    }
-
-    public function comprobante()
-    {
-        return $this->belongsTo(Comprobante::class, 'comprobante_id');
     }
 
     public function cliente()

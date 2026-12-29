@@ -4,14 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\CategoriaFinanciera;
 use App\Models\Comprobante;
-use App\Models\ContAsiento;
-use App\Models\ContAsientoDetalle;
-use App\Models\ContCuenta;
 use App\Models\Empresa;
 use App\Models\EntidadComercial;
 use App\Models\FinanzasPago;
 use App\Models\MovimientoFinanciero;
-use App\Observers\ComprobanteObserver;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -19,7 +15,6 @@ class FinanzasModuleTest extends TestCase
 {
     use DatabaseTransactions;
 
-    private array $cuentas = [];
     private array $categorias = [];
     private Empresa $empresa;
 
@@ -27,48 +22,24 @@ class FinanzasModuleTest extends TestCase
     {
         parent::setUp();
 
-        foreach ([
-            ['10', 'Efectivo y Equivalentes', 'ACTIVO', 'DEUDORA'],
-            ['104', 'Bancos / Cuentas Corrientes', 'ACTIVO', 'DEUDORA'],
-            ['12', 'Cuentas por Cobrar Comerciales', 'ACTIVO', 'DEUDORA'],
-            ['42', 'Cuentas por Pagar Comerciales', 'PASIVO', 'ACREEDORA'],
-            ['60', 'Compras de Insumos / Mercadería', 'GASTO', 'DEUDORA'],
-            ['62', 'Gastos de Personal (Sueldos)', 'GASTO', 'DEUDORA'],
-            ['63', 'Gastos por Servicios (Luz, Alquiler)', 'GASTO', 'DEUDORA'],
-            ['70', 'Ingresos por Ventas', 'INGRESO', 'ACREEDORA'],
-        ] as $c) {
-            $this->cuentas[$c[0]] = ContCuenta::firstOrCreate(['codigo' => $c[0]], [
-                'nombre' => $c[1],
-                'tipo' => $c[2],
-                'naturaleza' => $c[3],
-            ])->id;
-        }
-
         $this->categorias['ventas'] = CategoriaFinanciera::create([
             'nombre' => 'Ventas POS',
             'tipo' => 'ingreso',
-            'cont_cuenta_id' => $this->cuentas['70'],
             'activo' => 1,
         ])->id;
         $this->categorias['compras'] = CategoriaFinanciera::create([
             'nombre' => 'Compras de Insumos',
             'tipo' => 'egreso',
-            'cont_cuenta_id' => $this->cuentas['60'],
-            'tipo_gasto_ref' => 'otros',
             'activo' => 1,
         ])->id;
         $this->categorias['personal'] = CategoriaFinanciera::create([
             'nombre' => 'Gastos de Personal',
             'tipo' => 'egreso',
-            'cont_cuenta_id' => $this->cuentas['62'],
-            'tipo_gasto_ref' => 'personal',
             'activo' => 1,
         ])->id;
         $this->categorias['servicios'] = CategoriaFinanciera::create([
             'nombre' => 'Gastos por Servicios',
             'tipo' => 'egreso',
-            'cont_cuenta_id' => $this->cuentas['63'],
-            'tipo_gasto_ref' => 'servicios',
             'activo' => 1,
         ])->id;
 
@@ -206,7 +177,6 @@ class FinanzasModuleTest extends TestCase
         $this->crearMovimiento(['categoria_id' => $this->categorias['ventas'], 'concepto' => 'Otro ingreso', 'tipo' => 'ingreso', 'monto' => 5, 'estado_pago' => 'pagado', 'fecha_pago' => $hoy]);
         $this->crearMovimiento(['concepto' => 'Anulado', 'monto' => 999, 'estado_pago' => 'anulado']);
 
-        $this->assertSame(0, MovimientoFinanciero::whereNotNull('comprobante_id')->count());
         $this->assertSame(3, MovimientoFinanciero::count()); // solo manuales
 
         $resp = $this->visitar($user, "finanzas?fecha_inicio={$hoy}&fecha_fin={$hoy}&empresa_id={$this->empresa->id}");
@@ -225,7 +195,6 @@ class FinanzasModuleTest extends TestCase
 
         // Los comprobantes siguen sin copiarse a movimientos_financieros
         $this->assertSame(3, MovimientoFinanciero::count());
-        $this->assertSame(0, MovimientoFinanciero::whereNotNull('comprobante_id')->count());
     }
 
     public function test_ventas_y_compras_listan_comprobantes_con_filtros_y_totales(): void
@@ -274,10 +243,9 @@ class FinanzasModuleTest extends TestCase
         $this->assertSame(1, (int) $respCompra->json('recordsFiltered'));
         $this->assertSame('GR01-813', $respCompra->json('data.0.documento'));
 
-        $this->assertSame(0, MovimientoFinanciero::whereNotNull('comprobante_id')->count());
     }
 
-    public function test_gastos_manuales_crean_actualizan_pagan_anulan_y_generan_asientos(): void
+    public function test_gastos_manuales_crean_actualizan_pagan_y_anulan(): void
     {
         $user = $this->usuarioAdmin();
         $hoy = now()->toDateString();
@@ -294,13 +262,8 @@ class FinanzasModuleTest extends TestCase
         ]);
         $resp->assertOk()->assertJsonPath('success', true);
         $mov = MovimientoFinanciero::findOrFail($resp->json('movimiento_id'));
-        $this->assertNull($mov->comprobante_id);
         $this->assertEquals(50.0, (float) $mov->monto_pendiente);
         $this->assertEquals(0.0, (float) $mov->monto_pagado);
-
-        $asiento = ContAsiento::where('referencia_tipo', 'Finanzas')->where('referencia_id', $mov->id)->firstOrFail();
-        $this->assertDatabaseHas('cont_asiento_detalles', ['asiento_id' => $asiento->id, 'cuenta_id' => $this->cuentas['63'], 'debe' => 50]);
-        $this->assertDatabaseHas('cont_asiento_detalles', ['asiento_id' => $asiento->id, 'cuenta_id' => $this->cuentas['42'], 'haber' => 50]);
 
         // Categoría de ingreso en un egreso -> 422
         $this->actingAs($user)->postJson($this->url('finanzas/movimientos'), [
@@ -309,7 +272,7 @@ class FinanzasModuleTest extends TestCase
             'monto' => 10, 'estado_pago' => 'pagado',
         ])->assertStatus(422)->assertJsonValidationErrors(['categoria_id']);
 
-        // Editar: cambia categoría y monto, regenera asiento
+        // Editar: cambia categoría y monto
         $this->actingAs($user)->putJson($this->url("finanzas/movimientos/{$mov->id}"), [
             'fecha' => $hoy,
             'tipo' => 'egreso',
@@ -323,11 +286,6 @@ class FinanzasModuleTest extends TestCase
         $mov->refresh();
         $this->assertSame('Planilla ajustada', $mov->concepto);
         $this->assertEquals(60.0, (float) $mov->monto_pendiente);
-        $this->assertSame(1, ContAsiento::where('referencia_tipo', 'Finanzas')->where('referencia_id', $mov->id)->count());
-        $asiento = ContAsiento::where('referencia_tipo', 'Finanzas')->where('referencia_id', $mov->id)->firstOrFail();
-        $this->assertDatabaseHas('cont_asiento_detalles', ['asiento_id' => $asiento->id, 'cuenta_id' => $this->cuentas['62'], 'debe' => 60]);
-        $this->assertDatabaseHas('cont_asiento_detalles', ['asiento_id' => $asiento->id, 'cuenta_id' => $this->cuentas['42'], 'haber' => 60]);
-
         // Pago parcial
         $this->actingAs($user)->postJson($this->url("finanzas/movimientos/{$mov->id}/pagar"), [
             'metodo_pago' => 'efectivo', 'monto_pago' => 20, 'fecha_pago' => $hoy,
@@ -336,10 +294,6 @@ class FinanzasModuleTest extends TestCase
         $this->assertSame('parcial', $mov->estado_pago);
         $this->assertEquals(20.0, (float) $mov->monto_pagado);
         $this->assertEquals(40.0, (float) $mov->monto_pendiente);
-
-        $pagoAsiento = ContAsiento::where('referencia_tipo', 'FinanzasPago')->where('referencia_id', $mov->id)->firstOrFail();
-        $this->assertDatabaseHas('cont_asiento_detalles', ['asiento_id' => $pagoAsiento->id, 'cuenta_id' => $this->cuentas['42'], 'debe' => 20]);
-        $this->assertDatabaseHas('cont_asiento_detalles', ['asiento_id' => $pagoAsiento->id, 'cuenta_id' => $this->cuentas['10'], 'haber' => 20]);
 
         // Editar movimiento con pago parcial -> rechazado
         $this->actingAs($user)->putJson($this->url("finanzas/movimientos/{$mov->id}"), [
@@ -355,17 +309,13 @@ class FinanzasModuleTest extends TestCase
         $mov->refresh();
         $this->assertSame('pagado', $mov->estado_pago);
         $this->assertEquals(0.0, (float) $mov->monto_pendiente);
-        $this->assertSame(2, ContAsiento::where('referencia_tipo', 'FinanzasPago')->where('referencia_id', $mov->id)->count());
 
-        // Anular: deja de contar y elimina sus asientos automáticos
+        // Anular: deja de contar en reportes y cuentas
         $this->actingAs($user)->postJson($this->url("finanzas/movimientos/{$mov->id}/anular"))
             ->assertOk()->assertJsonPath('success', true);
         $this->assertSame('anulado', $mov->fresh()->estado_pago);
-        $this->assertSame(0, ContAsiento::whereIn('referencia_tipo', ['Finanzas', 'FinanzasPago'])->where('referencia_id', $mov->id)->count());
 
-        // El listado manual excluye movimientos ligados a comprobantes
-        $comp = $this->crearComprobante(['serie' => 'F001', 'numero' => 821]);
-        $this->crearMovimiento(['comprobante_id' => $comp->id, 'concepto' => 'Copia oculta', 'estado_pago' => 'pagado']);
+        // Listado de movimientos manuales
         $this->crearMovimiento(['concepto' => 'Manual visible', 'estado_pago' => 'pagado']);
 
         $columns = [
@@ -384,7 +334,6 @@ class FinanzasModuleTest extends TestCase
         $conceptos = collect($dt->json('data'))->pluck('concepto')->all();
         $this->assertContains('Manual visible', $conceptos);
         $this->assertContains('Planilla ajustada', $conceptos);
-        $this->assertNotContains('Copia oculta', $conceptos);
     }
 
     public function test_cuentas_por_cobrar_y_pagar_con_credito_y_manuales(): void
@@ -516,88 +465,5 @@ class FinanzasModuleTest extends TestCase
                     && in_array('Gastos por Servicios', $nombres, true)
                     && abs(array_sum($totales) - 200) < 0.01;
             });
-    }
-
-    public function test_importar_redirige_al_resumen_sin_crear_datos(): void
-    {
-        $user = $this->usuarioAdmin();
-
-        $this->visitar($user, 'finanzas/importar')
-            ->assertRedirect(route('admin.finanzas'))
-            ->assertSessionHas('info');
-
-        $this->assertSame(0, MovimientoFinanciero::count());
-    }
-
-    public function test_observer_solo_genera_asiento_y_no_copia_movimientos(): void
-    {
-        $user = $this->usuarioAdmin();
-        Comprobante::observe(ComprobanteObserver::class);
-        $cliente = $this->crearCliente();
-
-        $comprobante = Comprobante::factory()->create([
-            'empresa_id' => $this->empresa->id,
-            'cliente_id' => $cliente->id,
-            'tipo_documento_id' => 1,
-            'serie' => 'F001',
-            'numero' => 851,
-            'fecha_de_emision' => now()->toDateString(),
-            'total_a_pagar' => 118,
-            'condicion_venta' => 'CONTADO',
-            'empleado_insert' => $user->id,
-        ]);
-
-        $this->assertSame(0, MovimientoFinanciero::where('comprobante_id', $comprobante->id)->count());
-        $this->assertSame(1, ContAsiento::where('comprobante_id', $comprobante->id)->count());
-
-        $comprobante->update(['total_a_pagar' => 177]);
-        $this->assertSame(1, ContAsiento::where('comprobante_id', $comprobante->id)->count());
-        $asiento = ContAsiento::where('comprobante_id', $comprobante->id)->firstOrFail();
-        $this->assertSame(177.0, (float) ContAsientoDetalle::where('asiento_id', $asiento->id)->sum('debe'));
-
-        $comprobante->update(['anulado' => 1]);
-        $this->assertSame(0, ContAsiento::where('comprobante_id', $comprobante->id)->count());
-
-        $intercompany = $this->crearComprobante([
-            'serie' => 'F001', 'numero' => 852, 'total_a_pagar' => 83.13,
-            'condicion_venta' => 'CREDITO', 'observaciones' => 'VENTA INTER-COMPANY: Traslado #999',
-            'empleado_insert' => $user->id,
-        ]);
-        $this->assertSame(0, ContAsiento::where('comprobante_id', $intercompany->id)->count());
-        $this->assertSame(0, MovimientoFinanciero::where('comprobante_id', $intercompany->id)->count());
-    }
-
-    public function test_gasto_rapido_crea_movimiento_manual_y_asiento_contable(): void
-    {
-        $user = $this->usuarioAdmin();
-
-        $resp = $this->actingAs($user)->post($this->url('gastos/rapido'), [
-            'empresa_id' => $this->empresa->id,
-            'categoria_id' => $this->categorias['servicios'],
-            'fecha' => now()->toDateString(),
-            'monto' => 80,
-            'concepto' => 'Alquiler local',
-            'tipo_gasto' => 'servicios',
-        ]);
-
-        $resp->assertRedirect(route('admin.finanzas'));
-        $mov = MovimientoFinanciero::where('concepto', 'Alquiler local')->firstOrFail();
-        $this->assertNull($mov->comprobante_id);
-        $this->assertSame('egreso', $mov->tipo);
-        $this->assertSame('pagado', $mov->estado_pago);
-
-        $asiento = ContAsiento::where('referencia_tipo', 'Finanzas')->where('referencia_id', $mov->id)->firstOrFail();
-        $this->assertDatabaseHas('cont_asiento_detalles', ['asiento_id' => $asiento->id, 'cuenta_id' => $this->cuentas['63'], 'debe' => 80]);
-        $this->assertDatabaseHas('cont_asiento_detalles', ['asiento_id' => $asiento->id, 'cuenta_id' => $this->cuentas['10'], 'haber' => 80]);
-
-        // Categoría de ingreso en gasto rápido -> rechazada
-        $this->actingAs($user)->post($this->url('gastos/rapido'), [
-            'empresa_id' => $this->empresa->id,
-            'categoria_id' => $this->categorias['ventas'],
-            'fecha' => now()->toDateString(),
-            'monto' => 80,
-            'concepto' => 'Inválido',
-            'tipo_gasto' => 'servicios',
-        ])->assertSessionHasErrors('categoria_id');
     }
 }

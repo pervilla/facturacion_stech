@@ -16,10 +16,6 @@ use Illuminate\Support\Facades\DB;
 
 class TrasladoService
 {
-    public function __construct(private AccountingService $accounting)
-    {
-    }
-
     public function registrar(array $data, array $detalles): Traslado
     {
         return DB::transaction(function () use ($data, $detalles) {
@@ -259,7 +255,5 @@ class TrasladoService
             'total_exonerada' => $igvRate > 0 ? 0 : round($totalBase, 2),
             'total_igv' => round($totalIgv, 2),
         ]);
-
-        $this->accounting->registrarTrasladoIntercompany($traslado, $origen, $destino, round($totalGeneral, 2));
     }
 }
