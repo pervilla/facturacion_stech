@@ -74,7 +74,7 @@ CREATE TABLE `caja_chica_movimientos` (
   PRIMARY KEY (`id`),
   KEY `caja_chica_movimientos_caja_chica_id_foreign` (`caja_chica_id`),
   CONSTRAINT `caja_chica_movimientos_caja_chica_id_foreign` FOREIGN KEY (`caja_chica_id`) REFERENCES `caja_chica` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `caja_motivos`;
 CREATE TABLE `caja_motivos` (
@@ -109,7 +109,7 @@ CREATE TABLE `cajas` (
   `CAJ_ESTADO` tinyint(4) DEFAULT NULL,
   PRIMARY KEY (`CAJ_NRO`),
   UNIQUE KEY `CAJ_NRO` (`CAJ_NRO`)
-) ENGINE=InnoDB AUTO_INCREMENT=143 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=144 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 DROP TABLE IF EXISTS `carrito`;
 CREATE TABLE `carrito` (
@@ -289,7 +289,7 @@ CREATE TABLE `comprobantes` (
   `fecha_delete` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `comprobante_serie_numero` (`serie`,`numero`,`tipo_documento_id`,`empresa_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=3226 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3232 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 DROP TABLE IF EXISTS `cont_asiento_detalles`;
 CREATE TABLE `cont_asiento_detalles` (
@@ -306,7 +306,7 @@ CREATE TABLE `cont_asiento_detalles` (
   KEY `cont_asiento_detalles_cuenta_id_foreign` (`cuenta_id`),
   CONSTRAINT `cont_asiento_detalles_asiento_id_foreign` FOREIGN KEY (`asiento_id`) REFERENCES `cont_asientos` (`id`) ON DELETE CASCADE,
   CONSTRAINT `cont_asiento_detalles_cuenta_id_foreign` FOREIGN KEY (`cuenta_id`) REFERENCES `cont_cuentas` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=89 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=93 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `cont_asientos`;
 CREATE TABLE `cont_asientos` (
@@ -321,7 +321,7 @@ CREATE TABLE `cont_asientos` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=45 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=47 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `cont_cuentas`;
 CREATE TABLE `cont_cuentas` (
@@ -463,6 +463,25 @@ CREATE TABLE `failed_jobs` (
   `failed_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `failed_jobs_uuid_unique` (`uuid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `finanzas_pagos`;
+CREATE TABLE `finanzas_pagos` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `empresa_id` int(10) unsigned DEFAULT NULL,
+  `comprobante_id` int(10) unsigned DEFAULT NULL,
+  `tipo` enum('ingreso','egreso') NOT NULL,
+  `monto` decimal(15,2) NOT NULL,
+  `fecha` date NOT NULL,
+  `metodo_pago` varchar(30) DEFAULT NULL,
+  `observacion` varchar(255) DEFAULT NULL,
+  `usuario_id` int(10) unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fin_pagos_comprobante_tipo_idx` (`comprobante_id`,`tipo`),
+  KEY `finanzas_pagos_empresa_id_index` (`empresa_id`),
+  KEY `finanzas_pagos_comprobante_id_index` (`comprobante_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `grupos_clientes`;
@@ -618,7 +637,7 @@ CREATE TABLE `items` (
   `eliminado` tinyint(4) DEFAULT 0,
   `descuento` decimal(11,2) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=1408 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1414 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 DROP TABLE IF EXISTS `jobs`;
 CREATE TABLE `jobs` (
@@ -658,7 +677,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) NOT NULL,
   `batch` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=68 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=73 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `model_has_permissions`;
 CREATE TABLE `model_has_permissions` (
@@ -718,6 +737,7 @@ CREATE TABLE `movimientos_financieros` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `mov_fin_comprobante_unique` (`comprobante_id`),
   KEY `movimientos_financieros_categoria_id_foreign` (`categoria_id`),
   KEY `movimientos_financieros_subcategoria_id_foreign` (`subcategoria_id`),
   KEY `movimientos_financieros_fecha_tipo_index` (`fecha`,`tipo`),
@@ -728,7 +748,7 @@ CREATE TABLE `movimientos_financieros` (
   KEY `movimientos_financieros_entidad_comercial_id_index` (`entidad_comercial_id`),
   CONSTRAINT `movimientos_financieros_categoria_id_foreign` FOREIGN KEY (`categoria_id`) REFERENCES `categorias_financieras` (`id`),
   CONSTRAINT `movimientos_financieros_subcategoria_id_foreign` FOREIGN KEY (`subcategoria_id`) REFERENCES `subcategorias_financieras` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=56 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=58 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `notifications`;
 CREATE TABLE `notifications` (
@@ -989,7 +1009,7 @@ CREATE TABLE `producto_unidades` (
   PRIMARY KEY (`prod_unidad_id`),
   KEY `prod_id` (`prod_id`),
   KEY `medida_id` (`medida_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=267 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=270 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 DROP TABLE IF EXISTS `productos`;
 CREATE TABLE `productos` (
@@ -1012,7 +1032,7 @@ CREATE TABLE `productos` (
   `updated_at` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`prod_id`),
   KEY `productos_prod_padre_id_index` (`prod_padre_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=220 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=221 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 DROP TABLE IF EXISTS `productos_ecommerce`;
 CREATE TABLE `productos_ecommerce` (
@@ -1071,7 +1091,7 @@ CREATE TABLE `receta_historial` (
   `usuario_id` bigint(20) unsigned DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `recetas`;
 CREATE TABLE `recetas` (
@@ -1238,7 +1258,7 @@ CREATE TABLE `traslado_detalles` (
   PRIMARY KEY (`id`),
   KEY `traslado_detalles_traslado_id_foreign` (`traslado_id`),
   CONSTRAINT `traslado_detalles_traslado_id_foreign` FOREIGN KEY (`traslado_id`) REFERENCES `traslados` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=41 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=42 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `traslados`;
 CREATE TABLE `traslados` (
@@ -1252,7 +1272,7 @@ CREATE TABLE `traslados` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=38 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=39 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `unidades_servicio`;
 CREATE TABLE `unidades_servicio` (
@@ -1286,5 +1306,5 @@ CREATE TABLE `users` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `users_email_unique` (`email`)
-) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

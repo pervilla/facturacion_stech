@@ -375,13 +375,13 @@ return [
             'icon' => 'fas fa-fw fa-money-bill-wave',
             'role' => ['admin', 'vendedor'],
             'submenu' => [
-                ['text' => 'Cockpit Financiero', 'url' => 'admin/finanzas', 'icon' => 'fas fa-fw fa-tachometer-alt text-danger', 'label' => 'P&L', 'label_color' => 'secondary', 'can' => 'finanzas.ver'],
-                ['text' => 'Movimientos de Caja', 'url' => 'admin/finanzas/movimientos', 'icon' => 'fas fa-fw fa-exchange-alt text-success', 'can' => 'finanzas.ver'],
-                ['text' => 'Cuentas por Pagar', 'url' => 'admin/finanzas/cuentas-por-pagar', 'icon' => 'fas fa-fw fa-file-invoice-dollar text-danger', 'can' => 'finanzas.ver'],
+                ['text' => 'Resumen Financiero', 'url' => 'admin/finanzas', 'icon' => 'fas fa-fw fa-tachometer-alt text-danger', 'can' => 'finanzas.ver'],
+                ['text' => 'Ventas', 'url' => 'admin/finanzas/ventas', 'icon' => 'fas fa-fw fa-file-invoice-dollar text-success', 'can' => 'finanzas.ver'],
+                ['text' => 'Compras', 'url' => 'admin/finanzas/compras', 'icon' => 'fas fa-fw fa-shopping-cart text-warning', 'can' => 'finanzas.ver'],
+                ['text' => 'Gastos e Ingresos', 'url' => 'admin/finanzas/movimientos', 'icon' => 'fas fa-fw fa-exchange-alt text-danger', 'can' => 'finanzas.ver'],
                 ['text' => 'Cuentas por Cobrar', 'url' => 'admin/finanzas/cuentas-por-cobrar', 'icon' => 'fas fa-fw fa-hand-holding-usd text-info', 'can' => 'finanzas.ver'],
+                ['text' => 'Cuentas por Pagar', 'url' => 'admin/finanzas/cuentas-por-pagar', 'icon' => 'fas fa-fw fa-file-invoice-dollar text-danger', 'can' => 'finanzas.ver'],
                 ['text' => 'Reportes Financieros', 'url' => 'admin/finanzas/reportes', 'icon' => 'fas fa-fw fa-chart-bar text-info', 'can' => 'finanzas.ver'],
-                ['text' => 'Importar a Finanzas', 'url' => 'admin/finanzas/importar', 'icon' => 'fas fa-fw fa-file-import text-secondary', 'can' => 'finanzas.ver'],
-                ['text' => 'Gasto Rápido', 'url' => 'admin/gastos/rapido', 'icon' => 'fas fa-fw fa-bolt text-warning', 'can' => 'finanzas.ver'],
                 ['text' => 'Caja Chica', 'url' => 'admin/caja-chica', 'icon' => 'fas fa-fw fa-coins text-warning', 'can' => 'finanzas.ver'],
                 ['text' => 'Caja de Ventas', 'icon' => 'fas fa-fw fa-cash-register text-success', 'can' => 'caja.ver', 'submenu' => [
                     ['text' => 'Ingreso Caja', 'url' => 'admin/caja/ingreso', 'icon' => 'fas fa-fw fa-plus-circle text-success'],

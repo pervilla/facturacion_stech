@@ -54,6 +54,35 @@
                         </button>
                     </div>
                 </div>
+                @php
+                    $condicionActual = strtoupper(trim((string) $comprobante->condicion_venta)) === 'CREDITO' ? 'CREDITO' : 'CONTADO';
+                    $diasActuales = ($comprobante->fecha_de_emision && $comprobante->fecha_de_vencimiento)
+                        ? max(0, (int) $comprobante->fecha_de_emision->diffInDays($comprobante->fecha_de_vencimiento, false))
+                        : 30;
+                @endphp
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-group mb-0">
+                            <label>Condición de pago</label>
+                            <select id="condicion_venta" class="form-control">
+                                <option value="CONTADO" {{ $condicionActual === 'CONTADO' ? 'selected' : '' }}>Contado</option>
+                                <option value="CREDITO" {{ $condicionActual === 'CREDITO' ? 'selected' : '' }}>Crédito</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4 credito-compra-campo" style="{{ $condicionActual === 'CREDITO' ? '' : 'display:none' }}">
+                        <div class="form-group mb-0">
+                            <label>Días de crédito</label>
+                            <input type="number" id="dias_credito" class="form-control" min="0" max="365" value="{{ $diasActuales }}">
+                        </div>
+                    </div>
+                    <div class="col-md-4 credito-compra-campo" style="{{ $condicionActual === 'CREDITO' ? '' : 'display:none' }}">
+                        <div class="form-group mb-0">
+                            <label>Fecha de vencimiento</label>
+                            <input type="date" id="fecha_vencimiento" class="form-control" value="{{ $comprobante->fecha_de_vencimiento ? $comprobante->fecha_de_vencimiento->format('Y-m-d') : '' }}">
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -185,6 +214,10 @@ $(document).ready(function() {
     });
 
     $('#btnGuardar').click(function() { guardarCambios(); });
+
+    $('#condicion_venta').on('change', actualizarCreditoCompra);
+    $('#dias_credito').on('input change', actualizarCreditoCompra);
+    $('#fecha').on('change', actualizarCreditoCompra);
 
     $(document).on('click', '.producto-item', function() {
         var prodId = parseInt($(this).data('id'));
@@ -350,6 +383,26 @@ function actualizarTotales() {
     $('#contadorItems').text(items.length + ' items');
 }
 
+function actualizarCreditoCompra() {
+    var esCredito = $('#condicion_venta').val() === 'CREDITO';
+    $('.credito-compra-campo').toggle(esCredito);
+    if (!esCredito) {
+        $('#fecha_vencimiento').val('');
+        return;
+    }
+    var base = $('#fecha').val();
+    if (!base) return;
+    var dias = parseInt($('#dias_credito').val() || '0', 10) || 0;
+    var partes = base.split('-').map(Number);
+    var fecha = new Date(partes[0], partes[1] - 1, partes[2]);
+    if (isNaN(fecha.getTime())) return;
+    fecha.setDate(fecha.getDate() + dias);
+    var y = fecha.getFullYear();
+    var m = String(fecha.getMonth() + 1).padStart(2, '0');
+    var d = String(fecha.getDate()).padStart(2, '0');
+    $('#fecha_vencimiento').val(y + '-' + m + '-' + d);
+}
+
 function guardarCambios() {
     if (items.length === 0) { toastr.warning('Agregue al menos un producto'); return; }
 
@@ -372,6 +425,9 @@ function guardarCambios() {
                 proveedor_id: $('#proveedorId').val(),
                 fecha: $('#fecha').val(),
                 nro_comprobante: $('#nroComprobante').val(),
+                condicion_venta: $('#condicion_venta').val(),
+                dias_credito: $('#dias_credito').val(),
+                fecha_vencimiento: $('#fecha_vencimiento').val(),
                 items: items.map(function(it) {
                     return {
                         producto_id: it.producto_id,

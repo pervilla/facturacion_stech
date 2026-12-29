@@ -43,6 +43,18 @@
                     <dt class="col-sm-5">Fecha</dt>
                     <dd class="col-sm-7">{{ \Carbon\Carbon::parse($comprobante->fecha_de_emision)->format('d/m/Y') }}</dd>
 
+                    <dt class="col-sm-5">Condición</dt>
+                    <dd class="col-sm-7">
+                        <span class="badge badge-{{ $comprobante->esAlCredito() ? 'warning' : 'success' }}">
+                            {{ $comprobante->esAlCredito() ? 'Crédito' : 'Contado' }}
+                        </span>
+                    </dd>
+
+                    @if ($comprobante->esAlCredito())
+                        <dt class="col-sm-5">Vencimiento</dt>
+                        <dd class="col-sm-7">{{ $comprobante->fecha_de_vencimiento ? $comprobante->fecha_de_vencimiento->format('d/m/Y') : '—' }}</dd>
+                    @endif
+
                     <dt class="col-sm-5">Observaciones</dt>
                     <dd class="col-sm-7">{{ $comprobante->observaciones ?? '—' }}</dd>
 

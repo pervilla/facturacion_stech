@@ -580,6 +580,26 @@
 
                             <div class="form-group">
                                 <div class="row">
+                                    <div class="col-12">
+                                        <label class="small text-muted mb-1">Condición de venta</label>
+                                        <select class="form-control form-control-sm" id="condicion_venta" name="condicion_venta">
+                                            <option value="CONTADO">Contado</option>
+                                            <option value="CREDITO">Crédito</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6 mt-2 credito-pos-campo" style="display:none;">
+                                        <label class="small text-muted mb-1">Días de crédito</label>
+                                        <input type="number" class="form-control form-control-sm" id="dias_credito" name="dias_credito" min="0" max="365" value="30">
+                                    </div>
+                                    <div class="col-6 mt-2 credito-pos-campo" style="display:none;">
+                                        <label class="small text-muted mb-1">Vencimiento</label>
+                                        <input type="date" class="form-control form-control-sm" id="fecha_vencimiento" name="fecha_vencimiento">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <div class="row">
                                     <div class="col-10">
                                         <div class="input-group">
                                             <div class="input-group-prepend">
@@ -1578,6 +1598,36 @@
                 autoclose: true
             }).datepicker("setDate", new Date());
 
+            // Condición de venta: Contado / Crédito y cálculo de vencimiento
+            function posCalcularVencimiento() {
+                if ($('#condicion_venta').val() !== 'CREDITO') return;
+                const picker = $('#fecha_emision').data('datepicker');
+                let base = picker ? picker.getFormattedDate('yyyy-mm-dd') : '';
+                if (!base) {
+                    const hoy = new Date();
+                    base = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+                }
+                const dias = parseInt($('#dias_credito').val() || '0', 10) || 0;
+                const partes = base.split('-').map(Number);
+                const fecha = new Date(partes[0], partes[1] - 1, partes[2]);
+                if (isNaN(fecha.getTime())) return;
+                fecha.setDate(fecha.getDate() + dias);
+                const y = fecha.getFullYear();
+                const m = String(fecha.getMonth() + 1).padStart(2, '0');
+                const d = String(fecha.getDate()).padStart(2, '0');
+                $('#fecha_vencimiento').val(y + '-' + m + '-' + d);
+            }
+
+            $('#condicion_venta').on('change', function () {
+                const esCredito = $(this).val() === 'CREDITO';
+                $('.credito-pos-campo').toggle(esCredito);
+                if (esCredito) posCalcularVencimiento();
+                else $('#fecha_vencimiento').val('');
+            });
+
+            $('#dias_credito').on('input change', posCalcularVencimiento);
+            $('#fecha_emision').on('changeDate change', posCalcularVencimiento);
+
             // Agregar indicador de estado de impresora
             if (!document.getElementById('print-status')) {
                 const statusBadge =
@@ -1741,6 +1791,9 @@
                         serie: $("#serie").val(),
                         numero: $("#numero").val(),
                         observaciones: $("#observaciones").val(),
+                        condicion_venta: $("#condicion_venta").val(),
+                        dias_credito: $("#dias_credito").val(),
+                        fecha_vencimiento: $("#fecha_vencimiento").val(),
                         detalle: getTableData()
                     },
                     success: function(response) {

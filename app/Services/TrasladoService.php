@@ -3,12 +3,10 @@
 namespace App\Services;
 
 use App\Models\Almacene;
-use App\Models\CategoriaFinanciera;
 use App\Models\Comprobante;
 use App\Models\Empresa;
 use App\Models\EntidadComercial;
 use App\Models\Item;
-use App\Models\MovimientoFinanciero;
 use App\Models\ProductoAlmacen;
 use App\Models\ProductoUnidad;
 use App\Models\Traslado;
@@ -260,21 +258,6 @@ class TrasladoService
             'total_gravada' => $igvRate > 0 ? round($totalBase, 2) : 0,
             'total_exonerada' => $igvRate > 0 ? 0 : round($totalBase, 2),
             'total_igv' => round($totalIgv, 2),
-        ]);
-
-        $cat = CategoriaFinanciera::where('tipo', 'ingreso')->first();
-
-        MovimientoFinanciero::create([
-            'empresa_id' => $origen->empresa_id,
-            'fecha' => $traslado->fecha,
-            'tipo' => 'ingreso',
-            'categoria_id' => $cat ? $cat->id : null,
-            'concepto' => 'Venta Inter-Company a '.$empresaDestino->empresa,
-            'monto' => round($totalGeneral, 2),
-            'cliente_id' => $clienteDestino->id,
-            'comprobante_id' => $comprobante->id,
-            'estado_pago' => 'pendiente',
-            'usuario_id' => Auth::id(),
         ]);
 
         $this->accounting->registrarTrasladoIntercompany($traslado, $origen, $destino, round($totalGeneral, 2));

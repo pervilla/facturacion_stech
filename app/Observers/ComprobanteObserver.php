@@ -3,10 +3,19 @@
 namespace App\Observers;
 
 use App\Models\Comprobante;
-use App\Models\MovimientoFinanciero;
+use App\Models\ContAsiento;
+use App\Models\ContAsientoDetalle;
 
+/**
+ * Mantiene el asiento contable automático (Venta/Compra) de cada comprobante.
+ * Los movimientos financieros NO se copian: Finanzas lee ventas y compras
+ * directamente desde `comprobantes`.
+ */
 class ComprobanteObserver
 {
+    private const TIPOS_VENTA = [1, 3, 100];
+    private const TIPOS_COMPRA = [103, 104];
+
     protected $accounting;
 
     public function __construct(\App\Services\AccountingService $accounting)
@@ -16,103 +25,90 @@ class ComprobanteObserver
 
     public function created(Comprobante $comprobante)
     {
-        // 1. Registrar Movimiento de Caja/Bancos (Simplificado)
-        if (! MovimientoFinanciero::where('comprobante_id', $comprobante->id)->exists()) {
-            $this->registrarMovimientoFinanciero($comprobante);
+        if (! $this->debeGestionar($comprobante)) {
+            return;
         }
 
-        // 2. Registrar Asiento Contable (Debe/Haber)
-        $this->registrarAsientoContable($comprobante);
+        $this->sincronizarAsiento($comprobante);
     }
 
     public function updated(Comprobante $comprobante)
     {
-        if ($comprobante->wasChanged(['total_a_pagar', 'estado_sunat', 'anulado'])) {
-            $this->actualizarMovimientoFinanciero($comprobante);
+        if (! $this->debeGestionar($comprobante)) {
+            return;
         }
+
+        if (! $comprobante->wasChanged(['total_a_pagar', 'anulado', 'eliminado'])) {
+            return;
+        }
+
+        $this->sincronizarAsiento($comprobante);
     }
 
-    private function registrarAsientoContable(Comprobante $comprobante)
+    private function debeGestionar(Comprobante $comprobante): bool
     {
-        try {
-            $tipoDoc = $comprobante->tipo_documento_id;
+        $tipo = (int) $comprobante->tipo_documento_id;
 
-            // Ventas
-            if ($tipoDoc == 1 || $tipoDoc == 3 || $tipoDoc == 100) {
-                $this->accounting->registrarVenta($comprobante);
+        if (! in_array($tipo, array_merge(self::TIPOS_VENTA, self::TIPOS_COMPRA), true)) {
+            return false;
+        }
+
+        if (strtoupper(trim((string) $comprobante->condicion_venta)) === 'TRASLADO') {
+            return false;
+        }
+
+        // La venta intercompany y su asiento los registra TrasladoService.
+        if (in_array($tipo, self::TIPOS_VENTA, true) && $comprobante->esVentaIntercompany()) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function sincronizarAsiento(Comprobante $comprobante): void
+    {
+        $esVenta = in_array((int) $comprobante->tipo_documento_id, self::TIPOS_VENTA, true);
+        $referencia = $esVenta ? 'Venta' : 'Compra';
+
+        if ((bool) $comprobante->anulado || (bool) $comprobante->eliminado || (float) $comprobante->total_a_pagar <= 0) {
+            $this->eliminarAsientoAuto((int) $comprobante->id, $referencia);
+
+            return;
+        }
+
+        $existente = ContAsiento::where('comprobante_id', $comprobante->id)
+            ->where('referencia_tipo', $referencia)
+            ->exists();
+
+        if ($existente) {
+            if (! $comprobante->wasChanged('total_a_pagar')) {
+                return;
             }
-            // Compras
-            elseif ($tipoDoc == 103 || $tipoDoc == 104) {
+            $this->eliminarAsientoAuto((int) $comprobante->id, $referencia);
+        }
+
+        try {
+            if ($esVenta) {
+                $this->accounting->registrarVenta($comprobante);
+            } else {
                 $this->accounting->registrarCompra($comprobante);
             }
-        } catch (\Exception $e) {
-            // Log error or handle gracefully
-            \Log::error('Error registrando asiento contable: '.$e->getMessage());
-        }
-    }
-
-    private function registrarMovimientoFinanciero(Comprobante $comprobante)
-    {
-        $tipoDoc = $comprobante->tipo_documento_id;
-
-        // Ventas (Factura, Boleta, Ticket)
-        if ($tipoDoc == 1 || $tipoDoc == 3 || $tipoDoc == 100) {
-            $this->crearMovimientoVenta($comprobante);
-        }
-        // Compras
-        elseif ($tipoDoc == 103 || $tipoDoc == 104) {
-            $this->crearMovimientoCompra($comprobante);
-        }
-    }
-
-    private function crearMovimientoVenta(Comprobante $comprobante)
-    {
-        // Buscar categoria adecuada por tipo
-        $cat = \App\Models\CategoriaFinanciera::where('tipo', 'ingreso')->first();
-
-        MovimientoFinanciero::create([
-            'empresa_id' => $comprobante->empresa_id,
-            'fecha' => $comprobante->fecha_de_emision,
-            'tipo' => 'ingreso',
-            'categoria_id' => $cat ? $cat->id : null,
-            'subcategoria_id' => null, // Dejar nulo si no hay subcategorias
-            'concepto' => "Venta {$comprobante->serie}-{$comprobante->numero}",
-            'monto' => $comprobante->total_a_pagar,
-            'cliente_id' => $comprobante->cliente_id,
-            'comprobante_id' => $comprobante->id,
-            'estado_pago' => $comprobante->anulado ? 'anulado' : 'pagado',
-            'usuario_id' => $comprobante->empleado_insert ?? 1,
-        ]);
-    }
-
-    private function crearMovimientoCompra(Comprobante $comprobante)
-    {
-        $cat = \App\Models\CategoriaFinanciera::where('tipo', 'egreso')->first();
-
-        MovimientoFinanciero::create([
-            'empresa_id' => $comprobante->empresa_id,
-            'fecha' => $comprobante->fecha_de_emision,
-            'tipo' => 'egreso',
-            'categoria_id' => $cat ? $cat->id : null,
-            'subcategoria_id' => null,
-            'concepto' => "Compra {$comprobante->serie}-{$comprobante->numero}",
-            'monto' => $comprobante->total_a_pagar,
-            'proveedor_id' => $comprobante->cliente_id,
-            'comprobante_id' => $comprobante->id,
-            'estado_pago' => $comprobante->anulado ? 'anulado' : 'pagado',
-            'usuario_id' => $comprobante->empleado_insert ?? 1,
-        ]);
-    }
-
-    private function actualizarMovimientoFinanciero(Comprobante $comprobante)
-    {
-        $movimiento = MovimientoFinanciero::where('comprobante_id', $comprobante->id)->first();
-
-        if ($movimiento) {
-            $movimiento->update([
-                'monto' => $comprobante->total_a_pagar,
-                'estado_pago' => $comprobante->anulado ? 'anulado' : 'pagado',
+        } catch (\Throwable $e) {
+            \Log::error('Error registrando asiento contable: '.$e->getMessage(), [
+                'comprobante_id' => $comprobante->id,
             ]);
+        }
+    }
+
+    private function eliminarAsientoAuto(int $comprobanteId, string $referencia): void
+    {
+        $ids = ContAsiento::where('comprobante_id', $comprobanteId)
+            ->where('referencia_tipo', $referencia)
+            ->pluck('id');
+
+        if ($ids->isNotEmpty()) {
+            ContAsientoDetalle::whereIn('asiento_id', $ids)->delete();
+            ContAsiento::whereIn('id', $ids)->delete();
         }
     }
 }

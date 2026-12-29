@@ -451,21 +451,24 @@ Route::group(['middleware' => ['auth', 'role:admin']], function () {
     // Rutas del Sistema Financiero
     Route::controller(FinanzasController::class)->group(function () {
         Route::get('finanzas', 'index')->name('admin.finanzas');
+        Route::get('finanzas/ventas', 'ventas')->name('admin.finanzas.ventas');
+        Route::get('finanzas/compras', 'compras')->name('admin.finanzas.compras');
         Route::get('finanzas/movimientos', 'movimientos')->name('admin.finanzas.movimientos');
         Route::post('finanzas/movimientos', 'store')->name('admin.finanzas.store');
         Route::get('finanzas/movimientos/{id}', 'showMovement')->name('admin.finanzas.movimientos.show');
         Route::put('finanzas/movimientos/{id}', 'update')->name('admin.finanzas.movimientos.update');
         Route::post('finanzas/movimientos/{id}/pagar', 'marcarPagado')->name('admin.finanzas.marcar-pagado');
-        Route::post('finanzas/pago-masivo', 'pagoMasivo')->name('admin.finanzas.pago-masivo');
+        Route::post('finanzas/movimientos/{id}/anular', 'anularMovimiento')->name('admin.finanzas.movimientos.anular');
+        Route::post('finanzas/comprobantes/{id}/pago', 'registrarPagoComprobante')->name('admin.finanzas.comprobantes.pago');
         Route::get('finanzas/resumen-cuentas', 'resumenCuentas')->name('admin.finanzas.resumen-cuentas');
         Route::get('finanzas/subcategorias/{categoria}', 'getSubcategorias')->name('admin.finanzas.subcategorias');
         Route::get('finanzas/entidades', 'getEntidades')->name('admin.finanzas.entidades');
         Route::get('finanzas/cuentas-por-pagar', 'cuentasPorPagar')->name('admin.finanzas.cuentas-por-pagar');
         Route::get('finanzas/cuentas-por-cobrar', 'cuentasPorCobrar')->name('admin.finanzas.cuentas-por-cobrar');
         Route::get('finanzas/reportes', 'reportes')->name('admin.finanzas.reportes');
-        Route::post('finanzas/importar-comprobantes', 'App\Http\Controllers\Admin\FinanzasImportController@importarComprobantes')->name('admin.finanzas.importar-comprobantes');
         Route::get('finanzas/importar', function () {
-            return view('admin.finanzas.importar');
+            return redirect()->route('admin.finanzas')
+                ->with('info', 'Las ventas y compras ahora se muestran automáticamente en Finanzas. Ya no necesitas importarlas.');
         })->name('admin.finanzas.importar');
     });
 

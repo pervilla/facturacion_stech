@@ -196,6 +196,9 @@ class CompraController extends Controller
                 'proveedor_nombre'   => 'nullable|string|max:255',
                 'nro_comprobante'    => 'nullable|string|max:50',
                 'fecha'              => 'required|date',
+                'condicion_venta'    => 'nullable|in:CONTADO,CREDITO',
+                'dias_credito'       => 'nullable|integer|min:0|max:365',
+                'fecha_vencimiento'  => 'nullable|date|after_or_equal:fecha',
                 'items'              => 'required|array|min:1',
                 'items.*.producto_id' => 'required|integer',
                 'items.*.unidad_id'  => 'required|integer',
@@ -225,6 +228,8 @@ class CompraController extends Controller
             $nroDoc    = $this->siguienteNumero($tipoDocId, $almId);
 
             $totales = $this->calcularTotales($request->items);
+            $fechaEmision = Carbon::parse($request->fecha);
+            [$condicionVenta, $fechaVencimiento] = $this->resolverCondicionYVencimiento($request, $fechaEmision);
 
             $comprobante = new Comprobante;
             $comprobante->fill([
@@ -234,8 +239,8 @@ class CompraController extends Controller
                 'tipo_documento_id'  => $tipoDocId,
                 'serie'              => 'GR01',
                 'numero'             => $nroDoc,
-                'fecha_de_emision'   => Carbon::parse($request->fecha),
-                'fecha_de_vencimiento' => Carbon::parse($request->fecha)->addDays(30),
+                'fecha_de_emision'   => $fechaEmision,
+                'fecha_de_vencimiento' => $fechaVencimiento,
                 'moneda_id'          => 1,
                 'total_gravada'      => $totales['gravada'],
                 'total_igv'          => $totales['igv'],
@@ -244,7 +249,7 @@ class CompraController extends Controller
                 'origen_compra'      => 'MANUAL',
                 'empleado_insert'    => auth()->user()->id,
                 'fecha_insert'       => now(),
-                'condicion_venta'    => 'CONTADO',
+                'condicion_venta'    => $condicionVenta,
                 'incluye_igv'        => 1,
                 'comprobante_anticipo'       => 0,
                 'comprobante_anticipo_usado' => 0,
@@ -511,6 +516,9 @@ class CompraController extends Controller
                 'proveedor_id'       => 'nullable|integer',
                 'proveedor_nombre'   => 'nullable|string|max:255',
                 'fecha'              => 'required|date',
+                'condicion_venta'    => 'nullable|in:CONTADO,CREDITO',
+                'dias_credito'       => 'nullable|integer|min:0|max:365',
+                'fecha_vencimiento'  => 'nullable|date|after_or_equal:fecha',
                 'items'              => 'required|array|min:1',
                 'items.*.producto_id' => 'required|integer',
                 'items.*.unidad_id'  => 'required|integer',
@@ -623,11 +631,15 @@ class CompraController extends Controller
             Item::where('comprobante_id', $comprobante->id)->delete();
 
             // 5. Actualizar comprobante
+            $fechaEmision = Carbon::parse($request->fecha);
+            [$condicionVenta, $fechaVencimiento] = $this->resolverCondicionYVencimiento($request, $fechaEmision);
+
             $comprobante->update([
                 'cliente_id'         => $proveedorId ?: $comprobante->cliente_id,
                 'empresa_id'         => $comprobante->empresa_id ?: Almacene::where('alm_id', $almId)->value('empresa_id'),
-                'fecha_de_emision'   => Carbon::parse($request->fecha),
-                'fecha_de_vencimiento' => Carbon::parse($request->fecha)->addDays(30),
+                'fecha_de_emision'   => $fechaEmision,
+                'fecha_de_vencimiento' => $fechaVencimiento,
+                'condicion_venta'    => $condicionVenta,
                 'total_gravada'      => $totales['gravada'],
                 'total_igv'          => $totales['igv'],
                 'total_a_pagar'      => $totales['total'],
@@ -2076,6 +2088,29 @@ class CompraController extends Controller
 
     private ?float $igvRateCache = null;
     private ?array $productosMatchCache = null;
+
+    /**
+     * Normaliza condición de pago (CONTADO/CREDITO) y calcula el vencimiento.
+     * Para crédito: usa fecha_vencimiento o suma dias_credito (default 30).
+     * Para contado: conserva el criterio anterior (+30 días) sin afectar Finanzas.
+     */
+    private function resolverCondicionYVencimiento(Request $request, Carbon $fechaEmision): array
+    {
+        $condicion = strtoupper(trim((string) $request->input('condicion_venta', 'CONTADO'))) === 'CREDITO' ? 'CREDITO' : 'CONTADO';
+
+        if ($condicion === 'CREDITO') {
+            if ($request->filled('fecha_vencimiento')) {
+                $vencimiento = Carbon::parse($request->fecha_vencimiento);
+            } else {
+                $dias = $request->filled('dias_credito') ? (int) $request->dias_credito : 30;
+                $vencimiento = $fechaEmision->copy()->addDays($dias);
+            }
+        } else {
+            $vencimiento = $fechaEmision->copy()->addDays(30);
+        }
+
+        return [$condicion, $vencimiento];
+    }
 
     private function igvRate(): float
     {

@@ -4,337 +4,455 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\CategoriaFinanciera;
+use App\Models\Comprobante;
 use App\Models\ContAsiento;
 use App\Models\ContAsientoDetalle;
 use App\Models\ContCuenta;
 use App\Models\Empresa;
 use App\Models\EntidadComercial;
+use App\Models\FinanzasPago;
 use App\Models\MovimientoFinanciero;
 use App\Models\SubcategoriaFinanciera;
-use Carbon\Carbon;
+use App\Services\AccountingService;
+use App\Services\Finanzas\FinanzasService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Yajra\DataTables\DataTables;
+use Yajra\DataTables\Facades\DataTables;
 
 class FinanzasController extends Controller
 {
-    protected $accounting;
+    private const METODOS_PAGO = 'efectivo,transferencia,tarjeta,yape,plin,cheque,deposito';
 
-    public function __construct(\App\Services\AccountingService $accounting)
-    {
-        $this->accounting = $accounting;
+    public function __construct(
+        private FinanzasService $finanzas,
+        private AccountingService $accounting
+    ) {
     }
 
     /**
-     * Dashboard principal de finanzas
+     * Resumen financiero (dashboard) para una pyme.
+     * Ventas y compras se leen de comprobantes; gastos/ingresos de movimientos manuales.
      */
     public function index(Request $request)
     {
-        $fechaInicio = $request->input('fecha_inicio', Carbon::now()->startOfMonth()->format('Y-m-d'));
-        $fechaFin = $request->input('fecha_fin', Carbon::now()->endOfMonth()->format('Y-m-d'));
-        $empresaId = $request->input('empresa_id');
-        $hoy = Carbon::today();
+        $request->validate([
+            'fecha_inicio' => 'nullable|date',
+            'fecha_fin' => 'nullable|date',
+            'empresa_id' => 'nullable|integer',
+        ]);
 
-        $qIngresos = MovimientoFinanciero::ingresos();
-        $qEgresos = MovimientoFinanciero::egresos();
+        $fechaInicio = $request->input('fecha_inicio', now()->startOfMonth()->toDateString());
+        $fechaFin = $request->input('fecha_fin', now()->endOfMonth()->toDateString());
 
-        if ($empresaId) {
-            $qIngresos->where('empresa_id', $empresaId);
-            $qEgresos->where('empresa_id', $empresaId);
+        if ($fechaFin < $fechaInicio) {
+            [$fechaInicio, $fechaFin] = [$fechaFin, $fechaInicio];
         }
 
-        $ingresosHoy = (clone $qIngresos)->whereDate('fecha', $hoy)->sum('monto');
-        $egresosHoy = (clone $qEgresos)->whereDate('fecha', $hoy)->sum('monto');
-        $balanceHoy = $ingresosHoy - $egresosHoy;
+        $empresaId = $request->filled('empresa_id') ? (int) $request->empresa_id : null;
 
-        $ingresosMes = (clone $qIngresos)->whereBetween('fecha', [$fechaInicio, $fechaFin])->sum('monto');
-        $egresosMes = (clone $qEgresos)->whereBetween('fecha', [$fechaInicio, $fechaFin])->sum('monto');
-        $balanceMes = $ingresosMes - $egresosMes;
-
-        $plData = $this->calcularPL($fechaInicio, $fechaFin, $empresaId);
-
-        $cuentasPorPagar = (clone $qEgresos)->pendientes()
-            ->whereNotNull('fecha_vencimiento')
-            ->whereDate('fecha_vencimiento', '<=', Carbon::now()->addDays(7))
-            ->orderBy('fecha_vencimiento')->limit(5)->get();
-
-        $cuentasPorCobrar = (clone $qIngresos)->pendientes()
-            ->orderBy('fecha_vencimiento')->limit(5)->get();
-
-        $flujoUltimos30Dias = $this->obtenerFlujoCaja(30, $empresaId);
-
-        $gastosPorCategoria = $this->totalesPorCategoria('egreso', $fechaInicio, $fechaFin, $empresaId);
-
-        $empresas = Empresa::all();
-        $chartPLVentas = $this->getChartPLVentas($fechaInicio, $fechaFin, $empresaId);
+        $resumen = $this->finanzas->resumenPeriodo($fechaInicio, $fechaFin, $empresaId);
+        $porCobrar = $this->finanzas->resumenCuentas('ingreso', $empresaId);
+        $porPagar = $this->finanzas->resumenCuentas('egreso', $empresaId);
+        $serieMeses = $this->finanzas->serieUltimosMeses(6, $empresaId);
+        $gastosCategorias = $this->finanzas->gastosPorCategoria($fechaInicio, $fechaFin, $empresaId);
+        $ultimosMovimientos = $this->finanzas->ultimosMovimientos($empresaId, 8);
+        $empresas = Empresa::orderBy('empresa')->get();
 
         return view('admin.finanzas.index', compact(
-            'ingresosHoy', 'egresosHoy', 'balanceHoy',
-            'ingresosMes', 'egresosMes', 'balanceMes',
-            'cuentasPorPagar', 'cuentasPorCobrar',
-            'flujoUltimos30Dias', 'gastosPorCategoria',
-            'plData', 'empresas', 'fechaInicio', 'fechaFin', 'empresaId', 'chartPLVentas'
+            'fechaInicio',
+            'fechaFin',
+            'empresaId',
+            'resumen',
+            'porCobrar',
+            'porPagar',
+            'serieMeses',
+            'gastosCategorias',
+            'ultimosMovimientos',
+            'empresas'
         ));
     }
 
     /**
-     * Estado de resultados (P&L) desde asientos contables.
+     * Listado de ventas (comprobantes de venta vigentes).
      */
-    private function calcularPL(string $inicio, string $fin, $empresaId = null): array
+    public function ventas(Request $request)
     {
-        $query = DB::table('cont_asiento_detalles as d')
-            ->join('cont_asientos as a', 'd.asiento_id', '=', 'a.id')
-            ->join('cont_cuentas as c', 'd.cuenta_id', '=', 'c.id')
-            ->whereBetween('a.fecha', [$inicio, $fin]);
-
-        if ($empresaId) {
-            $query->where('a.empresa_id', $empresaId);
-        }
-
-        $resultsPL = $query->select(
-            'c.codigo',
-            DB::raw('SUM(d.debe) as total_debe'),
-            DB::raw('SUM(d.haber) as total_haber')
-        )
-            ->groupBy('c.codigo')
-            ->get();
-
-        $plData = [
-            'ingresos' => 0.0,
-            'costos_produccion' => 0.0,
-            'gastos_personal' => 0.0,
-            'gastos_administrativos' => 0.0,
-            'utilidad' => 0.0,
-            'margen' => 0.0,
-        ];
-
-        foreach ($resultsPL as $row) {
-            if (str_starts_with($row->codigo, '70')) {
-                $plData['ingresos'] += (float) $row->total_haber - (float) $row->total_debe;
-            } elseif (str_starts_with($row->codigo, '60')) {
-                $plData['costos_produccion'] += (float) $row->total_debe - (float) $row->total_haber;
-            } elseif (str_starts_with($row->codigo, '62')) {
-                $plData['gastos_personal'] += (float) $row->total_debe - (float) $row->total_haber;
-            } elseif (str_starts_with($row->codigo, '63')) {
-                $plData['gastos_administrativos'] += (float) $row->total_debe - (float) $row->total_haber;
-            }
-        }
-
-        $plData['utilidad'] = $plData['ingresos'] - ($plData['costos_produccion'] + $plData['gastos_personal'] + $plData['gastos_administrativos']);
-        $plData['margen'] = $plData['ingresos'] > 0 ? ($plData['utilidad'] / $plData['ingresos']) * 100 : 0.0;
-
-        return $plData;
-    }
-
-    private function getChartPLVentas($inicio, $fin, $empresaId = null)
-    {
-        return DB::table('cont_asiento_detalles as d')
-            ->join('cont_asientos as a', 'd.asiento_id', '=', 'a.id')
-            ->join('cont_cuentas as c', 'd.cuenta_id', '=', 'c.id')
-            ->join('empresas as e', 'a.empresa_id', '=', 'e.id')
-            ->whereBetween('a.fecha', [$inicio, $fin])
-            ->when($empresaId, fn ($q) => $q->where('a.empresa_id', $empresaId))
-            ->where('c.codigo', 'LIKE', '70%')
-            ->select('e.empresa', DB::raw('SUM(d.haber - d.debe) as ventas'))
-            ->groupBy('e.empresa')
-            ->get();
+        return $this->listarComprobantes($request, 'venta');
     }
 
     /**
-     * Lista de movimientos financieros (DataTables) + vista.
+     * Listado de compras (comprobantes de compra vigentes).
+     */
+    public function compras(Request $request)
+    {
+        return $this->listarComprobantes($request, 'compra');
+    }
+
+    private function listarComprobantes(Request $request, string $tipo)
+    {
+        $esVenta = $tipo === 'venta';
+        $base = $esVenta ? $this->finanzas->ventasQuery() : $this->finanzas->comprasQuery();
+
+        if ($request->ajax()) {
+            $query = (clone $base)
+                ->with(['entidadComercial', 'empresa', 'tipoDocumento'])
+                ->select('comprobantes.*');
+
+            $this->aplicarFiltrosComprobantes($query, $request);
+
+            return DataTables::eloquent($query)
+                ->editColumn('fecha_de_emision', fn ($c) => $c->fecha_de_emision ? $c->fecha_de_emision->format('Y-m-d') : '-')
+                ->addColumn('documento', fn ($c) => $c->documentoFormateado())
+                ->addColumn('tipo_doc', fn ($c) => $c->tipoDocumento->tipo_documento ?? '-')
+                ->addColumn('entidad', fn ($c) => $c->entidadComercial->razon_social ?? '-')
+                ->addColumn('empresa_nombre', fn ($c) => $c->empresa->empresa ?? '-')
+                ->addColumn('condicion_badge', fn ($c) => $c->esAlCredito()
+                    ? '<span class="badge badge-warning">Crédito</span>'
+                    : '<span class="badge badge-success">Contado</span>')
+                ->addColumn('total_formateado', fn ($c) => '<span class="font-weight-bold">S/ '.number_format((float) $c->total_a_pagar, 2).'</span>')
+                ->rawColumns(['condicion_badge', 'total_formateado'])
+                ->make(true);
+        }
+
+        $filtros = $this->filtrosComprobantes($request);
+        $resumenQuery = (clone $base);
+        $this->aplicarFiltrosComprobantes($resumenQuery, $request);
+        $total = round((float) (clone $resumenQuery)->sum('comprobantes.total_a_pagar'), 2);
+        $count = (clone $resumenQuery)->count();
+
+        $resumen = [
+            'total' => $total,
+            'count' => $count,
+            'promedio' => $count > 0 ? round($total / $count, 2) : 0.0,
+        ];
+
+        $empresas = Empresa::orderBy('empresa')->get();
+        $tipos = $esVenta
+            ? [1 => 'Factura', 3 => 'Boleta', 100 => 'Ticket']
+            : [103 => 'Factura de compra', 104 => 'Boleta de compra'];
+
+        return view('admin.finanzas.comprobantes', compact(
+            'esVenta',
+            'filtros',
+            'resumen',
+            'empresas',
+            'tipos'
+        ));
+    }
+
+    private function filtrosComprobantes(Request $request): array
+    {
+        return [
+            'fecha_desde' => $request->input('fecha_desde', now()->startOfMonth()->toDateString()),
+            'fecha_fin' => $request->input('fecha_fin', now()->endOfMonth()->toDateString()),
+            'empresa_id' => $request->filled('empresa_id') ? (string) $request->empresa_id : '',
+            'tipo_documento_id' => $request->filled('tipo_documento_id') ? (string) $request->tipo_documento_id : '',
+            'buscar' => trim((string) $request->input('buscar', '')),
+        ];
+    }
+
+    private function aplicarFiltrosComprobantes($query, Request $request): void
+    {
+        $f = $this->filtrosComprobantes($request);
+
+        if ($f['fecha_desde']) {
+            $query->whereDate('comprobantes.fecha_de_emision', '>=', $f['fecha_desde']);
+        }
+        if ($f['fecha_fin']) {
+            $query->whereDate('comprobantes.fecha_de_emision', '<=', $f['fecha_fin']);
+        }
+        if ($f['empresa_id'] !== '') {
+            $query->where('comprobantes.empresa_id', (int) $f['empresa_id']);
+        }
+        if ($f['tipo_documento_id'] !== '') {
+            $query->where('comprobantes.tipo_documento_id', (int) $f['tipo_documento_id']);
+        }
+
+        $texto = $f['buscar'] !== '' ? $f['buscar'] : trim((string) $request->input('search.value', ''));
+
+        if ($texto !== '') {
+            $query->where(function ($q) use ($texto) {
+                $q->where('comprobantes.serie', 'like', "%{$texto}%")
+                    ->orWhere('comprobantes.numero', 'like', "%{$texto}%")
+                    ->orWhereHas('entidadComercial', fn ($qq) => $qq->where('razon_social', 'like', "%{$texto}%"));
+            });
+        }
+    }
+
+    /**
+     * Gastos e ingresos manuales (no provienen de comprobantes).
      */
     public function movimientos(Request $request)
     {
         if ($request->ajax()) {
             $query = MovimientoFinanciero::with(['empresa', 'categoria', 'subcategoria', 'cliente', 'proveedor'])
+                ->whereNull('movimientos_financieros.comprobante_id')
                 ->select('movimientos_financieros.*');
 
-            $this->aplicarFiltrosMovimientos($query, $request);
+            $this->aplicarFiltrosManuales($query, $request);
 
-            return DataTables::of($query)
-                ->editColumn('fecha', fn ($m) => $m->fecha ? $m->fecha->format('Y-m-d') : null)
-                ->editColumn('fecha_vencimiento', fn ($m) => $m->fecha_vencimiento ? $m->fecha_vencimiento->format('Y-m-d') : null)
+            return DataTables::eloquent($query)
+                ->editColumn('fecha', fn ($m) => $m->fecha ? $m->fecha->format('Y-m-d') : '-')
+                ->editColumn('fecha_vencimiento', fn ($m) => $m->fecha_vencimiento ? $m->fecha_vencimiento->format('Y-m-d') : '-')
+                ->addColumn('tipo_badge', fn ($m) => $m->tipo === 'ingreso'
+                    ? '<span class="badge badge-info">Ingreso</span>'
+                    : '<span class="badge badge-danger">Gasto</span>')
                 ->addColumn('empresa_nombre', fn ($m) => $m->empresa->empresa ?? '-')
                 ->addColumn('categoria_nombre', fn ($m) => $m->categoria->nombre ?? 'N/A')
-                ->addColumn('subcategoria_nombre', fn ($m) => $m->subcategoria->nombre ?? '-')
                 ->addColumn('entidad', function ($m) {
                     $entidad = $m->entidad;
-                    if ($entidad) {
-                        $tipo = $m->entidad_tipo;
-
-                        return $entidad->razon_social.($tipo ? " ({$tipo})" : '');
+                    if (! $entidad) {
+                        return '-';
                     }
+                    $tipo = $m->entidad_tipo;
 
-                    return '-';
+                    return $entidad->razon_social.($tipo ? " ({$tipo})" : '');
                 })
                 ->addColumn('monto_formateado', function ($m) {
                     $clase = $m->tipo === 'ingreso' ? 'text-success' : 'text-danger';
                     $signo = $m->tipo === 'ingreso' ? '+' : '-';
 
-                    return "<span class='$clase'>$signo S/ ".number_format((float) $m->monto, 2).'</span>';
+                    return "<span class='{$clase} font-weight-bold'>{$signo} S/ ".number_format((float) $m->monto, 2).'</span>';
                 })
-                ->addColumn('estado_badge', function ($m) {
-                    $badges = [
-                        'pendiente' => 'warning',
-                        'pagado' => 'success',
-                        'parcial' => 'info',
-                        'vencido' => 'danger',
-                        'anulado' => 'dark',
-                    ];
-                    $clase = $badges[$m->estado_pago] ?? 'secondary';
-
-                    return "<span class='badge badge-$clase'>".ucfirst((string) $m->estado_pago).'</span>';
-                })
+                ->addColumn('estado_badge', fn ($m) => $this->badgeEstado($m->estado_pago))
                 ->addColumn('acciones', function ($m) {
                     $botones = '';
 
                     if (in_array($m->estado_pago, ['pendiente', 'parcial'], true)) {
-                        $botones .= "<button class='btn btn-sm btn-success mr-1' onclick='marcarPagado({$m->id})' title='Registrar pago'>
-                            <i class='fas fa-check'></i>
-                        </button>";
+                        $botones .= "<button class='btn btn-sm btn-success mr-1' onclick='abrirPago({$m->id})' title='Registrar pago/cobro'><i class='fas fa-check'></i></button>";
                     }
 
-                    $botones .= "<button class='btn btn-sm btn-info mr-1' onclick='verDetalle({$m->id})' title='Ver detalle'>
-                        <i class='fas fa-eye'></i>
-                    </button>";
+                    $botones .= "<button class='btn btn-sm btn-info mr-1' onclick='verDetalle({$m->id})' title='Ver detalle'><i class='fas fa-eye'></i></button>";
 
-                    if (empty($m->comprobante_id)) {
-                        $botones .= "<button class='btn btn-sm btn-warning mr-1' onclick='editarMovimiento({$m->id})' title='Editar'>
-                            <i class='fas fa-edit'></i>
-                        </button>";
+                    if (in_array($m->estado_pago, ['pendiente', 'pagado'], true)) {
+                        $botones .= "<button class='btn btn-sm btn-warning mr-1' onclick='editarMovimiento({$m->id})' title='Editar'><i class='fas fa-edit'></i></button>";
+                    }
+
+                    if ($m->estado_pago !== 'anulado') {
+                        $botones .= "<button class='btn btn-sm btn-outline-danger' onclick='anularMovimiento({$m->id})' title='Anular'><i class='fas fa-ban'></i></button>";
                     }
 
                     return $botones;
                 })
-                ->rawColumns(['monto_formateado', 'estado_badge', 'acciones'])
+                ->rawColumns(['tipo_badge', 'monto_formateado', 'estado_badge', 'acciones'])
                 ->make(true);
         }
 
-        $categorias = CategoriaFinanciera::activas()->orderBy('tipo')->orderBy('orden')->get();
-        $empresas = Empresa::all();
+        $filtros = $this->filtrosManuales($request);
+        $empresaId = $filtros['empresa_id'] !== '' ? (int) $filtros['empresa_id'] : null;
+        $inicioResumen = $filtros['fecha_inicio'] ?: now()->startOfMonth()->toDateString();
+        $finResumen = $filtros['fecha_fin'] ?: now()->endOfMonth()->toDateString();
 
-        return view('admin.finanzas.movimientos', compact('categorias', 'empresas'));
+        $resumenManual = $this->finanzas->resumenManual($inicioResumen, $finResumen, $empresaId);
+        $empresas = Empresa::orderBy('empresa')->get();
+        $categorias = CategoriaFinanciera::activas()->orderBy('tipo')->orderBy('orden')->get();
+        $nuevoTipo = $request->input('nuevo') === 'ingreso' ? 'ingreso' : ($request->input('nuevo') === 'egreso' ? 'egreso' : null);
+
+        return view('admin.finanzas.movimientos', compact(
+            'filtros',
+            'resumenManual',
+            'empresas',
+            'categorias',
+            'nuevoTipo'
+        ));
     }
 
-    private function aplicarFiltrosMovimientos($query, Request $request): void
+    private function filtrosManuales(Request $request): array
     {
-        if ($request->filled('empresa_id')) {
-            $query->where('movimientos_financieros.empresa_id', $request->empresa_id);
-        }
-        if ($request->filled('tipo')) {
-            $query->where('movimientos_financieros.tipo', $request->tipo);
-        }
-        if ($request->filled('categoria_id')) {
-            $query->where('movimientos_financieros.categoria_id', $request->categoria_id);
-        }
-        if ($request->filled('proveedor_id')) {
-            $query->where('movimientos_financieros.proveedor_id', $request->proveedor_id);
-        }
-        if ($request->filled('cliente_id')) {
-            $query->where('movimientos_financieros.cliente_id', $request->cliente_id);
-        }
-        if ($request->filled('estado_pago')) {
-            $estados = collect(explode(',', (string) $request->estado_pago))
-                ->map(fn ($e) => trim($e))
-                ->filter()
-                ->intersect(['pendiente', 'pagado', 'parcial', 'vencido', 'anulado'])
-                ->values();
+        return [
+            'fecha_inicio' => $request->input('fecha_inicio', now()->startOfMonth()->toDateString()),
+            'fecha_fin' => $request->input('fecha_fin', now()->endOfMonth()->toDateString()),
+            'empresa_id' => $request->filled('empresa_id') ? (string) $request->empresa_id : '',
+            'tipo' => $request->filled('tipo') ? (string) $request->tipo : '',
+            'categoria_id' => $request->filled('categoria_id') ? (string) $request->categoria_id : '',
+            'estado_pago' => $request->filled('estado_pago') ? (string) $request->estado_pago : '',
+            'buscar' => trim((string) $request->input('buscar', '')),
+        ];
+    }
 
-            if ($estados->isNotEmpty()) {
-                $incluyeVencido = $estados->contains('vencido');
-                $estadosBd = $estados->reject(fn ($e) => $e === 'vencido')->values();
+    private function aplicarFiltrosManuales($query, Request $request): void
+    {
+        $f = $this->filtrosManuales($request);
 
-                if ($incluyeVencido) {
-                    $estadosBd = $estadosBd->merge(['pendiente', 'parcial'])->unique()->values();
-                }
+        if ($f['fecha_inicio']) {
+            $query->whereDate('movimientos_financieros.fecha', '>=', $f['fecha_inicio']);
+        }
+        if ($f['fecha_fin']) {
+            $query->whereDate('movimientos_financieros.fecha', '<=', $f['fecha_fin']);
+        }
+        if ($f['empresa_id'] !== '') {
+            $query->where('movimientos_financieros.empresa_id', (int) $f['empresa_id']);
+        }
+        if ($f['tipo'] !== '') {
+            $query->where('movimientos_financieros.tipo', $f['tipo']);
+        }
+        if ($f['categoria_id'] !== '') {
+            $query->where('movimientos_financieros.categoria_id', (int) $f['categoria_id']);
+        }
+        if ($f['estado_pago'] !== '') {
+            $query->where('movimientos_financieros.estado_pago', $f['estado_pago']);
+        }
 
-                $query->whereIn('movimientos_financieros.estado_pago', $estadosBd->all());
+        $texto = $f['buscar'] !== '' ? $f['buscar'] : trim((string) $request->input('search.value', ''));
 
-                if ($incluyeVencido && $estados->count() === 1) {
-                    $query->whereNotNull('movimientos_financieros.fecha_vencimiento')
-                        ->whereDate('movimientos_financieros.fecha_vencimiento', '<', now()->toDateString());
-                }
-            }
-        }
-        if ($request->filled('fecha_inicio') && $request->filled('fecha_fin')) {
-            $query->whereBetween('movimientos_financieros.fecha', [$request->fecha_inicio, $request->fecha_fin]);
-        }
-        if ($request->filled('fecha_vence_desde')) {
-            $query->whereDate('movimientos_financieros.fecha_vencimiento', '>=', $request->fecha_vence_desde);
-        }
-        if ($request->filled('fecha_vence_hasta')) {
-            $query->whereDate('movimientos_financieros.fecha_vencimiento', '<=', $request->fecha_vence_hasta);
-        }
-        if ($request->filled('monto_minimo')) {
-            $query->where('movimientos_financieros.monto', '>=', (float) $request->monto_minimo);
-        }
-        if ($request->filled('buscar')) {
-            $texto = trim((string) $request->buscar);
+        if ($texto !== '') {
             $query->where(function ($q) use ($texto) {
                 $q->where('movimientos_financieros.concepto', 'like', "%{$texto}%")
-                    ->orWhere('movimientos_financieros.numero_documento', 'like', "%{$texto}%");
+                    ->orWhere('movimientos_financieros.numero_documento', 'like', "%{$texto}%")
+                    ->orWhereHas('cliente', fn ($qq) => $qq->where('razon_social', 'like', "%{$texto}%"))
+                    ->orWhereHas('proveedor', fn ($qq) => $qq->where('razon_social', 'like', "%{$texto}%"));
             });
-        }
-
-        if (! $request->filled('order')) {
-            $query->orderByDesc('movimientos_financieros.fecha')->orderByDesc('movimientos_financieros.id');
         }
     }
 
     /**
-     * Resumen real de cuentas por pagar/cobrar para las tarjetas de las vistas.
+     * Cuentas por cobrar: ventas al crédito + ingresos manuales pendientes.
+     */
+    public function cuentasPorCobrar(Request $request)
+    {
+        return $this->cuentas($request, 'ingreso');
+    }
+
+    /**
+     * Cuentas por pagar: compras al crédito + gastos manuales pendientes.
+     */
+    public function cuentasPorPagar(Request $request)
+    {
+        return $this->cuentas($request, 'egreso');
+    }
+
+    private function cuentas(Request $request, string $tipo)
+    {
+        $empresaId = $request->filled('empresa_id') ? (int) $request->empresa_id : null;
+
+        if ($request->ajax()) {
+            if ($request->input('tabla') === 'creditos') {
+                return $this->dataTableCreditos($tipo, $empresaId);
+            }
+
+            return $this->dataTableManualesPendientes($tipo, $empresaId);
+        }
+
+        $resumen = $this->finanzas->resumenCuentas($tipo, $empresaId);
+        $empresas = Empresa::orderBy('empresa')->get();
+
+        return view('admin.finanzas.cuentas', compact('tipo', 'empresaId', 'resumen', 'empresas'));
+    }
+
+    private function dataTableCreditos(string $tipo, ?int $empresaId)
+    {
+        $base = $tipo === 'ingreso' ? $this->finanzas->ventasQuery($empresaId) : $this->finanzas->comprasQuery($empresaId);
+
+        $query = (clone $base)
+            ->whereRaw("UPPER(TRIM(COALESCE(comprobantes.condicion_venta, ''))) = 'CREDITO'")
+            ->leftJoinSub(
+                DB::table('finanzas_pagos')
+                    ->select('comprobante_id', DB::raw('SUM(monto) as pagado_total'))
+                    ->where('tipo', $tipo)
+                    ->whereNotNull('comprobante_id')
+                    ->groupBy('comprobante_id'),
+                'fp',
+                fn ($join) => $join->on('fp.comprobante_id', '=', 'comprobantes.id')
+            )
+            ->whereRaw('comprobantes.total_a_pagar - COALESCE(fp.pagado_total, 0) > 0.009')
+            ->with(['entidadComercial', 'empresa'])
+            ->select([
+                'comprobantes.*',
+                DB::raw('COALESCE(fp.pagado_total, 0) as pagado_total'),
+                DB::raw('comprobantes.total_a_pagar - COALESCE(fp.pagado_total, 0) as saldo_total'),
+            ]);
+
+        return DataTables::eloquent($query)
+            ->editColumn('fecha_de_emision', fn ($c) => $c->fecha_de_emision ? $c->fecha_de_emision->format('Y-m-d') : '-')
+            ->addColumn('documento', fn ($c) => $c->documentoFormateado())
+            ->addColumn('entidad', fn ($c) => $c->entidadComercial->razon_social ?? '-')
+            ->addColumn('empresa_nombre', fn ($c) => $c->empresa->empresa ?? '-')
+            ->addColumn('total_fmt', fn ($c) => 'S/ '.number_format((float) $c->total_a_pagar, 2))
+            ->addColumn('pagado_fmt', fn ($c) => 'S/ '.number_format((float) $c->pagado_total, 2))
+            ->addColumn('saldo_fmt', fn ($c) => '<span class="font-weight-bold">S/ '.number_format((float) $c->saldo_total, 2).'</span>')
+            ->addColumn('vencimiento', fn ($c) => $c->fecha_de_vencimiento ? $c->fecha_de_vencimiento->format('Y-m-d') : '-')
+            ->addColumn('estado_badge', function ($c) use ($tipo) {
+                $saldo = (float) $c->saldo_total;
+                $pagado = (float) $c->pagado_total;
+                $venc = $c->fecha_de_vencimiento ? $c->fecha_de_vencimiento->toDateString() : null;
+                $estado = ($venc && $venc < now()->toDateString()) ? 'vencido' : ($pagado > 0 ? 'parcial' : 'pendiente');
+
+                return $this->badgeEstado($estado);
+            })
+            ->addColumn('acciones', function ($c) use ($tipo) {
+                $saldo = number_format((float) $c->saldo_total, 2, '.', '');
+
+                return "<button class='btn btn-sm btn-success' onclick='abrirPagoComprobante({$c->id}, {$saldo}, \"{$tipo}\")' title='Registrar pago/cobro'><i class='fas fa-cash-register'></i> Registrar pago</button>";
+            })
+            ->rawColumns(['saldo_fmt', 'estado_badge', 'acciones'])
+            ->make(true);
+    }
+
+    private function dataTableManualesPendientes(string $tipo, ?int $empresaId)
+    {
+        $query = MovimientoFinanciero::with(['empresa', 'categoria', 'cliente', 'proveedor'])
+            ->whereNull('movimientos_financieros.comprobante_id')
+            ->where('movimientos_financieros.tipo', $tipo)
+            ->whereIn('movimientos_financieros.estado_pago', ['pendiente', 'parcial'])
+            ->when($empresaId, fn ($q) => $q->where('movimientos_financieros.empresa_id', $empresaId))
+            ->select('movimientos_financieros.*');
+
+        return DataTables::eloquent($query)
+            ->editColumn('fecha', fn ($m) => $m->fecha ? $m->fecha->format('Y-m-d') : '-')
+            ->addColumn('entidad', fn ($m) => $m->entidad->razon_social ?? '-')
+            ->addColumn('empresa_nombre', fn ($m) => $m->empresa->empresa ?? '-')
+            ->addColumn('total_fmt', fn ($m) => 'S/ '.number_format((float) $m->monto, 2))
+            ->addColumn('pagado_fmt', fn ($m) => 'S/ '.number_format((float) $m->monto_pagado, 2))
+            ->addColumn('saldo_fmt', fn ($m) => '<span class="font-weight-bold">S/ '.number_format((float) $m->monto_pendiente, 2).'</span>')
+            ->addColumn('vencimiento', fn ($m) => $m->fecha_vencimiento ? $m->fecha_vencimiento->format('Y-m-d') : '-')
+            ->addColumn('estado_badge', function ($m) {
+                $estado = $m->fecha_vencimiento && $m->fecha_vencimiento->toDateString() < now()->toDateString()
+                    ? 'vencido'
+                    : $m->estado_pago;
+
+                return $this->badgeEstado($estado);
+            })
+            ->addColumn('acciones', fn ($m) => "<button class='btn btn-sm btn-success' onclick='abrirPagoManual({$m->id})' title='Registrar pago/cobro'><i class='fas fa-check'></i> Registrar pago</button>")
+            ->rawColumns(['saldo_fmt', 'estado_badge', 'acciones'])
+            ->make(true);
+    }
+
+    private function badgeEstado(?string $estado): string
+    {
+        $map = [
+            'pendiente' => 'warning',
+            'parcial' => 'info',
+            'pagado' => 'success',
+            'vencido' => 'danger',
+            'anulado' => 'dark',
+        ];
+        $clase = $map[$estado] ?? 'secondary';
+        $texto = $estado === 'parcial' ? 'Parcial' : ($estado === 'vencido' ? 'Vencido' : ucfirst((string) $estado));
+
+        return "<span class='badge badge-{$clase}'>{$texto}</span>";
+    }
+
+    /**
+     * Resumen JSON de cuentas por cobrar/pagar (para actualizar tarjetas sin recargar).
      */
     public function resumenCuentas(Request $request)
     {
         $tipo = $request->get('tipo') === 'ingreso' ? 'ingreso' : 'egreso';
+        $empresaId = $request->filled('empresa_id') ? (int) $request->empresa_id : null;
 
-        return response()->json($this->calcularResumenCuentas($tipo, $request->input('empresa_id')));
+        return response()->json($this->finanzas->resumenCuentas($tipo, $empresaId));
     }
 
-    private function calcularResumenCuentas(string $tipo, $empresaId = null): array
+    /*
+    |--------------------------------------------------------------------------
+    | Movimientos manuales (gastos / otros ingresos)
+    |--------------------------------------------------------------------------
+    */
+
+    private function validarMovimientoManual(Request $request): array
     {
-        $hoy = now()->toDateString();
-        $enSieteDias = now()->addDays(7)->toDateString();
-        $inicioMes = now()->startOfMonth()->toDateString();
-        $finMes = now()->endOfMonth()->toDateString();
-
-        $base = MovimientoFinanciero::where('tipo', $tipo)
-            ->whereIn('estado_pago', ['pendiente', 'parcial'])
-            ->when($empresaId, fn ($q) => $q->where('empresa_id', $empresaId));
-
-        $totalPendiente = (clone $base)->sum('monto_pendiente');
-        $totalVencido = (clone $base)
-            ->whereNotNull('fecha_vencimiento')
-            ->whereDate('fecha_vencimiento', '<', $hoy)
-            ->sum('monto_pendiente');
-        $totalProximo = (clone $base)
-            ->whereNotNull('fecha_vencimiento')
-            ->whereBetween('fecha_vencimiento', [$hoy, $enSieteDias])
-            ->sum('monto_pendiente');
-
-        $totalPagadoMes = MovimientoFinanciero::where('tipo', $tipo)
-            ->where('estado_pago', 'pagado')
-            ->when($empresaId, fn ($q) => $q->where('empresa_id', $empresaId))
-            ->whereRaw('COALESCE(fecha_pago, fecha) BETWEEN ? AND ?', [$inicioMes, $finMes])
-            ->sum('monto');
-
-        return [
-            'total_pendiente' => round((float) $totalPendiente, 2),
-            'total_vencido' => round((float) $totalVencido, 2),
-            'total_proximo' => round((float) $totalProximo, 2),
-            'total_pagado_mes' => round((float) $totalPagadoMes, 2),
-        ];
-    }
-
-    /**
-     * Reglas y validación de categoría para crear/editar movimientos manuales.
-     */
-    private function validarMovimientoManual(Request $request, bool $permitirParcial = false): array
-    {
-        $estados = $permitirParcial ? 'pendiente,pagado,parcial' : 'pendiente,pagado';
-
         $data = $request->validate([
             'fecha' => 'required|date',
             'tipo' => 'required|in:ingreso,egreso',
@@ -343,9 +461,9 @@ class FinanzasController extends Controller
             'subcategoria_id' => 'nullable|exists:subcategorias_financieras,id',
             'concepto' => 'required|string|max:255',
             'monto' => 'required|numeric|min:0.01',
-            'estado_pago' => "required|in:{$estados}",
+            'estado_pago' => 'required|in:pendiente,pagado',
             'fecha_vencimiento' => 'nullable|date|after_or_equal:fecha',
-            'metodo_pago' => 'nullable|in:efectivo,transferencia,tarjeta,yape,plin,cheque,deposito',
+            'metodo_pago' => 'nullable|in:'.self::METODOS_PAGO,
             'numero_documento' => 'nullable|string|max:50',
             'entidad_id' => 'nullable|exists:entidades_comerciales,id',
             'observaciones' => 'nullable|string|max:500',
@@ -366,6 +484,7 @@ class FinanzasController extends Controller
             $pertenece = SubcategoriaFinanciera::where('id', $data['subcategoria_id'])
                 ->where('categoria_id', $categoria->id)
                 ->exists();
+
             if (! $pertenece) {
                 throw ValidationException::withMessages([
                     'subcategoria_id' => 'La subcategoría no pertenece a la categoría seleccionada.',
@@ -376,48 +495,49 @@ class FinanzasController extends Controller
         return $data;
     }
 
-    /**
-     * Crear nuevo movimiento financiero manual (con asiento contable).
-     */
+    private function datosMovimientoManual(array $data, ?string $fechaPago = null): array
+    {
+        $esPagado = $data['estado_pago'] === 'pagado';
+        $metodo = $esPagado ? ($data['metodo_pago'] ?? 'efectivo') : null;
+
+        return [
+            'empresa_id' => $data['empresa_id'],
+            'fecha' => $data['fecha'],
+            'tipo' => $data['tipo'],
+            'categoria_id' => $data['categoria_id'],
+            'subcategoria_id' => $data['subcategoria_id'] ?? null,
+            'concepto' => $data['concepto'],
+            'monto' => $data['monto'],
+            'estado_pago' => $data['estado_pago'],
+            'fecha_vencimiento' => $data['fecha_vencimiento'] ?? null,
+            'fecha_pago' => $esPagado ? ($fechaPago ?: $data['fecha']) : null,
+            'metodo_pago' => $metodo,
+            'numero_documento' => $data['numero_documento'] ?? null,
+            'observaciones' => $data['observaciones'] ?? null,
+            'monto_pagado' => $esPagado ? $data['monto'] : 0,
+            'monto_pendiente' => $esPagado ? 0 : $data['monto'],
+            'cliente_id' => $data['tipo'] === 'ingreso' ? ($data['entidad_id'] ?? null) : null,
+            'proveedor_id' => $data['tipo'] === 'egreso' ? ($data['entidad_id'] ?? null) : null,
+        ];
+    }
+
     public function store(Request $request)
     {
         DB::beginTransaction();
+
         try {
             $data = $this->validarMovimientoManual($request);
+            $movimiento = MovimientoFinanciero::create(array_merge(
+                $this->datosMovimientoManual($data),
+                ['usuario_id' => Auth::id() ?: 1]
+            ));
 
-            $movimientoData = [
-                'empresa_id' => $data['empresa_id'],
-                'fecha' => $data['fecha'],
-                'tipo' => $data['tipo'],
-                'categoria_id' => $data['categoria_id'],
-                'subcategoria_id' => $data['subcategoria_id'] ?? null,
-                'concepto' => $data['concepto'],
-                'monto' => $data['monto'],
-                'estado_pago' => $data['estado_pago'],
-                'fecha_vencimiento' => $data['fecha_vencimiento'] ?? null,
-                'fecha_pago' => $data['estado_pago'] === 'pagado' ? $data['fecha'] : null,
-                'metodo_pago' => $data['metodo_pago'] ?? null,
-                'numero_documento' => $data['numero_documento'] ?? null,
-                'observaciones' => $data['observaciones'] ?? null,
-                'usuario_id' => Auth::id(),
-            ];
-
-            if (! empty($data['entidad_id'])) {
-                if ($data['tipo'] === 'ingreso') {
-                    $movimientoData['cliente_id'] = $data['entidad_id'];
-                } else {
-                    $movimientoData['proveedor_id'] = $data['entidad_id'];
-                }
-            }
-
-            $movimiento = MovimientoFinanciero::create($movimientoData);
             $this->crearAsientoMovimiento($movimiento);
-
             DB::commit();
 
             return response()->json([
                 'success' => true,
-                'message' => 'Movimiento registrado exitosamente con asiento contable.',
+                'message' => 'Movimiento registrado correctamente.',
                 'movimiento_id' => $movimiento->id,
             ]);
         } catch (ValidationException $e) {
@@ -433,53 +553,28 @@ class FinanzasController extends Controller
         }
     }
 
-    /**
-     * Editar movimiento manual (los generados por comprobantes no se editan aquí).
-     */
     public function update(Request $request, $id)
     {
         DB::beginTransaction();
-        try {
-            $movimiento = MovimientoFinanciero::findOrFail($id);
 
-            if (! empty($movimiento->comprobante_id)) {
+        try {
+            $movimiento = MovimientoFinanciero::whereNull('comprobante_id')->findOrFail($id);
+
+            if ($movimiento->estado_pago === 'parcial') {
                 throw ValidationException::withMessages([
-                    'movimiento' => 'Los movimientos generados automáticamente por comprobantes no se pueden editar aquí.',
+                    'movimiento' => 'No se puede editar un movimiento que tiene pagos parciales.',
+                ]);
+            }
+            if ($movimiento->estado_pago === 'anulado') {
+                throw ValidationException::withMessages([
+                    'movimiento' => 'El movimiento está anulado.',
                 ]);
             }
 
             $data = $this->validarMovimientoManual($request);
-
-            $movimientoData = [
-                'empresa_id' => $data['empresa_id'],
-                'fecha' => $data['fecha'],
-                'tipo' => $data['tipo'],
-                'categoria_id' => $data['categoria_id'],
-                'subcategoria_id' => $data['subcategoria_id'] ?? null,
-                'concepto' => $data['concepto'],
-                'monto' => $data['monto'],
-                'estado_pago' => $data['estado_pago'],
-                'fecha_vencimiento' => $data['fecha_vencimiento'] ?? null,
-                'fecha_pago' => $data['estado_pago'] === 'pagado' ? ($request->input('fecha_pago') ?: $data['fecha']) : null,
-                'metodo_pago' => $data['metodo_pago'] ?? null,
-                'numero_documento' => $data['numero_documento'] ?? null,
-                'observaciones' => $data['observaciones'] ?? null,
-                'cliente_id' => $data['tipo'] === 'ingreso' ? ($data['entidad_id'] ?? null) : null,
-                'proveedor_id' => $data['tipo'] === 'egreso' ? ($data['entidad_id'] ?? null) : null,
-            ];
-
-            if ($data['estado_pago'] === 'pagado') {
-                $movimientoData['monto_pagado'] = $data['monto'];
-                $movimientoData['monto_pendiente'] = 0;
-            } elseif ($data['estado_pago'] === 'pendiente') {
-                $movimientoData['monto_pagado'] = 0;
-                $movimientoData['monto_pendiente'] = $data['monto'];
-            }
-
-            $movimiento->update($movimientoData);
+            $movimiento->update($this->datosMovimientoManual($data, $request->input('fecha_pago')));
 
             $this->crearAsientoMovimiento($movimiento->fresh());
-
             DB::commit();
 
             return response()->json([
@@ -500,12 +595,10 @@ class FinanzasController extends Controller
         }
     }
 
-    /**
-     * Detalle JSON de un movimiento (para modales de detalle/edición).
-     */
     public function showMovement($id)
     {
         $movimiento = MovimientoFinanciero::with(['empresa', 'categoria', 'subcategoria', 'cliente', 'proveedor', 'usuario'])
+            ->whereNull('comprobante_id')
             ->findOrFail($id);
 
         $entidad = $movimiento->entidad;
@@ -532,25 +625,26 @@ class FinanzasController extends Controller
             'entidad_id' => $movimiento->cliente_id ?: $movimiento->proveedor_id,
             'entidad' => $entidad->razon_social ?? null,
             'observaciones' => $movimiento->observaciones,
-            'comprobante_id' => $movimiento->comprobante_id,
-            'editable' => empty($movimiento->comprobante_id),
+            'editable' => in_array($movimiento->estado_pago, ['pendiente', 'pagado'], true),
+            'anulable' => $movimiento->estado_pago !== 'anulado',
         ]);
     }
 
     /**
-     * Registrar pago/cobro (total o parcial) de un movimiento pendiente.
+     * Registrar pago/cobro (total o parcial) de un movimiento manual.
      */
     public function marcarPagado(Request $request, $id)
     {
         $request->validate([
             'fecha_pago' => 'nullable|date',
-            'metodo_pago' => 'required|in:efectivo,transferencia,tarjeta,yape,plin,cheque,deposito',
+            'metodo_pago' => 'required|in:'.self::METODOS_PAGO,
             'monto_pago' => 'nullable|numeric|min:0.01',
         ]);
 
         DB::beginTransaction();
+
         try {
-            $movimiento = MovimientoFinanciero::lockForUpdate()->findOrFail($id);
+            $movimiento = MovimientoFinanciero::whereNull('comprobante_id')->lockForUpdate()->findOrFail($id);
 
             if ($movimiento->estado_pago === 'anulado') {
                 throw ValidationException::withMessages(['movimiento' => 'El movimiento está anulado.']);
@@ -576,10 +670,7 @@ class FinanzasController extends Controller
                 $movimiento->registrarPagoParcial($monto, $fecha, $request->metodo_pago);
             }
 
-            if ($movimiento->empresa_id) {
-                $this->registrarAsientoPago($movimiento, $monto, $request->metodo_pago);
-            }
-
+            $this->registrarAsientoPago($movimiento, $monto, $request->metodo_pago);
             DB::commit();
 
             return response()->json([
@@ -602,54 +693,33 @@ class FinanzasController extends Controller
     }
 
     /**
-     * Pago/cobro masivo de movimientos pendientes.
+     * Anular un movimiento manual (no se elimina: queda como historial).
      */
-    public function pagoMasivo(Request $request)
+    public function anularMovimiento($id)
     {
-        $request->validate([
-            'movimiento_ids' => 'required|array|min:1',
-            'movimiento_ids.*' => 'integer|exists:movimientos_financieros,id',
-            'fecha_pago' => 'nullable|date',
-            'metodo_pago' => 'required|in:efectivo,transferencia,tarjeta,yape,plin,cheque,deposito',
-            'observaciones' => 'nullable|string|max:500',
-        ]);
-
         DB::beginTransaction();
+
         try {
-            $procesados = 0;
-            $omitidos = 0;
-            $fecha = $request->filled('fecha_pago') ? $request->fecha_pago : now()->toDateString();
+            $movimiento = MovimientoFinanciero::whereNull('comprobante_id')->lockForUpdate()->findOrFail($id);
 
-            foreach ($request->movimiento_ids as $movId) {
-                $movimiento = MovimientoFinanciero::lockForUpdate()->find($movId);
-                if (! $movimiento || in_array($movimiento->estado_pago, ['pagado', 'anulado'], true) || (float) $movimiento->monto_pendiente <= 0) {
-                    $omitidos++;
-                    continue;
-                }
-
-                $pendiente = round((float) $movimiento->monto_pendiente, 2);
-                $movimiento->marcarComoPagado($fecha, $request->metodo_pago);
-
-                if ($request->filled('observaciones')) {
-                    $movimiento->update([
-                        'observaciones' => trim(($movimiento->observaciones ? $movimiento->observaciones."\n" : '').$request->observaciones),
-                    ]);
-                }
-
-                if ($movimiento->empresa_id) {
-                    $this->registrarAsientoPago($movimiento, $pendiente, $request->metodo_pago);
-                }
-
-                $procesados++;
+            if ($movimiento->estado_pago === 'anulado') {
+                throw ValidationException::withMessages(['movimiento' => 'El movimiento ya está anulado.']);
             }
 
+            $movimiento->update([
+                'estado_pago' => 'anulado',
+                'fecha_pago' => null,
+                'metodo_pago' => null,
+                'monto_pagado' => 0,
+                'monto_pendiente' => 0,
+            ]);
+
+            $this->eliminarAsientosMovimiento((int) $movimiento->id);
             DB::commit();
 
             return response()->json([
                 'success' => true,
-                'pagos_procesados' => $procesados,
-                'omitidos' => $omitidos,
-                'message' => "{$procesados} pago(s) procesado(s).",
+                'message' => 'Movimiento anulado correctamente.',
             ]);
         } catch (ValidationException $e) {
             DB::rollBack();
@@ -659,21 +729,197 @@ class FinanzasController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error al procesar pagos masivos: '.$e->getMessage(),
+                'message' => 'Error al anular movimiento: '.$e->getMessage(),
             ], 500);
         }
     }
 
     /**
-     * Crea/regenera el asiento contable de un movimiento manual.
+     * Registrar pago/cobro aplicado a un comprobante al crédito.
      */
+    public function registrarPagoComprobante(Request $request, $id)
+    {
+        $request->validate([
+            'monto' => 'required|numeric|min:0.01',
+            'fecha' => 'required|date',
+            'metodo_pago' => 'nullable|in:'.self::METODOS_PAGO,
+            'observacion' => 'nullable|string|max:255',
+        ]);
+
+        DB::beginTransaction();
+
+        try {
+            $comprobante = Comprobante::lockForUpdate()->findOrFail($id);
+            $esVenta = in_array((int) $comprobante->tipo_documento_id, [1, 3, 100], true);
+            $esCompra = in_array((int) $comprobante->tipo_documento_id, [103, 104], true);
+
+            if (! $esVenta && ! $esCompra) {
+                throw ValidationException::withMessages(['comprobante' => 'El comprobante no es de venta ni de compra.']);
+            }
+            if ((int) $comprobante->anulado === 1 || (int) $comprobante->eliminado === 1) {
+                throw ValidationException::withMessages(['comprobante' => 'El comprobante está anulado o eliminado.']);
+            }
+            if (strtoupper(trim((string) $comprobante->condicion_venta)) === 'TRASLADO'
+                || ($esVenta && $comprobante->esVentaIntercompany())) {
+                throw ValidationException::withMessages(['comprobante' => 'El comprobante no es financiero.']);
+            }
+
+            $tipo = $esVenta ? 'ingreso' : 'egreso';
+            $pagado = (float) FinanzasPago::where('comprobante_id', $comprobante->id)->where('tipo', $tipo)->sum('monto');
+            $saldo = round((float) $comprobante->total_a_pagar - $pagado, 2);
+
+            if ($saldo <= 0.009) {
+                throw ValidationException::withMessages(['monto' => 'El comprobante ya está pagado en su totalidad.']);
+            }
+
+            $monto = round((float) $request->monto, 2);
+
+            if ($monto > $saldo + 0.0001) {
+                throw ValidationException::withMessages([
+                    'monto' => 'El monto supera el saldo pendiente (S/ '.number_format($saldo, 2).').',
+                ]);
+            }
+
+            FinanzasPago::create([
+                'empresa_id' => $comprobante->empresa_id,
+                'comprobante_id' => $comprobante->id,
+                'tipo' => $tipo,
+                'monto' => $monto,
+                'fecha' => $request->fecha,
+                'metodo_pago' => $request->metodo_pago,
+                'observacion' => $request->observacion,
+                'usuario_id' => Auth::id(),
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Pago registrado exitosamente.',
+                'saldo_restante' => round($saldo - $monto, 2),
+            ]);
+        } catch (ValidationException $e) {
+            DB::rollBack();
+            throw $e;
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al registrar pago: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Reportes financieros (resultados mensuales)
+    |--------------------------------------------------------------------------
+    */
+
+    public function reportes(Request $request)
+    {
+        $request->validate([
+            'anio' => 'nullable|integer|min:2000|max:2100',
+            'empresa_id' => 'nullable|integer',
+        ]);
+
+        $anio = (int) $request->input('anio', now()->year);
+        $empresaId = $request->filled('empresa_id') ? (int) $request->empresa_id : null;
+
+        $serie = $this->finanzas->serieMensual($anio, $empresaId);
+        $totales = [
+            'ventas' => round(array_sum(array_column($serie, 'ventas')), 2),
+            'compras' => round(array_sum(array_column($serie, 'compras')), 2),
+            'gastos' => round(array_sum(array_column($serie, 'gastos')), 2),
+            'otros_ingresos' => round(array_sum(array_column($serie, 'otros_ingresos')), 2),
+            'ingresos' => round(array_sum(array_column($serie, 'ingresos')), 2),
+            'egresos' => round(array_sum(array_column($serie, 'egresos')), 2),
+            'resultado' => round(array_sum(array_column($serie, 'resultado')), 2),
+        ];
+        $totales['margen'] = $totales['ingresos'] > 0
+            ? round(($totales['resultado'] / $totales['ingresos']) * 100, 1)
+            : 0.0;
+
+        $gastosCategorias = $this->finanzas->gastosPorCategoria($anio.'-01-01', $anio.'-12-31', $empresaId);
+        $empresas = Empresa::orderBy('empresa')->get();
+        $anios = $this->finanzas->aniosDisponibles();
+
+        return view('admin.finanzas.reportes', compact(
+            'anio',
+            'empresaId',
+            'serie',
+            'totales',
+            'gastosCategorias',
+            'empresas',
+            'anios'
+        ));
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Catálogos auxiliares
+    |--------------------------------------------------------------------------
+    */
+
+    public function getSubcategorias($categoriaId)
+    {
+        $subcategorias = SubcategoriaFinanciera::where('categoria_id', $categoriaId)
+            ->where('activo', true)
+            ->orderBy('orden')
+            ->get();
+
+        return response()->json($subcategorias);
+    }
+
+    public function getEntidades(Request $request)
+    {
+        $tipo = $request->get('tipo');
+        $query = EntidadComercial::where('estado', true);
+
+        if ($tipo === 'cliente') {
+            $query->where('es_cliente', true);
+        } elseif ($tipo === 'proveedor') {
+            $query->where('es_proveedor', true);
+        }
+
+        $entidades = $query->select('id', 'razon_social', 'ruc', 'es_cliente', 'es_proveedor')
+            ->orderBy('razon_social')
+            ->get()
+            ->map(function ($entidad) {
+                $tipos = [];
+                if ($entidad->es_cliente) {
+                    $tipos[] = 'Cliente';
+                }
+                if ($entidad->es_proveedor) {
+                    $tipos[] = 'Proveedor';
+                }
+
+                return [
+                    'id' => $entidad->id,
+                    'text' => $entidad->razon_social.' ('.$entidad->ruc.') - '.implode('/', $tipos),
+                    'razon_social' => $entidad->razon_social,
+                    'ruc' => $entidad->ruc,
+                    'tipo' => implode('/', $tipos),
+                ];
+            });
+
+        return response()->json($entidades);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Asientos contables automáticos de movimientos manuales
+    |--------------------------------------------------------------------------
+    */
+
     private function crearAsientoMovimiento(MovimientoFinanciero $movimiento): void
     {
         if (! $movimiento->empresa_id) {
             throw new \RuntimeException('El movimiento no tiene empresa asignada.');
         }
 
-        $this->eliminarAsientosMovimiento($movimiento->id);
+        $this->eliminarAsientosMovimiento((int) $movimiento->id);
 
         $categoria = $movimiento->categoria;
         if (! $categoria) {
@@ -691,14 +937,14 @@ class FinanzasController extends Controller
         if ($movimiento->tipo === 'ingreso') {
             $cuentaDebe = $pendiente ? $this->cuentaIdPorCodigo('12') : $cuentaCaja;
             $detalles = [
-                ['cuenta_id_directo' => $cuentaDebe, 'debe' => $movimiento->monto, 'haber' => 0, 'nota' => $pendiente ? 'Cuentas por cobrar clientes' : 'Ingreso a caja/bancos'],
+                ['cuenta_id_directo' => $cuentaDebe, 'debe' => $movimiento->monto, 'haber' => 0, 'nota' => $pendiente ? 'Cuentas por cobrar' : 'Ingreso a caja/bancos'],
                 ['cuenta_id_directo' => $cuentaCategoriaId, 'debe' => 0, 'haber' => $movimiento->monto, 'nota' => $movimiento->concepto],
             ];
         } else {
             $cuentaHaber = $pendiente ? $this->cuentaIdPorCodigo('42') : $cuentaCaja;
             $detalles = [
                 ['cuenta_id_directo' => $cuentaCategoriaId, 'debe' => $movimiento->monto, 'haber' => 0, 'nota' => $movimiento->concepto],
-                ['cuenta_id_directo' => $cuentaHaber, 'debe' => 0, 'haber' => $movimiento->monto, 'nota' => $pendiente ? 'Cuentas por pagar proveedores' : 'Salida de caja/bancos'],
+                ['cuenta_id_directo' => $cuentaHaber, 'debe' => 0, 'haber' => $movimiento->monto, 'nota' => $pendiente ? 'Cuentas por pagar' : 'Salida de caja/bancos'],
             ];
         }
 
@@ -709,18 +955,15 @@ class FinanzasController extends Controller
         $this->accounting->createAsiento(
             $movimiento->empresa_id,
             $movimiento->fecha,
-            ($movimiento->tipo === 'ingreso' ? 'Ingreso' : 'Egreso').' manual: '.$movimiento->concepto,
+            ($movimiento->tipo === 'ingreso' ? 'Ingreso' : 'Gasto').' manual: '.$movimiento->concepto,
             $detalles,
             'Finanzas',
             $movimiento->id,
             null,
-            $movimiento->usuario_id ?? Auth::id()
+            $movimiento->usuario_id ?? Auth::id() ?? 1
         );
     }
 
-    /**
-     * Asiento por cobro/pago de un movimiento pendiente/parcial.
-     */
     private function registrarAsientoPago(MovimientoFinanciero $movimiento, float $monto, ?string $metodoPago): void
     {
         if ($monto <= 0) {
@@ -757,13 +1000,13 @@ class FinanzasController extends Controller
             'FinanzasPago',
             $movimiento->id,
             null,
-            Auth::id()
+            Auth::id() ?? 1
         );
     }
 
     private function eliminarAsientosMovimiento(int $movimientoId): void
     {
-        $ids = ContAsiento::where('referencia_tipo', 'Finanzas')
+        $ids = ContAsiento::whereIn('referencia_tipo', ['Finanzas', 'FinanzasPago'])
             ->where('referencia_id', $movimientoId)
             ->pluck('id');
 
@@ -802,176 +1045,5 @@ class FinanzasController extends Controller
         }
 
         return '104';
-    }
-
-    /**
-     * Obtener subcategorías por categoría
-     */
-    public function getSubcategorias($categoriaId)
-    {
-        $subcategorias = SubcategoriaFinanciera::where('categoria_id', $categoriaId)
-            ->where('activo', true)
-            ->orderBy('orden')
-            ->get();
-
-        return response()->json($subcategorias);
-    }
-
-    /**
-     * Obtener entidades comerciales para select
-     */
-    public function getEntidades(Request $request)
-    {
-        $tipo = $request->get('tipo');
-
-        $query = EntidadComercial::where('estado', true);
-
-        if ($tipo === 'cliente') {
-            $query->where('es_cliente', true);
-        } elseif ($tipo === 'proveedor') {
-            $query->where('es_proveedor', true);
-        }
-
-        $entidades = $query->select('id', 'razon_social', 'ruc', 'es_cliente', 'es_proveedor')
-            ->orderBy('razon_social')
-            ->get()
-            ->map(function ($entidad) {
-                $tipos = [];
-                if ($entidad->es_cliente) {
-                    $tipos[] = 'Cliente';
-                }
-                if ($entidad->es_proveedor) {
-                    $tipos[] = 'Proveedor';
-                }
-
-                return [
-                    'id' => $entidad->id,
-                    'text' => $entidad->razon_social.' ('.$entidad->ruc.') - '.implode('/', $tipos),
-                    'razon_social' => $entidad->razon_social,
-                    'ruc' => $entidad->ruc,
-                    'tipo' => implode('/', $tipos),
-                ];
-            });
-
-        return response()->json($entidades);
-    }
-
-    /**
-     * Flujo de caja diario de los últimos N días.
-     */
-    private function obtenerFlujoCaja($dias = 30, $empresaId = null)
-    {
-        $fechaInicio = Carbon::now()->subDays($dias);
-        $fechaFin = Carbon::now();
-
-        $flujo = [];
-        $fecha = $fechaInicio->copy();
-
-        while ($fecha <= $fechaFin) {
-            $ingresos = MovimientoFinanciero::ingresos()
-                ->when($empresaId, fn ($q) => $q->where('empresa_id', $empresaId))
-                ->whereDate('fecha', $fecha)
-                ->sum('monto');
-
-            $egresos = MovimientoFinanciero::egresos()
-                ->when($empresaId, fn ($q) => $q->where('empresa_id', $empresaId))
-                ->whereDate('fecha', $fecha)
-                ->sum('monto');
-
-            $flujo[] = [
-                'fecha' => $fecha->format('Y-m-d'),
-                'fecha_formateada' => $fecha->format('d/m'),
-                'ingresos' => (float) $ingresos,
-                'egresos' => (float) $egresos,
-                'balance' => (float) $ingresos - (float) $egresos,
-            ];
-
-            $fecha->addDay();
-        }
-
-        return $flujo;
-    }
-
-    private function calcularFlujoPeriodo(string $inicio, string $fin, $empresaId = null): array
-    {
-        return MovimientoFinanciero::whereBetween('fecha', [$inicio, $fin])
-            ->where('estado_pago', '!=', 'anulado')
-            ->when($empresaId, fn ($q) => $q->where('empresa_id', $empresaId))
-            ->selectRaw("fecha, SUM(CASE WHEN tipo = 'ingreso' THEN monto ELSE 0 END) as ingresos, SUM(CASE WHEN tipo = 'egreso' THEN monto ELSE 0 END) as egresos")
-            ->groupBy('fecha')
-            ->orderBy('fecha')
-            ->get()
-            ->map(function ($row) {
-                $fecha = Carbon::parse($row->fecha);
-
-                return [
-                    'fecha' => $fecha->format('Y-m-d'),
-                    'fecha_formateada' => $fecha->format('d/m'),
-                    'ingresos' => (float) $row->ingresos,
-                    'egresos' => (float) $row->egresos,
-                    'balance' => (float) $row->ingresos - (float) $row->egresos,
-                ];
-            })
-            ->values()
-            ->all();
-    }
-
-    private function totalesPorCategoria(string $tipo, string $inicio, string $fin, $empresaId = null)
-    {
-        return MovimientoFinanciero::where('movimientos_financieros.tipo', $tipo)
-            ->whereBetween('movimientos_financieros.fecha', [$inicio, $fin])
-            ->where('movimientos_financieros.estado_pago', '!=', 'anulado')
-            ->when($empresaId, fn ($q) => $q->where('movimientos_financieros.empresa_id', $empresaId))
-            ->join('categorias_financieras', 'movimientos_financieros.categoria_id', '=', 'categorias_financieras.id')
-            ->select('categorias_financieras.nombre', 'categorias_financieras.color', DB::raw('SUM(movimientos_financieros.monto) as total'))
-            ->groupBy('categorias_financieras.id', 'categorias_financieras.nombre', 'categorias_financieras.color')
-            ->orderByDesc('total')
-            ->get()
-            ->map(fn ($r) => ['nombre' => $r->nombre, 'color' => $r->color, 'total' => (float) $r->total])
-            ->values();
-    }
-
-    /**
-     * Reportes financieros con datos reales.
-     */
-    public function reportes(Request $request)
-    {
-        $fechaInicio = $request->input('fecha_inicio', Carbon::now()->startOfMonth()->format('Y-m-d'));
-        $fechaFin = $request->input('fecha_fin', Carbon::now()->endOfMonth()->format('Y-m-d'));
-        $empresaId = $request->input('empresa_id');
-
-        $plData = $this->calcularPL($fechaInicio, $fechaFin, $empresaId);
-        $flujoData = $this->calcularFlujoPeriodo($fechaInicio, $fechaFin, $empresaId);
-        $ingresosCategorias = $this->totalesPorCategoria('ingreso', $fechaInicio, $fechaFin, $empresaId);
-        $egresosCategorias = $this->totalesPorCategoria('egreso', $fechaInicio, $fechaFin, $empresaId);
-        $resumenCobrar = $this->calcularResumenCuentas('ingreso', $empresaId);
-        $resumenPagar = $this->calcularResumenCuentas('egreso', $empresaId);
-        $empresas = Empresa::all();
-
-        return view('admin.finanzas.reportes', compact(
-            'fechaInicio', 'fechaFin', 'empresaId', 'empresas',
-            'plData', 'flujoData', 'ingresosCategorias', 'egresosCategorias',
-            'resumenCobrar', 'resumenPagar'
-        ));
-    }
-
-    /**
-     * Cuentas por pagar
-     */
-    public function cuentasPorPagar(Request $request)
-    {
-        $resumen = $this->calcularResumenCuentas('egreso', $request->input('empresa_id'));
-
-        return view('admin.finanzas.cuentas-por-pagar', compact('resumen'));
-    }
-
-    /**
-     * Cuentas por cobrar
-     */
-    public function cuentasPorCobrar(Request $request)
-    {
-        $resumen = $this->calcularResumenCuentas('ingreso', $request->input('empresa_id'));
-
-        return view('admin.finanzas.cuentas-por-cobrar', compact('resumen'));
     }
 }

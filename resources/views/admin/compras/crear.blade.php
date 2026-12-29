@@ -67,6 +67,29 @@
                         </div>
                     </div>
                 </div>
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-group mb-0">
+                            <label>Condición de pago</label>
+                            <select id="condicion_venta" class="form-control">
+                                <option value="CONTADO">Contado</option>
+                                <option value="CREDITO">Crédito</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4 credito-compra-campo" style="display:none">
+                        <div class="form-group mb-0">
+                            <label>Días de crédito</label>
+                            <input type="number" id="dias_credito" class="form-control" min="0" max="365" value="30">
+                        </div>
+                    </div>
+                    <div class="col-md-4 credito-compra-campo" style="display:none">
+                        <div class="form-group mb-0">
+                            <label>Fecha de vencimiento</label>
+                            <input type="date" id="fecha_vencimiento" class="form-control">
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -176,6 +199,11 @@ $(document).ready(function() {
     });
 
     $('#btnGuardar').click(function() { guardarCompra(); });
+
+    $('#condicion_venta').on('change', actualizarCreditoCompra);
+    $('#dias_credito').on('input change', actualizarCreditoCompra);
+    $('#fecha').on('change', actualizarCreditoCompra);
+    actualizarCreditoCompra();
 
     $(document).on('click', '.producto-item', function() {
         var prodId = parseInt($(this).data('id'));
@@ -288,6 +316,26 @@ function actualizarTotales() {
     $('#btnGuardar').prop('disabled', items.length === 0);
 }
 
+function actualizarCreditoCompra() {
+    var esCredito = $('#condicion_venta').val() === 'CREDITO';
+    $('.credito-compra-campo').toggle(esCredito);
+    if (!esCredito) {
+        $('#fecha_vencimiento').val('');
+        return;
+    }
+    var base = $('#fecha').val();
+    if (!base) return;
+    var dias = parseInt($('#dias_credito').val() || '0', 10) || 0;
+    var partes = base.split('-').map(Number);
+    var fecha = new Date(partes[0], partes[1] - 1, partes[2]);
+    if (isNaN(fecha.getTime())) return;
+    fecha.setDate(fecha.getDate() + dias);
+    var y = fecha.getFullYear();
+    var m = String(fecha.getMonth() + 1).padStart(2, '0');
+    var d = String(fecha.getDate()).padStart(2, '0');
+    $('#fecha_vencimiento').val(y + '-' + m + '-' + d);
+}
+
 function guardarCompra() {
     if (items.length === 0) { Swal.fire('Error', 'Agregue al menos un producto', 'error'); return; }
 
@@ -298,6 +346,9 @@ function guardarCompra() {
         proveedor_nombre: $('#proveedorManual').val(),
         nro_comprobante: $('#nroComprobante').val(),
         fecha: $('#fecha').val(),
+        condicion_venta: $('#condicion_venta').val(),
+        dias_credito: $('#dias_credito').val(),
+        fecha_vencimiento: $('#fecha_vencimiento').val(),
         items: items
     };
 

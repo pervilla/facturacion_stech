@@ -217,15 +217,70 @@ class Comprobante extends Model
 		return $this->belongsTo(Almacene::class, 'alm_id', 'alm_id');
 	}
 
+	public function empresa()
+	{
+		return $this->belongsTo(Empresa::class, 'empresa_id');
+	}
+
+	public function pagos()
+	{
+		return $this->hasMany(FinanzasPago::class, 'comprobante_id');
+	}
+
 	public function items()
 	{
 		return $this->hasMany(Item::class, 'comprobante_id');
+	}
+
+	/**
+	 * Ventas reales para Finanzas: facturas, boletas y tickets vigentes.
+	 * Excluye traslados y ventas intercompany (son traslados internos valorizados).
+	 */
+	public function scopeVentasFinancieras($query)
+	{
+		return $query->whereIn('comprobantes.tipo_documento_id', [1, 3, 100])
+			->where('comprobantes.anulado', 0)
+			->where('comprobantes.eliminado', 0)
+			->where(function ($q) {
+				$q->whereNull('comprobantes.condicion_venta')
+					->orWhere('comprobantes.condicion_venta', '!=', 'TRASLADO');
+			})
+			->whereRaw("UPPER(COALESCE(comprobantes.observaciones, '')) NOT LIKE 'VENTA INTER-COMPANY%'");
+	}
+
+	/**
+	 * Compras reales para Finanzas: facturas y boletas de compra vigentes.
+	 */
+	public function scopeComprasFinancieras($query)
+	{
+		return $query->whereIn('comprobantes.tipo_documento_id', [103, 104])
+			->where('comprobantes.anulado', 0)
+			->where('comprobantes.eliminado', 0);
+	}
+
+	public function documentoFormateado(): string
+	{
+		return trim(($this->serie ?? '').'-'.($this->numero ?? ''), '-');
+	}
+
+	public function esAlCredito(): bool
+	{
+		return strtoupper(trim((string) $this->condicion_venta)) === 'CREDITO';
 	}
     public function scopeConEntidadComercial($query)
     {
         return $query->with(['entidadComercial' => function ($q) {
             $q->select('id', 'razon_social', 'ruc', 'direccion');
         }]);
+    }
+
+    /**
+     * Las ventas intercompany (generadas por traslados entre empresas) ya se
+     * registran en finanzas desde TrasladoService; el observer no debe duplicarlas.
+     */
+    public function esVentaIntercompany(): bool
+    {
+        return str_starts_with(strtoupper(trim((string) $this->observaciones)), 'VENTA INTER-COMPANY');
     }
 
     public function origenBadge(): string

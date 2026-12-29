@@ -19,8 +19,6 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Yajra\DataTables\Datatables;
 use App\Jobs\ReenviarComprobanteSunat;
-use App\Models\MovimientoFinanciero;
-use App\Models\CategoriaFinanciera;
 
 class ComprobantesController extends Controller
 {
@@ -111,7 +109,24 @@ class ComprobantesController extends Controller
                 'fecha_emision' => 'required|date',
                 'id_cliente' => 'required|integer',
                 'serie' => 'required|string',
+                'condicion_venta' => 'nullable|in:CONTADO,CREDITO',
+                'dias_credito' => 'nullable|integer|min:0|max:365',
+                'fecha_vencimiento' => 'nullable|date|after_or_equal:fecha_emision',
             ]);
+
+            $condicionVenta = strtoupper(trim((string) $request->input('condicion_venta', 'CONTADO'))) === 'CREDITO' ? 'CREDITO' : 'CONTADO';
+            $fechaEmision = Carbon::parse($request->fecha_emision);
+
+            if ($condicionVenta === 'CREDITO') {
+                if ($request->filled('fecha_vencimiento')) {
+                    $fechaVencimiento = Carbon::parse($request->fecha_vencimiento);
+                } else {
+                    $diasCredito = $request->filled('dias_credito') ? (int) $request->dias_credito : 30;
+                    $fechaVencimiento = $fechaEmision->copy()->addDays($diasCredito);
+                }
+            } else {
+                $fechaVencimiento = $fechaEmision->copy();
+            }
 
             // Cargar el comprobante con todas las relaciones necesarias
             $comprobante = Comprobante::with([
@@ -149,8 +164,8 @@ class ComprobantesController extends Controller
                 'numero' => intval($nroDoc),
                 'cliente_id' => intval($request->id_cliente),
                 'tipo_documento_id' => intval($request->tipo_documento_id),
-                'fecha_de_emision' => Carbon::parse($request->fecha_emision)->timestamp,
-                'fecha_de_vencimiento' => Carbon::parse($request->fecha_emision)->timestamp,
+                'fecha_de_emision' => $fechaEmision,
+                'fecha_de_vencimiento' => $fechaVencimiento,
                 'total_exonerada' => $total_exonerada,
                 'total_inafecta' => $total_inafecta,
                 'total_gravada' => $subtotal,
@@ -164,7 +179,7 @@ class ComprobantesController extends Controller
                 'total_a_pagar' => $total,
                 'incluye_igv' => $incluye_igv,
                 'observaciones' => Str::upper($request->observaciones ?? ''),
-                'condicion_venta' => 'CONTADO',
+                'condicion_venta' => $condicionVenta,
                 'tipo_pago_id' => 1,
                 'numero_tarjeta' => null,
                 'tipo_nota_id' => 0,
@@ -231,24 +246,7 @@ class ComprobantesController extends Controller
             DB::commit();
             Session::forget('comprobante_id');
 
-            // Registrar en Finanzas como Ingreso de Venta POS
-            $cat = CategoriaFinanciera::where('nombre', 'Ventas POS')->first();
-            MovimientoFinanciero::create([
-                'empresa_id' => $comprobante->empresa_id,
-                'fecha' => now(),
-                'tipo' => 'ingreso',
-                'categoria_id' => $cat ? $cat->id : 1,
-                'concepto' => 'Venta POS: ' . $comprobante->serie . '-' . $comprobante->numero,
-                'monto' => $comprobante->total_a_pagar,
-                'comprobante_id' => $comprobante->id,
-                'cliente_id' => $comprobante->cliente_id,
-                'estado_pago' => 'pagado',
-                'fecha_pago' => now(),
-                'metodo_pago' => 'efectivo',
-                'usuario_id' => auth()->user()->id,
-                'observaciones' => 'Generado automaticamente desde POS'
-            ]);
-
+            // Las ventas se consultan directamente en Finanzas (sin copiar movimientos).
             return response()->json(['result' => $result, 'datos' => $datos]);
         } catch (\Exception $e) {
             DB::rollBack();
