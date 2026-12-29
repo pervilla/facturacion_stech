@@ -223,6 +223,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('admin/profile/update/password', [AdminProfileController::class, 'updatePassword'])->name('admin.password.update');
 });
 
+Route::get('comprobante-pago/{pedido}', [App\Http\Controllers\Tienda\CuentaController::class, 'comprobantePago'])
+    ->middleware('auth:cliente')
+    ->name('cliente.comprobante_pago');
+
 Route::group(['middleware' => ['auth', 'role:admin']], function () {
     Route::get('admin/profile', [AdminProfileController::class, 'index'])->name('admin.profile');
 

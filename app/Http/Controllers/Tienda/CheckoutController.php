@@ -104,6 +104,7 @@ class CheckoutController extends Controller
         }
 
         DB::beginTransaction();
+        $comprobantePath = null;
 
         try {
             // Calcular totales
@@ -135,12 +136,11 @@ class CheckoutController extends Controller
             $costoEnvio = $this->calcularCostoEnvio($subtotal);
             $total = $subtotal + $costoEnvio;
 
-            // Subir comprobante de pago
-            $comprobantePath = null;
+            // Subir comprobante de pago (disco privado; se sirve con autorización)
             if ($request->hasFile('comprobante_pago')) {
                 $archivo = $request->file('comprobante_pago');
-                $nombreArchivo = time() . '_' . $cliente->id . '.' . $archivo->getClientOriginalExtension();
-                $comprobantePath = $archivo->storeAs('comprobantes', $nombreArchivo, 'public');
+                $nombreArchivo = time() . '_' . $cliente->id . '_' . bin2hex(random_bytes(8)) . '.' . $archivo->extension();
+                $comprobantePath = $archivo->storeAs('comprobantes', $nombreArchivo, 'local');
             }
 
             // Crear el pedido
@@ -159,7 +159,7 @@ class CheckoutController extends Controller
                 'estado' => 'pendiente',
                 'estado_pago' => 'pendiente',
                 'observaciones' => $request->observaciones,
-                'comprobante_pago' => $comprobantePath ? '/storage/' . $comprobantePath : null,
+                'comprobante_pago' => $comprobantePath,
             ]);
 
             // Crear detalles del pedido
@@ -188,6 +188,10 @@ class CheckoutController extends Controller
 
         } catch (\Exception $e) {
             DB::rollback();
+
+            if ($comprobantePath) {
+                Storage::disk('local')->delete($comprobantePath);
+            }
 
             return redirect()->back()
                            ->with('error', 'Error al procesar el pedido: ' . $e->getMessage())

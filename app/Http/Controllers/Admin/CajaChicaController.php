@@ -185,7 +185,7 @@ class CajaChicaController extends Controller
                 }
 
                 if ($request->hasFile('evidencia')) {
-                    $evidenciaPath = $request->file('evidencia')->store('caja_chica/evidencias', 'public');
+                    $evidenciaPath = $request->file('evidencia')->store('caja_chica/evidencias', 'local');
                 }
 
                 CajaChicaMovimiento::create([
@@ -208,7 +208,7 @@ class CajaChicaController extends Controller
             return response()->json(['success' => true, 'message' => 'Movimiento registrado correctamente.']);
         } catch (\Exception $e) {
             if ($evidenciaPath) {
-                Storage::disk('public')->delete($evidenciaPath);
+                Storage::disk('local')->delete($evidenciaPath);
             }
 
             return response()->json([
@@ -232,12 +232,30 @@ class CajaChicaController extends Controller
                     'concepto' => $mov->concepto,
                     'fecha' => $mov->created_at ? $mov->created_at->format('d/m/Y H:i') : '',
                     'usuario' => $mov->usuario->name ?? '—',
-                    'evidencia_url' => $mov->evidencia ? asset('storage/' . $mov->evidencia) : null,
+                    'evidencia_url' => $mov->evidencia ? route('admin.caja_chica.evidencia', $mov->id) : null,
                     'comprobante_id' => $mov->comprobante_id,
                     'comprobante_url' => $mov->comprobante_id ? route('admin.compras.show', $mov->comprobante_id) : null,
                 ];
             });
 
         return response()->json($movimientos);
+    }
+
+    public function evidencia($id)
+    {
+        $movimiento = CajaChicaMovimiento::findOrFail($id);
+        $path = $movimiento->evidencia;
+
+        if (! $path || str_contains($path, '..') || ! str_starts_with($path, 'caja_chica/evidencias/')) {
+            abort(404);
+        }
+
+        foreach (['local', 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($path)) {
+                return Storage::disk($disk)->response($path);
+            }
+        }
+
+        abort(404);
     }
 }

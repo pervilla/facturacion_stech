@@ -205,13 +205,19 @@ class PedidoController extends Controller
             return redirect()->back()->with('error', 'Este pedido no tiene comprobante de pago');
         }
 
-        $ruta = str_replace('/storage/', '', $pedido->comprobante_pago);
-        
-        if (!Storage::disk('public')->exists($ruta)) {
+        $ruta = ltrim(str_replace('/storage/', '', $pedido->comprobante_pago), '/');
+
+        if ($ruta === '' || str_contains($ruta, '..')) {
             return redirect()->back()->with('error', 'El archivo del comprobante no existe');
         }
 
-        return Storage::disk('public')->download($ruta, "comprobante_pedido_{$pedido->numero_pedido}.jpg");
+        foreach (['local', 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($ruta)) {
+                return Storage::disk($disk)->download($ruta, "comprobante_pedido_{$pedido->numero_pedido}.jpg");
+            }
+        }
+
+        return redirect()->back()->with('error', 'El archivo del comprobante no existe');
     }
 
     /**

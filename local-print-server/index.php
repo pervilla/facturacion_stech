@@ -3,12 +3,31 @@
 ini_set('display_errors', 0);
 ini_set('log_errors', 1);
 
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, GET, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, X-CSRF-TOKEN, x-csrf-token');
+$configFile = __DIR__ . '/config.php';
+if (! is_file($configFile)) {
+    http_response_code(500);
+    echo json_encode(['error' => 'Falta config.php en el servidor de impresión']);
+    exit;
+}
+$serverConfig = require $configFile;
+$allowedOrigin = rtrim((string) ($serverConfig['allowed_origin'] ?? 'http://127.0.0.1:8000'), '/');
+$requestOrigin = rtrim((string) ($_SERVER['HTTP_ORIGIN'] ?? ''), '/');
+
+if ($requestOrigin !== '' && $requestOrigin === $allowedOrigin) {
+    header('Access-Control-Allow-Origin: ' . $allowedOrigin);
+    header('Vary: Origin');
+    header('Access-Control-Allow-Methods: POST, GET, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type, X-CSRF-TOKEN, x-csrf-token');
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit(0);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $requestOrigin !== '' && $requestOrigin !== $allowedOrigin) {
+    http_response_code(403);
+    echo json_encode(['error' => 'Origen no autorizado']);
+    exit;
 }
 
 // Manejo de errores fatales para APIs
@@ -38,23 +57,26 @@ if (substr($uri, 0, 5) === '/api/' || $uri === '/status') {
     header('Content-Type: application/json');
 }
 
-// Servir archivos estáticos
+// Servir solo archivos estáticos permitidos (nunca PHP, config, logs ni JSON)
 if ($method === 'GET' && $uri !== '/status' && substr($uri, 0, 5) !== '/api/') {
     $file = ltrim($uri, '/');
-    if (empty($file)) $file = 'index.html';
-    
-    if (file_exists($file)) {
-        $ext = pathinfo($file, PATHINFO_EXTENSION);
+    $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+    $allowed = ['html', 'css', 'js', 'png', 'jpg', 'jpeg', 'gif', 'svg', 'ico'];
+
+    if ($file !== '' && ! str_contains($file, '..') && in_array($ext, $allowed, true) && is_file(__DIR__ . DIRECTORY_SEPARATOR . $file)) {
         $contentTypes = [
-            'html' => 'text/html',
+            'html' => 'text/html; charset=utf-8',
             'css' => 'text/css',
             'js' => 'application/javascript',
-            'json' => 'application/json'
+            'png' => 'image/png',
+            'jpg' => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'gif' => 'image/gif',
+            'svg' => 'image/svg+xml',
+            'ico' => 'image/x-icon',
         ];
-        
-        $contentType = isset($contentTypes[$ext]) ? $contentTypes[$ext] : 'text/plain';
-        header('Content-Type: ' . $contentType);
-        readfile($file);
+        header('Content-Type: ' . ($contentTypes[$ext] ?? 'application/octet-stream'));
+        readfile(__DIR__ . DIRECTORY_SEPARATOR . $file);
         exit;
     }
 }
@@ -72,7 +94,7 @@ if ($uri === '/status' && $method === 'GET') {
 // Endpoint de configuración
 if ($uri === '/api/config' && $method === 'GET') {
     echo json_encode([
-        'printer_connection' => 'smb://asesor:159357@ventas2/6-EPSON TM-T20III Receipt',
+        'printer_configured' => ! empty($serverConfig['printer_connection'] ?? ''),
         'php_version' => phpversion(),
         'extensions' => [
             'gd' => extension_loaded('gd'),

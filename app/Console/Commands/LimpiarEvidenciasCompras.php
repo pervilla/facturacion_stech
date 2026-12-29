@@ -61,7 +61,7 @@ class LimpiarEvidenciasCompras extends Command
                 if (! $path) {
                     continue;
                 }
-                $existe = $this->rutaSegura($path) && Storage::disk('public')->exists($path);
+                $existe = $this->rutaSegura($path) && (Storage::disk('local')->exists($path) || Storage::disk('public')->exists($path));
                 $archivos[] = $path.($existe ? '' : ' (no existe en disco)');
             }
 
@@ -91,9 +91,13 @@ class LimpiarEvidenciasCompras extends Command
         foreach ($candidatos as $c) {
             foreach (['soporte_compra', 'evidencia_compra'] as $campo) {
                 $path = $c->{$campo};
-                if ($path && $this->rutaSegura($path) && Storage::disk('public')->exists($path)) {
-                    Storage::disk('public')->delete($path);
-                    $archivosBorrados++;
+                if ($path && $this->rutaSegura($path)) {
+                    foreach (['local', 'public'] as $disk) {
+                        if (Storage::disk($disk)->exists($path)) {
+                            Storage::disk($disk)->delete($path);
+                            $archivosBorrados++;
+                        }
+                    }
                 }
             }
 

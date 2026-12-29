@@ -71,7 +71,7 @@
             <div class="card-header"><h3 class="card-title">Soporte / Evidencia</h3></div>
             <div class="card-body">
                 @if ($comprobante->soporte_compra)
-                    @php $soporteUrl = asset('storage/' . $comprobante->soporte_compra); @endphp
+                    @php $soporteUrl = route('admin.compras.archivo', ['id' => $comprobante->id, 'tipo' => 'soporte']); @endphp
                     <div class="mb-2">
                         <div class="small text-muted mb-1">Comprobante / boleta</div>
                         @if (preg_match('/\.(jpg|jpeg|png|webp)$/i', $comprobante->soporte_compra))
@@ -86,10 +86,11 @@
                     </div>
                 @endif
                 @if ($comprobante->evidencia_compra)
+                    @php $evidenciaUrl = route('admin.compras.archivo', ['id' => $comprobante->id, 'tipo' => 'evidencia']); @endphp
                     <div>
                         <div class="small text-muted mb-1">Evidencia de la compra</div>
-                        <a href="{{ asset('storage/' . $comprobante->evidencia_compra) }}" target="_blank">
-                            <img src="{{ asset('storage/' . $comprobante->evidencia_compra) }}" alt="Evidencia" class="img-fluid img-thumbnail" style="max-height:180px;">
+                        <a href="{{ $evidenciaUrl }}" target="_blank">
+                            <img src="{{ $evidenciaUrl }}" alt="Evidencia" class="img-fluid img-thumbnail" style="max-height:180px;">
                         </a>
                     </div>
                 @endif

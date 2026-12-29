@@ -83,7 +83,7 @@ Hora: *
 Día: *
 Mes: *
 Día de la semana: *
-Comando: curl -s "https://tudominio.com/admin/queue/process?token=TU_TOKEN_AQUI" > /dev/null 2>&1
+Comando: php /ruta/a/tu/proyecto/artisan queue:work database --queue=sunat --stop-when-empty --max-time=240 --tries=5
 ```
 
 O con wget:
@@ -93,10 +93,10 @@ Hora: *
 Día: *
 Mes: *
 Día de la semana: *
-Comando: wget -q -O /dev/null "https://tudominio.com/admin/queue/process?token=TU_TOKEN_AQUI"
+Comando: php /ruta/a/tu/proyecto/artisan queue:work database --queue=sunat --stop-when-empty --max-time=240 --tries=5
 ```
 
-**Importante:** Cambia `TU_TOKEN_AQUI` por el valor de `QUEUE_TOKEN` en tu `.env`
+**Importante:** Ajusta `/ruta/a/tu/proyecto` a la ruta real de tu instalación en cPanel.
 
 ---
 

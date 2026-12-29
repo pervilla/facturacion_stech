@@ -376,6 +376,33 @@ class CompraController extends Controller
         return response()->json($productos);
     }
 
+    public function verArchivo($id, string $tipo)
+    {
+        if (! in_array($tipo, ['soporte', 'evidencia'], true)) {
+            abort(404);
+        }
+
+        $comprobante = Comprobante::findOrFail($id);
+
+        if (! $this->almacenPermitido((int) $comprobante->alm_id)) {
+            abort(403, 'No tiene acceso al almacén de este comprobante.');
+        }
+
+        $path = $tipo === 'soporte' ? $comprobante->soporte_compra : $comprobante->evidencia_compra;
+
+        if (! $path || str_contains($path, '..') || ! str_starts_with($path, 'compras/')) {
+            abort(404);
+        }
+
+        foreach (['local', 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($path)) {
+                return Storage::disk($disk)->response($path);
+            }
+        }
+
+        abort(404);
+    }
+
     public function show($id)
     {
         $comprobante = Comprobante::with(['items.producto', 'items.unidad.medida', 'entidadComercial', 'almacen.empresa'])
@@ -923,10 +950,10 @@ class CompraController extends Controller
             }
 
             if ($request->hasFile('soporte_compra')) {
-                $soportePath = $request->file('soporte_compra')->store('compras/soportes', 'public');
+                $soportePath = $request->file('soporte_compra')->store('compras/soportes', 'local');
             }
             if ($request->hasFile('evidencia_compra')) {
-                $evidenciaPath = $request->file('evidencia_compra')->store('compras/evidencias', 'public');
+                $evidenciaPath = $request->file('evidencia_compra')->store('compras/evidencias', 'local');
             }
 
             $nombreProveedor = trim((string) ($request->proveedor_nombre ?: 'Proveedor de mercado'));
@@ -1036,19 +1063,19 @@ class CompraController extends Controller
         } catch (ValidationException $e) {
             DB::rollBack();
             if ($soportePath) {
-                Storage::disk('public')->delete($soportePath);
+                Storage::disk('local')->delete($soportePath);
             }
             if ($evidenciaPath) {
-                Storage::disk('public')->delete($evidenciaPath);
+                Storage::disk('local')->delete($evidenciaPath);
             }
             throw $e;
         } catch (\Throwable $e) {
             DB::rollBack();
             if ($soportePath) {
-                Storage::disk('public')->delete($soportePath);
+                Storage::disk('local')->delete($soportePath);
             }
             if ($evidenciaPath) {
-                Storage::disk('public')->delete($evidenciaPath);
+                Storage::disk('local')->delete($evidenciaPath);
             }
             \Log::error('CompraController@compraRapidaStore: ' . $e->getMessage());
             return back()->withInput()->with('error', 'No se pudo registrar la compra: ' . (config('app.debug') ? $e->getMessage() : 'contacte al administrador.'));
@@ -2145,6 +2172,11 @@ class CompraController extends Controller
 
     private function almacenPermitido(int $almId): bool
     {
+        $user = auth()->user();
+        if ($user && $user->hasRole('admin')) {
+            return true;
+        }
+
         return in_array($almId, $this->almacenesUsuarioIds());
     }
 

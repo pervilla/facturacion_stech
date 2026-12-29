@@ -186,6 +186,38 @@ class SeguridadUrgenteTest extends TestCase
             ->assertJsonValidationErrors(['file']);
     }
 
+    public function test_archivos_privados_de_compra_requieren_autorizacion(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+
+        $empresa = Empresa::factory()->create();
+        $almId = $this->crearAlmacen($empresa);
+        $cliente = EntidadComercial::factory()->create(['es_cliente' => true, 'estado' => true]);
+        $comprobante = Comprobante::factory()->create([
+            'empresa_id' => $empresa->id,
+            'alm_id' => $almId,
+            'cliente_id' => $cliente->id,
+            'tipo_documento_id' => 103,
+            'serie' => 'GR01',
+            'numero' => 7788,
+            'fecha_de_emision' => now(),
+            'total_a_pagar' => 10,
+            'soporte_compra' => 'compras/soportes/privado.pdf',
+        ]);
+        \Illuminate\Support\Facades\Storage::disk('local')->put('compras/soportes/privado.pdf', '%PDF-1.4');
+
+        $admin = $this->usuarioAdmin();
+        $this->actingAs($admin)
+            ->get(route('admin.compras.archivo', ['id' => $comprobante->id, 'tipo' => 'soporte']))
+            ->assertOk();
+
+        $this->resetHttp();
+        $vendedor = $this->crearUsuarioConRol('vendedor', ['pos.vender']);
+        $this->actingAs($vendedor)
+            ->get(route('admin.compras.archivo', ['id' => $comprobante->id, 'tipo' => 'soporte']))
+            ->assertForbidden();
+    }
+
     public function test_actualizar_caja_no_expone_debug(): void
     {
         $admin = $this->usuarioAdmin();

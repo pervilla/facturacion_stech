@@ -28,10 +28,10 @@ PASOS:
 
 ALTERNATIVA (si no funciona):
 Comando con URL:
-curl -s "https://tudominio.com/admin/queue/process?token=TU_TOKEN_AQUI" > /dev/null 2>&1
+php /ruta/a/tu/proyecto/artisan queue:work database --queue=sunat --stop-when-empty --max-time=240 --tries=5
 
 Cambia:
 - tudominio.com por tu dominio real
-- TU_TOKEN_AQUI por el valor de QUEUE_TOKEN en .env
+- Ajusta la ruta del proyecto en el comando.
 
 ========================================

@@ -6,8 +6,8 @@
     "license": "MIT",
     "require": {
         "php": "^8.1",
-        "dompdf/dompdf": "^2.0",
-        "greenter/greenter": "5.1.1",
+        "dompdf/dompdf": "^3.1.6",
+        "greenter/greenter": "^5.5",
         "guzzlehttp/guzzle": "^7.2",
         "jeroennoten/laravel-adminlte": "^3.10",
         "laravel/framework": "^10.0",
@@ -20,12 +20,13 @@
         "simplesoftwareio/simple-qrcode": "~4",
         "spatie/laravel-permission": "^6.3",
         "sunra/php-simple-html-dom-parser": "^1.5",
-        "twig/twig": "3.14.1",
-        "yajra/laravel-datatables": "10.0"
+        "twig/twig": "^3.32.1",
+        "yajra/laravel-datatables": "10.0",
+        "yajra/laravel-datatables-oracle": "^10.11.6"
     },
     "require-dev": {
         "fakerphp/faker": "^1.9.1",
-        "laravel/pint": "^1.0",
+        "laravel/pint": "^1.30",
         "laravel/sail": "^1.18",
         "mockery/mockery": "^1.4.4",
         "nunomaduro/collision": "^7.0",

@@ -172,7 +172,7 @@
                         <div class="col-md-6">
                             <h6 class="text-muted">Comprobante de Pago</h6>
                             <div class="bg-light p-3 rounded text-center">
-                                <a href="{{ $pedido->comprobante_pago }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                                <a href="{{ route('cliente.comprobante_pago', $pedido->id) }}" target="_blank" class="btn btn-outline-primary btn-sm">
                                     <i class="fas fa-eye me-1"></i>Ver Comprobante
                                 </a>
                             </div>

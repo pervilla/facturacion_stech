@@ -1,3 +1,5 @@
+> **Actualización:** El endpoint web `/admin/queue/process` y el token `QUEUE_TOKEN` fueron eliminados por seguridad. El procesamiento se realiza únicamente con `php artisan queue:work` / cron (`cron-queue-worker.php`).
+
 # Changelog - Sistema de Colas SUNAT
 
 ## [1.0.0] - 2025-10-31

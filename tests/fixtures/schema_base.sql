@@ -284,7 +284,10 @@ CREATE TABLE `comprobantes` (
   `fecha_insert` datetime NOT NULL DEFAULT current_timestamp(),
   `fecha_delete` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `comprobante_serie_numero` (`serie`,`numero`,`tipo_documento_id`,`empresa_id`)
+  UNIQUE KEY `comprobante_serie_numero` (`serie`,`numero`,`tipo_documento_id`,`empresa_id`),
+  KEY `comprobantes_empresa_fecha_tipo_idx` (`empresa_id`,`fecha_de_emision`,`tipo_documento_id`),
+  KEY `comprobantes_almacen_fecha_idx` (`alm_id`,`fecha_de_emision`),
+  KEY `comprobantes_fecha_emision_idx` (`fecha_de_emision`)
 ) ENGINE=InnoDB AUTO_INCREMENT=3232 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 DROP TABLE IF EXISTS `empleados`;
@@ -583,7 +586,9 @@ CREATE TABLE `items` (
   `total` float(10,2) DEFAULT NULL COMMENT 'subtotal + igv',
   `eliminado` tinyint(4) DEFAULT 0,
   `descuento` decimal(11,2) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `items_comprobante_id_idx` (`comprobante_id`),
+  KEY `items_producto_id_idx` (`producto_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1414 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 DROP TABLE IF EXISTS `jobs`;
@@ -624,7 +629,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) NOT NULL,
   `batch` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=74 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=75 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `model_has_permissions`;
 CREATE TABLE `model_has_permissions` (
@@ -1229,5 +1234,5 @@ CREATE TABLE `users` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `users_email_unique` (`email`)
-) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=22 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

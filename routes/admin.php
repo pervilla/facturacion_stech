@@ -89,6 +89,9 @@ Route::controller(App\Http\Controllers\Admin\CompraController::class)->middlewar
     Route::post('compras-insumos/traslado/store', 'trasladoStore')->name('admin.compras.traslado.store');
     Route::post('compras-insumos/traslado/docs/{id}', 'trasladoGenerarDocs')->name('admin.compras.traslado.docs');
 
+    // Archivos privados de compras (soporte / evidencia)
+    Route::get('compras-insumos/{id}/archivo/{tipo}', 'verArchivo')->name('admin.compras.archivo');
+
     // Parametrizadas al final
     Route::get('compras-insumos/{id}', 'show')->name('admin.compras.show');
 });
@@ -110,6 +113,7 @@ Route::controller(App\Http\Controllers\Admin\CajaChicaController::class)->middle
     Route::post('caja-chica/{id}/cerrar', 'cerrar')->name('admin.caja_chica.cerrar');
     Route::post('caja-chica/{id}/reabrir', 'reabrir')->name('admin.caja_chica.reabrir');
     Route::get('caja-chica/{id}/historial', 'historial')->name('admin.caja_chica.historial');
+    Route::get('caja-chica/movimiento/{id}/evidencia', 'evidencia')->name('admin.caja_chica.evidencia');
 });
 
 // Rutas de Recetas

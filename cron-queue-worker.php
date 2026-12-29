@@ -2,8 +2,13 @@
 <?php
 /**
  * Cron Job Worker para procesar jobs de SUNAT
- * Este script se ejecuta vía cron job en cPanel
+ * Este script se ejecuta vía cron job en cPanel (solo CLI).
  */
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
 
 // Cambiar al directorio del proyecto
 chdir(__DIR__);

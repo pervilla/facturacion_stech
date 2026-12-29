@@ -47,3 +47,8 @@ composer-setup.php
 # Logs
 storage/logs/*.log
 !storage/logs/.gitkeep
+php_errors.log
+public/php_errors.log
+
+# Configuracion local del servidor de impresion (credenciales)
+local-print-server/config.php

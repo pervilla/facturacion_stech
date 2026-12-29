@@ -159,13 +159,19 @@ class PedidoEcommerceController extends Controller
             abort(404, 'No hay comprobante de pago');
         }
 
-        $path = str_replace('/storage/', '', $pedido->comprobante_pago);
-        
-        if (!Storage::disk('public')->exists($path)) {
+        $path = ltrim(str_replace('/storage/', '', $pedido->comprobante_pago), '/');
+
+        if ($path === '' || str_contains($path, '..')) {
             abort(404, 'Archivo no encontrado');
         }
 
-        return Storage::disk('public')->response($path);
+        foreach (['local', 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($path)) {
+                return Storage::disk($disk)->response($path);
+            }
+        }
+
+        abort(404, 'Archivo no encontrado');
     }
 
     /**
@@ -248,8 +254,12 @@ class PedidoEcommerceController extends Controller
 
         // Eliminar comprobante si existe
         if ($pedido->comprobante_pago) {
-            $path = str_replace('/storage/', '', $pedido->comprobante_pago);
-            Storage::disk('public')->delete($path);
+            $path = ltrim(str_replace('/storage/', '', $pedido->comprobante_pago), '/');
+            foreach (['local', 'public'] as $disk) {
+                if ($path !== '' && ! str_contains($path, '..') && Storage::disk($disk)->exists($path)) {
+                    Storage::disk($disk)->delete($path);
+                }
+            }
         }
 
         $pedido->delete();

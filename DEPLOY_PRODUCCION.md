@@ -57,7 +57,6 @@ nano .env
 APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://tudominio.com
-QUEUE_TOKEN=TOKEN_SEGURO_ALEATORIO_AQUI
 
 # Generar clave de aplicación si es necesario
 php artisan key:generate
@@ -137,7 +136,6 @@ sudo supervisorctl start laravel-worker:*
 ### 1. Cambiar Token de Queue
 ```bash
 # En .env
-QUEUE_TOKEN=un_token_muy_seguro_y_aleatorio_aqui
 ```
 
 ### 2. Proteger Rutas Sensibles
@@ -254,7 +252,6 @@ mysql -u usuario -p nombre_bd < backup.sql
 - [ ] Permisos configurados correctamente
 - [ ] .env configurado para producción
 - [ ] APP_DEBUG=false
-- [ ] QUEUE_TOKEN cambiado
 - [ ] Cachés optimizados
 - [ ] Base de datos migrada
 - [ ] HTTPS configurado
