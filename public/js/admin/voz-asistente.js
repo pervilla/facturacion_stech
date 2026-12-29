@@ -162,11 +162,12 @@ function sendMessage(text) {
         almacen_id: almacenId,
     };
 
-    fetch('/api/voice/message', {
+    fetch('/admin/voz/message', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             'Accept': 'application/json',
+            'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') || {}).content || '',
         },
         body: JSON.stringify(data),
     })
@@ -260,11 +261,12 @@ function speak(text) {
 
 function resetConversation() {
     if (conversationId) {
-        fetch('/api/voice/reset', {
+        fetch('/admin/voz/reset', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'Accept': 'application/json',
+                'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') || {}).content || '',
             },
             body: JSON.stringify({ conversation_id: conversationId }),
         }).catch(function () {});

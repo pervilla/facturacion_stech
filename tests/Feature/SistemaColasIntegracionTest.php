@@ -85,7 +85,7 @@ class SistemaColasIntegracionTest extends TestCase
     {
         Queue::fake();
 
-        $user = \App\Models\User::factory()->create();
+        $user = $this->usuarioAdmin();
         $this->actingAs($user);
 
         $this->crearComprobante();

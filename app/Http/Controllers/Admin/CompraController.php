@@ -381,6 +381,10 @@ class CompraController extends Controller
         $comprobante = Comprobante::with(['items.producto', 'items.unidad.medida', 'entidadComercial', 'almacen.empresa'])
             ->findOrFail($id);
 
+        if (! $this->almacenPermitido((int) $comprobante->alm_id)) {
+            abort(403, 'No tiene acceso al almacén de este comprobante.');
+        }
+
         $esInformal = $comprobante->origen_compra === 'INFORMAL';
         $cajaMovimiento = CajaChicaMovimiento::where('comprobante_id', $comprobante->id)
             ->where('tipo', 'EGRESO')

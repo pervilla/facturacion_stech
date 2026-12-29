@@ -45,6 +45,14 @@ class Empresa extends Model
 	protected $table = 'empresas';
 	public $timestamps = false;
 
+	protected $hidden = [
+		'pwd_sunat',
+		'sunat_client_secret',
+		'sunat_gre_client_secret',
+		'factiliza_bearer_token',
+		'factiliza_password',
+	];
+
 	protected $fillable = [
 		'empresa',
 		'nombre_comercial',

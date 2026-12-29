@@ -4,9 +4,12 @@
 /public/hot
 /public/storage
 /storage/*.key
+/storage/certificado/
 /vendor
 .env
 .env.backup
+.env.production
+.env.*.local
 .phpunit.result.cache
 Homestead.json
 Homestead.yaml
@@ -16,6 +19,16 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+
+# Secretos / material sensible / respaldos
+*.p12
+*.pem
+*.sql
+*.zip
+composer.lock.bkp
+local-print-server/*.log
+local-print-server/received_data.json
+resources/views/**/*.zip
 
 # Archivos temporales y de diagnóstico
 *.bat

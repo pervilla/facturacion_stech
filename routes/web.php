@@ -214,7 +214,7 @@ Auth::routes();
 
 Route::get('/home', [App\Http\Controllers\HomeController::class, 'index'])->name('home');
 */
-Auth::routes(['register' => true]);
+Auth::routes(['register' => false]);
 
 Route::get('/home', [HomeController::class, 'index'])->name('home')->middleware('auth');
 
@@ -277,8 +277,10 @@ Route::group(['middleware' => ['auth', 'role:admin']], function () {
 
 // Preferencia del tema de la barra lateral (claro/oscuro)
 Route::post('admin/sidebar-theme/toggle', [App\Http\Controllers\Admin\SidebarThemeController::class, 'toggle'])
+    ->middleware('auth')
     ->name('admin.sidebar-theme.toggle');
 
 // Preferencias de la interfaz (panel Customize)
 Route::post('admin/ui-settings', [App\Http\Controllers\Admin\UiSettingsController::class, 'store'])
+    ->middleware('auth')
     ->name('admin.ui-settings.store');

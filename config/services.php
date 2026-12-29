@@ -68,4 +68,7 @@ return [
     'pedidos' => [
         'whatsapp' => env('PEDIDOS_WHATSAPP', ''),
     ],
+    'voice' => [
+        'token' => env('VOICE_API_TOKEN'),
+    ],
 ];

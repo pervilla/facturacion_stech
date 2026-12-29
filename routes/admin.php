@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('', [HomeController::class, 'index'])->name('admin.home');
 
 // Rutas del Módulo de Hospitalidad
-Route::controller(HospitalityController::class)->group(function () {
+Route::controller(HospitalityController::class)->middleware('can:hospitality.gestionar')->group(function () {
     Route::get('hospitality', 'index')->name('hospitality.index');
     Route::get('hospitality/unidades/{tipo?}', 'unidades')->name('hospitality.unidades');
     Route::post('hospitality/unidades/{unidad}/abrir', 'abrirOrden')->name('hospitality.abrir-orden');
@@ -43,10 +43,10 @@ Route::controller(HospitalityController::class)->group(function () {
 // Se conserva /admin/importar como redirección para enlaces antiguos (ej. desde Caja).
 Route::get('importar', function () {
     return redirect()->route('admin.compras.sunat.importar');
-})->name('admin.importar.index');
+})->middleware('can:compras.ver')->name('admin.importar.index');
 
 // Rutas de Compras e Insumos (NUEVO MODULO UNIFICADO)
-Route::controller(App\Http\Controllers\Admin\CompraController::class)->group(function () {
+Route::controller(App\Http\Controllers\Admin\CompraController::class)->middleware('can:compras.ver')->group(function () {
     Route::get('compras-insumos', 'index')->name('admin.compras.index');
     Route::post('compras-insumos/list', 'list')->name('admin.compras.list');
     Route::get('compras-insumos/create', 'create')->name('admin.compras.create');
@@ -128,7 +128,7 @@ Route::post('recetas/{id}/duplicar', [App\Http\Controllers\Admin\RecetaControlle
     ->name('admin.recetas.duplicar');
 
 // Rutas de Produccion
-Route::controller(App\Http\Controllers\Admin\RequerimientoProduccionController::class)->group(function () {
+Route::controller(App\Http\Controllers\Admin\RequerimientoProduccionController::class)->middleware('can:produccion.gestionar')->group(function () {
     Route::get('requerimientos-produccion', 'index')->name('admin.requerimientos.index');
     Route::get('requerimientos-produccion/nuevo', 'create')->name('admin.requerimientos.create');
     Route::post('requerimientos-produccion', 'store')->name('admin.requerimientos.store');
@@ -166,42 +166,40 @@ Route::controller(App\Http\Controllers\Admin\TrasladoController::class)->middlew
     Route::get('traslados/{id}', 'show')->name('admin.traslados.show');
 });
 
-Route::controller(EntidadComercialController::class)->group(function () {
+Route::controller(EntidadComercialController::class)->middleware('can:entidades.ver')->group(function () {
     Route::get('entidades', 'index')->name('admin.entidades.index');
     Route::post('entidades/list', 'list')->name('admin.entidades.list');
     Route::get('entidades/data/{id}', 'getEntidadData')->name('admin.entidades.getdata');
-    Route::post('entidades/store', 'store')->name('admin.entidades.store');
-    Route::post('entidades/getsunat', 'getsunat')->name('admin.entidades.getsunat');
+    Route::post('entidades/store', 'store')->middleware('can:entidades.crear')->name('admin.entidades.store');
+    Route::post('entidades/getsunat', 'getsunat')->middleware('can:entidades.crear')->name('admin.entidades.getsunat');
     Route::post('entidades/select2', 'select2')->name('admin.entidades.select2');
-    Route::delete('entidades/{id}', 'destroy')->name('admin.entidades.destroy');
+    Route::delete('entidades/{id}', 'destroy')->middleware('can:entidades.eliminar')->name('admin.entidades.destroy');
 });
 
 Route::controller(ComprobantesController::class)->group(function () {
-    Route::get('comprobantes', 'index')->name('comprobantes.index');
-    Route::post('comprobantes/list', 'list');
-    Route::post('comprobantes/store', 'store')->name('comprobantes.store');
-    Route::post('comprobantes/store_io', 'store_io')->name('comprobantes.store_io');
-    Route::post('comprobantes/checkStatus', 'checkStatus');
-    Route::post('comprobantes/resendXml', 'resendXml');
-    Route::post('comprobantes/anularComprobante', 'anularComprobante');
-    Route::post('comprobantes/procesar-pendientes', 'procesarPendientes')->name('admin.comprobantes.procesar-pendientes');
-    Route::get('comprobantes/estadisticas-jobs', 'estadisticasJobs')->name('admin.comprobantes.estadisticas-jobs');
-    Route::get('comprobantes/monitor', 'monitor')->name('admin.comprobantes.monitor');
-    Route::post('comprobantes/retry-failed', 'retryFailed')->name('admin.comprobantes.retry-failed');
-    Route::post('comprobantes/resumen-diario', 'generarResumenDiario')->name('comprobantes.resumen-diario');
+    Route::get('comprobantes', 'index')->middleware('can:ventas.listar')->name('comprobantes.index');
+    Route::post('comprobantes/list', 'list')->middleware('can:ventas.listar');
+    Route::post('comprobantes/store', 'store')->middleware('can:pos.vender')->name('comprobantes.store');
+    Route::post('comprobantes/store_io', 'store_io')->middleware('can:pos.vender')->name('comprobantes.store_io');
+    Route::post('comprobantes/checkStatus', 'checkStatus')->middleware('can:ventas.listar');
+    Route::post('comprobantes/resendXml', 'resendXml')->middleware('can:ventas.listar');
+    Route::post('comprobantes/anularComprobante', 'anularComprobante')->middleware('can:ventas.anular');
+    Route::post('comprobantes/procesar-pendientes', 'procesarPendientes')->middleware('role:admin')->name('admin.comprobantes.procesar-pendientes');
+    Route::get('comprobantes/estadisticas-jobs', 'estadisticasJobs')->middleware('role:admin')->name('admin.comprobantes.estadisticas-jobs');
+    Route::get('comprobantes/monitor', 'monitor')->middleware('role:admin')->name('admin.comprobantes.monitor');
+    Route::post('comprobantes/retry-failed', 'retryFailed')->middleware('role:admin')->name('admin.comprobantes.retry-failed');
+    Route::post('comprobantes/resumen-diario', 'generarResumenDiario')->middleware('role:admin')->name('comprobantes.resumen-diario');
 });
 
-// Rutas para procesamiento de jobs vía web (sin autenticación para cron)
+// Monitor de cola SUNAT (solo admin)
 Route::controller(App\Http\Controllers\Admin\QueueController::class)->group(function () {
-    Route::get('queue/process', 'processJobs')->name('admin.queue.process');
-    Route::get('queue/status', 'status')->name('admin.queue.status');
+    Route::get('queue/status', 'status')->middleware('can:ventas.listar')->name('admin.queue.status');
 });
 
-// Ruta para monitor (con autenticación)
 Route::get('queue/monitor', function () {
     return view('admin.queue.monitor');
-})->name('admin.queue.monitor')->middleware('auth');
-Route::controller(PosController::class)->group(function () {
+})->name('admin.queue.monitor')->middleware('role:admin');
+Route::controller(PosController::class)->middleware('can:pos.vender')->group(function () {
     Route::get('vender', 'index')->name('admin.pos.index');
     Route::get('reenvio', 'reenvio');
     Route::post('vender/list', 'list');
@@ -209,30 +207,33 @@ Route::controller(PosController::class)->group(function () {
     Route::post('vender/store', 'store')->name('vender.store.producto');
 });
 
-// Asistente de Voz
-Route::get('voz', [\App\Http\Controllers\Admin\VozController::class, 'index'])->name('admin.voz.index');
-Route::controller(ItemsController::class)->group(function () {
+// Asistente de Voz (web autenticado; el API externo usa token propio)
+Route::middleware('can:pos.vender')->group(function () {
+    Route::get('voz', [\App\Http\Controllers\Admin\VozController::class, 'index'])->name('admin.voz.index');
+    Route::post('voz/message', [\App\Http\Controllers\Api\VoiceAssistantController::class, 'message'])->name('admin.voz.message');
+    Route::post('voz/reset', [\App\Http\Controllers\Api\VoiceAssistantController::class, 'reset'])->name('admin.voz.reset');
+});
+Route::controller(ItemsController::class)->middleware('can:pos.vender')->group(function () {
     Route::post('items/store', 'store')->name('admin.items.store');
     Route::post('items/destroy', 'destroy')->name('admin.items.destroy');
 });
-Route::controller(TicketController::class)->group(function () {
-    Route::get('ticket/printid/{id}', 'posdata');
+Route::controller(TicketController::class)->middleware('can:pos.vender')->group(function () {
     Route::get('ticket/printid/{id}', 'posdata');
     Route::get('ticket/printpdf/{id}', 'pdf');
     Route::get('ticket/printhtml/{id}', 'html');
     Route::post('pos', 'pos');
 });
 
-// Rutas de productos para POS (fuera del middleware Administrador)
-Route::controller(ProductosController::class)->group(function () {
+// Rutas de productos para POS
+Route::controller(ProductosController::class)->middleware('can:pos.vender')->group(function () {
     Route::get('productos/buscador', 'buscador')->name('productos.buscador');
     Route::post('productos/unidades', 'obtenerUnidades')->name('productos.unidades');
 });
 
-Route::post('series/selecMaximoNumero', [SeriesController::class, 'selecMaximoNumero'])->name('series.selecMaximoNumero');
+Route::post('series/selecMaximoNumero', [SeriesController::class, 'selecMaximoNumero'])->middleware('can:pos.vender')->name('series.selecMaximoNumero');
 
-Route::resource('caja/ingreso', CajaController::class)->names('admin.caja.ingreso');
-Route::controller(CajaController::class)->group(function () {
+Route::resource('caja/ingreso', CajaController::class)->middleware('can:caja.ver')->names('admin.caja.ingreso');
+Route::controller(CajaController::class)->middleware('can:caja.ver')->group(function () {
     Route::post('caja/responsable/{id}', 'responsable');
     Route::post('caja/movimientos/{id}', 'movimientos');
     Route::post('caja/ver', 'pos');
@@ -245,98 +246,6 @@ Route::group(['middleware' => ['auth', 'can:logistica.inventario']], function ()
     Route::controller(InventarioController::class)->group(function () {
         Route::get('inventario', 'index')->name('admin.inventario.index');
         Route::get('inventario/list', 'list')->name('admin.inventario.list');
-        Route::get('inventario/test-list', function () {
-            try {
-                $inventarios = \App\Models\Inventario::all();
-
-                return response()->json([
-                    'success' => true,
-                    'count' => $inventarios->count(),
-                    'data' => $inventarios->take(3),
-                ]);
-            } catch (\Exception $e) {
-                return response()->json([
-                    'success' => false,
-                    'error' => $e->getMessage(),
-                ]);
-            }
-        })->name('admin.inventario.test-list');
-
-        Route::post('inventario/test-movimiento/{id}', function (\Illuminate\Http\Request $request, $id) {
-            try {
-                // Simular usuario autenticado
-                $usuario = \App\Models\User::first();
-                \Illuminate\Support\Facades\Auth::login($usuario);
-
-                // Finalizar inventario si no está finalizado
-                $inventario = \App\Models\Inventario::find($id);
-                if ($inventario && $inventario->estado !== 'finalizado') {
-                    $inventario->estado = 'finalizado';
-                    $inventario->fecha_finalizacion = now();
-                    $inventario->save();
-                }
-
-                // Crear request con datos de prueba
-                $testRequest = new \Illuminate\Http\Request([
-                    'tipo_movimiento' => $request->input('tipo_movimiento', 'ingreso'),
-                    'observaciones' => 'Movimiento de prueba desde ruta de test',
-                ]);
-
-                // Ejecutar método del controlador
-                $controller = new \App\Http\Controllers\Admin\InventarioController;
-                $response = $controller->generarMovimiento($testRequest, $id);
-
-                return $response;
-
-            } catch (\Exception $e) {
-                return response()->json([
-                    'success' => false,
-                    'error' => $e->getMessage(),
-                    'file' => $e->getFile(),
-                    'line' => $e->getLine(),
-                    'trace' => $e->getTraceAsString(),
-                ]);
-            }
-        })->name('admin.inventario.test-movimiento-post');
-
-        Route::get('inventario/test-movimiento/{id}', function ($id) {
-            try {
-                // Finalizar inventario si no está finalizado
-                $inventario = \App\Models\Inventario::find($id);
-                if ($inventario && $inventario->estado !== 'finalizado') {
-                    $inventario->estado = 'finalizado';
-                    $inventario->fecha_finalizacion = now();
-                    $inventario->save();
-                }
-
-                // Obtener detalles con diferencias
-                $detalles = \App\Models\InventarioDetalle::where('inventario_id', $id)
-                    ->where('diferencia', '!=', 0)
-                    ->get();
-
-                return response()->json([
-                    'success' => true,
-                    'inventario' => $inventario->codigo ?? 'No encontrado',
-                    'estado' => $inventario->estado ?? 'No encontrado',
-                    'detalles_count' => $detalles->count(),
-                    'detalles' => $detalles->take(3)->map(function ($d) {
-                        return [
-                            'id' => $d->id,
-                            'prod_id' => $d->prod_id,
-                            'producto_codigo' => $d->producto_codigo,
-                            'diferencia' => $d->diferencia,
-                            'costo_unitario' => $d->costo_unitario,
-                        ];
-                    }),
-                ]);
-            } catch (\Exception $e) {
-                return response()->json([
-                    'success' => false,
-                    'error' => $e->getMessage(),
-                    'trace' => $e->getTraceAsString(),
-                ]);
-            }
-        })->name('admin.inventario.test-movimiento');
         Route::get('inventario/create', 'create')->name('admin.inventario.create');
         Route::post('inventario/store', 'store')->name('admin.inventario.store');
         Route::get('inventario/{id}', 'show')->name('admin.inventario.show');
@@ -514,39 +423,5 @@ Route::group(['middleware' => ['auth', 'role:admin']], function () {
         Route::get('resumen', 'index')->name('admin.resumen.index');
         Route::post('resumen/enviar', 'enviar')->name('admin.resumen.enviar');
         Route::post('resumen/consultar', 'consultar')->name('admin.resumen.consultar');
-    });
-
-    Route::get('/clear-cache', function () {
-        $output = '';
-        $exitCode = Artisan::call('config:clear');
-        $output .= '<p>Configuration cache cleared: ';
-        $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
-        $output .= '</p>';
-        $exitCode = Artisan::call('config:cache');
-        $output .= '<p>Configuration cache generated: ';
-        $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
-        $output .= '</p>';
-        $exitCode = Artisan::call('cache:clear');
-        $output .= '<p>Application cache cleared: ';
-        $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
-        $output .= '</p>';
-        $exitCode = Artisan::call('route:clear');
-        $output .= '<p>Route cache cleared: ';
-        $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
-        $output .= '</p>';
-        $exitCode = Artisan::call('permission:cache-reset');
-        $output .= '<p>Permission cache cleared: ';
-        $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
-        $output .= '</p>';
-        $exitCode = Artisan::call('storage:link');
-        $output .= '<p>LINK CREADO: ';
-        $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
-        $output .= '</p>';
-        $exitCode = Artisan::call('migrate:legacy-systems');
-        $output .= '<p>MIGRACION DE COMPROBANTES: ';
-        $output .= ($exitCode === 0) ? '<span style="color: green;">✔ Success</span>' : '<span style="color: red;">✖ Failed</span>';
-        $output .= '</p>';
-        $output .= '<p><a href="'.url('/home').'">Go to Home</a></p>';
-        return $output;
     });
 });

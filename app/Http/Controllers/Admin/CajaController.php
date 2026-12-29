@@ -122,8 +122,18 @@ class CajaController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        echo $id;
-        dd($request->all());
+        $caja = Caja::findOrFail($id);
+
+        $data = $request->validate([
+            'CAJ_EFECTIVO' => 'nullable|numeric|min:0',
+            'CAJ_ESTADO' => 'nullable|integer|in:0,1',
+            'CAJ_CODVEN' => 'nullable|integer|exists:users,id',
+        ]);
+
+        $caja->update(array_filter($data, fn ($value) => $value !== null));
+
+        return redirect()->route('admin.caja.ingreso.index')
+            ->with('success', 'Caja actualizada correctamente.');
     }
 
     /**

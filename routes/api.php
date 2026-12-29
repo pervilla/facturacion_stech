@@ -20,14 +20,16 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 });
 
 // routes/api.php
-Route::prefix('grupos-clientes')->group(function () {
+Route::middleware('auth:sanctum')->prefix('grupos-clientes')->group(function () {
     Route::get('/', [GrupoClienteController::class, 'index']);
     Route::post('/', [GrupoClienteController::class, 'store']);
     Route::get('/{grupo}', [GrupoClienteController::class, 'show']);
     Route::get('/{grupo}/clientes', [EntidadComercialController::class, 'porGrupo']);
 });
 
-// Asistente de Voz - endpoints públicos para web y WhatsApp
+// Asistente de Voz - webhook externo (requiere token configurado en VOICE_API_TOKEN)
 use App\Http\Controllers\Api\VoiceAssistantController;
-Route::post('voice/message', [VoiceAssistantController::class, 'message']);
-Route::post('voice/reset', [VoiceAssistantController::class, 'reset']);
+Route::middleware('voice.token')->prefix('voice')->group(function () {
+    Route::post('message', [VoiceAssistantController::class, 'message']);
+    Route::post('reset', [VoiceAssistantController::class, 'reset']);
+});

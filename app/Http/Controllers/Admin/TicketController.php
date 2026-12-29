@@ -18,22 +18,35 @@ use Mike42\Escpos\Printer;
 
 class TicketController extends Controller
 {
+    private function autorizarComprobante(Comprobante $comprobante): void
+    {
+        $user = auth()->user();
+        if (! $user) {
+            abort(401);
+        }
+        if ($user->hasRole('admin')) {
+            return;
+        }
+        if (! $user->almacenes()->where('almacenes.alm_id', $comprobante->alm_id)->exists()) {
+            abort(403, 'No tiene acceso al comprobante solicitado.');
+        }
+    }
+
     public function posdata(string $id)
     {
-        $empresa = Empresa::first();
+        $comprobanteBase = Comprobante::findOrFail($id);
+        $this->autorizarComprobante($comprobanteBase);
+
+        $empresa = Empresa::find($comprobanteBase->empresa_id) ?? Empresa::first();
         $comprobante = Comprobante::where('comprobantes.id', $id)
             ->leftJoin('entidades_comerciales', 'entidades_comerciales.id', '=', 'comprobantes.cliente_id')
-            ->leftJoin('tipo_clientes', 'tipo_clientes.id', '=', 'entidades_comerciales.tipo_cliente_id')->first();
+            ->leftJoin('tipo_clientes', 'tipo_clientes.id', '=', 'entidades_comerciales.tipo_cliente_id')->firstOrFail();
 
         $items = Item::where('items.comprobante_id', $id)
             ->join('medida', 'medida.medida_id', '=', 'items.unidad_id')->get();
 
-        $local = Almacene::where('alm_id', session('almacen'))->first();
-
-        // Si no hay sesión de almacén, usar el del comprobante
-        if (!$local) {
-            $local = Almacene::find($comprobante->alm_id);
-        }
+        $local = Almacene::find($comprobanteBase->alm_id)
+            ?? Almacene::where('alm_id', session('almacen'))->first();
 
         $datos['local'] = [
             'direccion' => $local->alm_direccion ?? '',
@@ -89,11 +102,14 @@ class TicketController extends Controller
 
     public function pdf(string $id)
     {
-        $empresa = Empresa::first();
+        $comprobanteBase = Comprobante::findOrFail($id);
+        $this->autorizarComprobante($comprobanteBase);
+
+        $empresa = Empresa::find($comprobanteBase->empresa_id) ?? Empresa::first();
         $comprobante = Comprobante::where('comprobantes.id', $id)
             ->leftJoin('entidades_comerciales', 'entidades_comerciales.id', '=', 'comprobantes.cliente_id')
             ->leftJoin('tipo_clientes', 'tipo_clientes.id', '=', 'entidades_comerciales.tipo_cliente_id')
-            ->leftJoin('monedas', 'monedas.id', '=', 'comprobantes.moneda_id')->first();
+            ->leftJoin('monedas', 'monedas.id', '=', 'comprobantes.moneda_id')->firstOrFail();
 
         $detalle = Item::where('items.comprobante_id', $id)
             ->leftJoin('medida', 'medida.medida_id', '=', 'items.unidad_id')->get();
@@ -133,6 +149,9 @@ class TicketController extends Controller
         $html = view('admin.comprobante.pdf', $data)->render();
         $options = new Options;
         $options->set('isHtml5ParserEnabled', true);
+        $options->set('isRemoteEnabled', false);
+        $options->set('isPhpEnabled', false);
+        $options->set('chroot', public_path());
         $dompdf = new Dompdf($options);
 
         $html = preg_replace('/\s+/', ' ', $html);
@@ -147,11 +166,14 @@ class TicketController extends Controller
 
     public function html(string $id)
     {
-        $empresa = Empresa::first();
+        $comprobanteBase = Comprobante::findOrFail($id);
+        $this->autorizarComprobante($comprobanteBase);
+
+        $empresa = Empresa::find($comprobanteBase->empresa_id) ?? Empresa::first();
         $comprobante = Comprobante::where('comprobantes.id', $id)
             ->leftJoin('entidades_comerciales', 'entidades_comerciales.id', '=', 'comprobantes.cliente_id')
             ->leftJoin('tipo_clientes', 'tipo_clientes.id', '=', 'entidades_comerciales.tipo_cliente_id')
-            ->leftJoin('monedas', 'monedas.id', '=', 'comprobantes.moneda_id')->first();
+            ->leftJoin('monedas', 'monedas.id', '=', 'comprobantes.moneda_id')->firstOrFail();
 
         $detalle = Item::where('items.comprobante_id', $id)
             ->leftJoin('medida', 'medida.medida_id', '=', 'items.unidad_id')->get();

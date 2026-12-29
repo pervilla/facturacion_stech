@@ -77,13 +77,15 @@ class EmpresaController extends Controller
      */
     public function store_image(Request $request): JsonResponse
     {
-        if ($request->hasFile('file')) {
-            $image = $request->file('file');
-            $imageName = time() . '.' . $image->extension();
-            $image->move(public_path('images'), $imageName);
-            return response()->json(['success' => $imageName]);
-        }
-        return response()->json(['error' => 'No file uploaded'], 400);
+        $request->validate([
+            'file' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ]);
+
+        $image = $request->file('file');
+        $imageName = time().'_'.\Illuminate\Support\Str::random(8).'.'.$image->extension();
+        $image->move(public_path('images'), $imageName);
+
+        return response()->json(['success' => $imageName]);
     }
 
     /**

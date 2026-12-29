@@ -108,13 +108,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Queue Token
+    | Queue Token (obsoleto)
     |--------------------------------------------------------------------------
     |
-    | Token de seguridad para proteger el procesamiento de la cola.
+    | El procesamiento web de jobs fue eliminado por seguridad.
+    | Los jobs se procesan únicamente con `queue:work` / cron.
     |
     */
-
-    'token' => env('QUEUE_TOKEN', 'default-token'),
 
 ];

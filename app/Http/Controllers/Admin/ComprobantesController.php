@@ -22,6 +22,19 @@ use App\Jobs\ReenviarComprobanteSunat;
 
 class ComprobantesController extends Controller
 {
+    private function puedeGestionarComprobante(Comprobante $comprobante): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+        if ($user->hasRole('admin')) {
+            return true;
+        }
+
+        return $user->almacenes()->where('almacenes.alm_id', $comprobante->alm_id)->exists();
+    }
+
     public function index()
     {
         $user = auth()->user();
@@ -135,6 +148,15 @@ class ComprobantesController extends Controller
                 'tipoDocumento',
                 'almacen',
             ])->findOrFail($request->comprobante_id);
+
+            if (! $this->puedeGestionarComprobante($comprobante)) {
+                DB::rollBack();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No tiene acceso al comprobante solicitado.',
+                ], 403);
+            }
 
             // Verificar que tenga items
             if ($comprobante->items->isEmpty()) {
@@ -354,6 +376,16 @@ class ComprobantesController extends Controller
                 'id_cliente' => 'required|integer',
                 'elemento_adicional_id' => 'required|integer|exists:almacenes,alm_id', // Almacén destino/origen
             ]);
+
+            $comprobanteExistente = Comprobante::find($request->comprobante_id);
+            if ($comprobanteExistente && ! $this->puedeGestionarComprobante($comprobanteExistente)) {
+                DB::rollBack();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No tiene acceso al comprobante solicitado.',
+                ], 403);
+            }
 
             // Generar serie automáticamente para guías
             $serie = $request->tipo_documento_id == 104 ? 'GI01' : 'GS01';
@@ -594,6 +626,9 @@ class ComprobantesController extends Controller
     public function resendXml(Request $request)
     {
         $comprobante = Comprobante::findOrFail($request->comprobante_id);
+        if (! $this->puedeGestionarComprobante($comprobante)) {
+            abort(403, 'No tiene acceso al comprobante solicitado.');
+        }
         $empresa = Empresa::find($comprobante->empresa_id) ?? Empresa::first();
         $sunatIntegration = new SunatIntegration($empresa);
         $resendResult = $sunatIntegration->resendXml($comprobante);
@@ -604,6 +639,9 @@ class ComprobantesController extends Controller
     public function checkStatus(Request $request)
     {
         $comprobante = Comprobante::findOrFail($request->comprobante_id);
+        if (! $this->puedeGestionarComprobante($comprobante)) {
+            abort(403, 'No tiene acceso al comprobante solicitado.');
+        }
         $empresa = Empresa::find($comprobante->empresa_id) ?? Empresa::first();
         $sunatIntegration = new SunatIntegration($empresa);
 
@@ -613,6 +651,9 @@ class ComprobantesController extends Controller
     public function anularComprobante(Request $request)
     {
         $comprobante = Comprobante::findOrFail($request->comprobante_id);
+        if (! $this->puedeGestionarComprobante($comprobante)) {
+            abort(403, 'No tiene acceso al comprobante solicitado.');
+        }
         $empresa = Empresa::find($comprobante->empresa_id) ?? Empresa::first();
         $sunatIntegration = new SunatIntegration($empresa);
 

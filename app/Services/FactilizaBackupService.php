@@ -65,8 +65,8 @@ class FactilizaBackupService
 
         Log::info('FACTILIZA REQUEST', [
             'url'      => $this->config['api_url'],
-            'body'     => array_merge($requestBody, ['password' => '***']),
-            'token_preview' => substr($this->config['bearer_token'], 0, 20) . '...',
+            'proveedor' => $rucProveedor,
+            'tipo_doc' => $tipoDoc,
         ]);
 
         try {
@@ -82,8 +82,8 @@ class FactilizaBackupService
             $data = $response->json();
 
             Log::info('FACTILIZA RESPONSE', [
-                'status'   => $statusCode,
-                'body'     => $data,
+                'status' => $statusCode,
+                'success' => is_array($data) ? ($data['success'] ?? null) : null,
             ]);
 
             if ($statusCode !== 200) {

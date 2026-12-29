@@ -134,7 +134,7 @@ class ProductoAlmacen extends Model
                 ->where('prod_id', (int) $prodId)
                 ->where('alm_id', (int) $almId)
                 ->update([
-                    'saldo'             => DB::raw("saldo + {$cantidad}"),
+                    'saldo'             => DB::raw('saldo + '.(float) $cantidad),
                     'modification_time' => now(),
                 ]);
         }
@@ -162,7 +162,7 @@ class ProductoAlmacen extends Model
                 ->where('prod_id', (int) $prodId)
                 ->where('alm_id', (int) $almId)
                 ->update([
-                    'saldo'             => DB::raw("saldo - {$cantidad}"),
+                    'saldo'             => DB::raw('saldo - '.(float) $cantidad),
                     'modification_time' => now(),
                 ]);
         }

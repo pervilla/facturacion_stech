@@ -853,36 +853,6 @@
             actualizarEstadisticasSunat();
             setInterval(actualizarEstadisticasSunat, 10000);
 
-            // Auto-procesar jobs cada 30 segundos si hay pendientes
-            function autoProcesarJobs() {
-                $.ajax({
-                    url: "{{ url('admin/queue/status') }}",
-                    type: "GET",
-                    success: function(response) {
-                        if (response.pending > 0) {
-                            // Hay jobs pendientes, procesarlos
-                            $.ajax({
-                                url: "{{ url('admin/queue/process') }}",
-                                type: "GET",
-                                data: {
-                                    token: '{{ config('queue.token', 'default-token') }}'
-                                },
-                                success: function(result) {
-                                    console.log('Jobs procesados automáticamente:', result);
-                                },
-                                error: function() {
-                                    console.log('Error al procesar jobs automáticamente');
-                                }
-                            });
-                        }
-                    }
-                });
-            }
-
-            // Ejecutar auto-procesamiento cada 30 segundos
-            setInterval(autoProcesarJobs, 30000);
-            // Ejecutar inmediatamente al cargar
-            setTimeout(autoProcesarJobs, 5000);
 
             // Actualizar tabla cada 30 segundos para reflejar cambios de estado
             setInterval(function() {

@@ -89,7 +89,7 @@ class NotificacionesTest extends TestCase
 
     public function test_endpoints_y_campana_de_notificaciones(): void
     {
-        $user = User::factory()->create();
+        $user = $this->usuarioAdmin();
         $user->notify(new NotificacionInterna('Nueva', 'Mensaje 1', '/admin/comprobantes'));
         $user->notify(new NotificacionInterna('Otra', 'Mensaje 2'));
 

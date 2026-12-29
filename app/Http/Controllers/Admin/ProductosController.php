@@ -125,7 +125,7 @@ class ProductosController extends Controller
 
         return DataTables::of($query)
             ->addColumn('categoria', function ($producto) {
-                $nombre = optional($producto->categoria)->cat_nombre ?? 'Sin categoría';
+                $nombre = e(optional($producto->categoria)->cat_nombre ?? 'Sin categoría');
                 if ($producto->padre) {
                     return $nombre.'<br><small class="text-muted">Modelo: '.e($producto->padre->prod_nombre).'</small>';
                 }
@@ -149,7 +149,7 @@ class ProductosController extends Controller
 
                     return $producto->unidades->map(function ($unidad) use ($rendTxt) {
                         $medidaNombre = optional($unidad->medida)->medida_nombre ?? 'Sin medida';
-                        $unidadCorto = substr($medidaNombre, 0, 4);
+                        $unidadCorto = e(substr($medidaNombre, 0, 4));
 
                         return "{$unidadCorto} - costo S/. ".number_format((float) $unidad->costo, 4).$rendTxt;
                     })->implode('<br>');
@@ -157,7 +157,7 @@ class ProductosController extends Controller
 
                 return $producto->unidades->map(function ($unidad) {
                     $medidaNombre = optional($unidad->medida)->medida_nombre ?? 'Sin medida';
-                    $unidadCorto = substr($medidaNombre, 0, 4);
+                    $unidadCorto = e(substr($medidaNombre, 0, 4));
                     $margen = '';
                     if ($unidad->costo > 0) {
                         $margenPct = (($unidad->precio - $unidad->costo) / $unidad->costo) * 100;
@@ -179,7 +179,7 @@ class ProductosController extends Controller
             })
             ->addColumn('stock_formateado', function ($producto) {
                 $stockHtml = $producto->productoAlmacen->map(function ($item) {
-                     $almNombre = optional($item->almacene)->alm_nombre ?? 'Sin almacén';
+                     $almNombre = e(optional($item->almacene)->alm_nombre ?? 'Sin almacén');
                      return "{$almNombre}: {$item->saldo}";
                 })->implode('<br>');
 

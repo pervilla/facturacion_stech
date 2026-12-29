@@ -9,11 +9,6 @@
                     <div class="card">
                         <div class="card-header">
                             <h3 class="card-title">Monitor de Jobs SUNAT</h3>
-                            <div class="card-tools">
-                                <button id="procesar-manual" class="btn btn-primary btn-sm">
-                                    <i class="fas fa-play"></i> Procesar Ahora
-                                </button>
-                            </div>
                         </div>
                         <div class="card-body">
                             <div class="row">
@@ -48,7 +43,8 @@
 
                             <div class="alert alert-info">
                                 <h5><i class="icon fas fa-info"></i> Información</h5>
-                                Los jobs se procesan automáticamente cada 30 segundos cuando hay comprobantes pendientes.
+                                El procesamiento de jobs es automático mediante el worker/cron de Laravel
+                                (<code>php artisan queue:work</code>). Este monitor es solo lectura.
                             </div>
                         </div>
                     </div>
@@ -72,30 +68,6 @@
                     }
                 });
             }
-
-            $('#procesar-manual').click(function() {
-                const btn = $(this);
-                btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Procesando...');
-
-                $.ajax({
-                    url: "{{ url('admin/queue/process') }}",
-                    type: "GET",
-                    data: {
-                        token: '{{ config('queue.token', 'default-token') }}'
-                    },
-                    success: function(response) {
-                        btn.prop('disabled', false).html(
-                            '<i class="fas fa-play"></i> Procesar Ahora');
-                        alert('Jobs procesados correctamente');
-                        actualizarEstado();
-                    },
-                    error: function() {
-                        btn.prop('disabled', false).html(
-                            '<i class="fas fa-play"></i> Procesar Ahora');
-                        alert('Error al procesar jobs');
-                    }
-                });
-            });
 
             actualizarEstado();
             setInterval(actualizarEstado, 5000);

@@ -123,13 +123,12 @@ class SireService
 
             Log::info('RESPUESTA SIRE', [
                 'status' => $response->status(),
-                'body_preview' => Str::limit($response->body(), 500),
             ]);
 
             $data = $response->object();
 
             if (! $data || ! isset($data->paginacion->totalRegistros)) {
-                Log::warning('RESPUESTA SIRE INVÁLIDA', ['data' => json_encode($data)]);
+                Log::warning('RESPUESTA SIRE INVÁLIDA', ['status' => $response->status()]);
 
                 return (object) [
                     'status' => 500,
