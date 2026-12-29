@@ -453,7 +453,11 @@ Route::group(['middleware' => ['auth', 'role:admin']], function () {
         Route::get('finanzas', 'index')->name('admin.finanzas');
         Route::get('finanzas/movimientos', 'movimientos')->name('admin.finanzas.movimientos');
         Route::post('finanzas/movimientos', 'store')->name('admin.finanzas.store');
+        Route::get('finanzas/movimientos/{id}', 'showMovement')->name('admin.finanzas.movimientos.show');
+        Route::put('finanzas/movimientos/{id}', 'update')->name('admin.finanzas.movimientos.update');
         Route::post('finanzas/movimientos/{id}/pagar', 'marcarPagado')->name('admin.finanzas.marcar-pagado');
+        Route::post('finanzas/pago-masivo', 'pagoMasivo')->name('admin.finanzas.pago-masivo');
+        Route::get('finanzas/resumen-cuentas', 'resumenCuentas')->name('admin.finanzas.resumen-cuentas');
         Route::get('finanzas/subcategorias/{categoria}', 'getSubcategorias')->name('admin.finanzas.subcategorias');
         Route::get('finanzas/entidades', 'getEntidades')->name('admin.finanzas.entidades');
         Route::get('finanzas/cuentas-por-pagar', 'cuentasPorPagar')->name('admin.finanzas.cuentas-por-pagar');

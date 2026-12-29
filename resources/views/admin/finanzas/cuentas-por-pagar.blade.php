@@ -544,17 +544,31 @@ function confirmarPagoMasivo() {
 }
 
 function actualizarResumen() {
-    // Aquí puedes hacer una llamada AJAX para obtener los totales actualizados
-    // Por ahora, usaremos valores de ejemplo
-    $('#totalPendiente').text('S/ 15,250.00');
-    $('#totalVencido').text('S/ 3,800.00');
-    $('#totalProximoVencer').text('S/ 5,200.00');
-    $('#totalPagadoMes').text('S/ 28,500.00');
+    $.get('/admin/finanzas/resumen-cuentas', { tipo: 'egreso' }, function(r) {
+        const fmt = function(v) { return 'S/ ' + Number(v || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+        $('#totalPendiente').text(fmt(r.total_pendiente));
+        $('#totalVencido').text(fmt(r.total_vencido));
+        $('#totalProximoVencer').text(fmt(r.total_proximo));
+        $('#totalPagadoMes').text(fmt(r.total_pagado_mes));
+    });
 }
 
 function verDetalle(id) {
-    // Implementar vista de detalle
-    window.open(`/admin/finanzas/movimientos/${id}`, '_blank');
+    $.get(`/admin/finanzas/movimientos/${id}`, function(m) {
+        const html = `<div class="text-left">
+            <p><strong>Empresa:</strong> ${m.empresa || '-'}</p>
+            <p><strong>Fecha:</strong> ${m.fecha || '-'}</p>
+            <p><strong>Proveedor:</strong> ${m.entidad || '-'}</p>
+            <p><strong>Concepto:</strong> ${m.concepto || '-'}</p>
+            <p><strong>Monto:</strong> S/ ${Number(m.monto || 0).toFixed(2)}</p>
+            <p><strong>Pagado:</strong> S/ ${Number(m.monto_pagado || 0).toFixed(2)} — <strong>Pendiente:</strong> S/ ${Number(m.monto_pendiente || 0).toFixed(2)}</p>
+            <p><strong>Estado:</strong> ${m.estado_pago}</p>
+            <p><strong>Vencimiento:</strong> ${m.fecha_vencimiento || '-'}</p>
+            <p><strong>Documento:</strong> ${m.numero_documento || '-'}</p>
+            <p><strong>Observaciones:</strong> ${m.observaciones || '-'}</p>
+        </div>`;
+        Swal.fire({ title: 'Detalle #' + m.id, html: html, width: 600, confirmButtonText: 'Cerrar' });
+    });
 }
 </script>
 @stop

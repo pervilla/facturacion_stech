@@ -59,6 +59,14 @@
                             </select>
                         </div>
                         <div class="col-md-2">
+                            <select class="form-control" id="filtroEmpresa">
+                                <option value="">Todas las empresas</option>
+                                @foreach ($empresas as $emp)
+                                    <option value="{{ $emp->id }}">{{ $emp->empresa }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-2">
                             <input type="date" class="form-control" id="fechaInicio" placeholder="Fecha inicio">
                         </div>
                         <div class="col-md-2">
@@ -325,6 +333,7 @@
         let tabla;
 
         let allCatOptions; // Variable para clonar las opciones
+        let movimientoEditandoId = null;
 
         $(document).ready(function() {
             // Guardar una copia de todas las opciones de categorías al cargar
@@ -338,6 +347,7 @@
                     url: '/admin/finanzas/movimientos',
                     data: function(d) {
                         d.tipo = $('#filtroTipo').val();
+                        d.empresa_id = $('#filtroEmpresa').val();
                         d.categoria_id = $('#filtroCategoria').val();
                         d.estado_pago = $('#filtroEstado').val();
                         d.fecha_inicio = $('#fechaInicio').val();
@@ -409,11 +419,14 @@
         }
 
         function nuevoMovimiento() {
-            $('#modalMovimiento').modal('show');
+            movimientoEditandoId = null;
+            $('#modalMovimiento .modal-title').text('Nuevo Movimiento');
             $('#formMovimiento')[0].reset();
             $('#fecha').val(new Date().toISOString().split('T')[0]);
             cargarCategorias();
             cargarEntidades();
+            toggleCamposPago();
+            $('#modalMovimiento').modal('show');
         }
 
         function cargarCategorias() {
@@ -435,7 +448,7 @@
             }
         }
 
-        function cargarSubcategorias() {
+        function cargarSubcategorias(callback) {
             const categoriaId = $('#categoria_id').val();
             const subcategoriaSelect = $('#subcategoria_id');
 
@@ -446,40 +459,33 @@
                     data.forEach(function(sub) {
                         subcategoriaSelect.append(`<option value="${sub.id}">${sub.nombre}</option>`);
                     });
+                    if (typeof callback === 'function') callback();
                 });
+            } else if (typeof callback === 'function') {
+                callback();
             }
         }
 
-        function cargarEntidades() {
+        function cargarEntidades(callback) {
             const tipo = $('#tipo').val();
             const entidadSelect = $('#entidad_id');
 
             entidadSelect.empty().append('<option value="">Seleccionar entidad</option>');
 
-            // Determinar qué tipo de entidades cargar según el tipo de movimiento
             let tipoEntidad = '';
             if (tipo === 'ingreso') {
-                tipoEntidad = 'cliente'; // Para ingresos, normalmente son clientes
+                tipoEntidad = 'cliente';
             } else if (tipo === 'egreso') {
-                tipoEntidad = 'proveedor'; // Para egresos, normalmente son proveedores
+                tipoEntidad = 'proveedor';
             }
 
-            if (tipoEntidad) {
-                $.get('/admin/finanzas/entidades', {
-                    tipo: tipoEntidad
-                }, function(data) {
-                    data.forEach(function(entidad) {
-                        entidadSelect.append(`<option value="${entidad.id}">${entidad.text}</option>`);
-                    });
+            const params = tipoEntidad ? { tipo: tipoEntidad } : {};
+            $.get('/admin/finanzas/entidades', params, function(data) {
+                data.forEach(function(entidad) {
+                    entidadSelect.append(`<option value="${entidad.id}">${entidad.text}</option>`);
                 });
-            } else {
-                // Si no hay tipo específico, cargar todas las entidades
-                $.get('/admin/finanzas/entidades', function(data) {
-                    data.forEach(function(entidad) {
-                        entidadSelect.append(`<option value="${entidad.id}">${entidad.text}</option>`);
-                    });
-                });
-            }
+                if (typeof callback === 'function') callback();
+            });
         }
 
         function toggleCamposPago() {
@@ -497,26 +503,37 @@
             e.preventDefault();
 
             const formData = new FormData(this);
+            let url = '/admin/finanzas/movimientos';
+            if (movimientoEditandoId) {
+                url = `/admin/finanzas/movimientos/${movimientoEditandoId}`;
+                formData.append('_method', 'PUT');
+            }
 
             $.ajax({
-                url: '/admin/finanzas/movimientos',
+                url: url,
                 method: 'POST',
                 data: formData,
                 processData: false,
                 contentType: false,
                 headers: {
-                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
+                    'Accept': 'application/json'
                 },
                 success: function(response) {
                     if (response.success) {
                         $('#modalMovimiento').modal('hide');
+                        movimientoEditandoId = null;
                         tabla.ajax.reload();
                         Swal.fire('Éxito', response.message, 'success');
                     }
                 },
                 error: function(xhr) {
-                    const response = xhr.responseJSON;
-                    Swal.fire('Error', response.message || 'Error al guardar movimiento', 'error');
+                    const response = xhr.responseJSON || {};
+                    let msg = response.message || 'Error al guardar movimiento';
+                    if (response.errors) {
+                        msg = Object.values(response.errors).flat().join(' ');
+                    }
+                    Swal.fire('Error', msg, 'error');
                 }
             });
         }
@@ -539,30 +556,85 @@
                 processData: false,
                 contentType: false,
                 headers: {
-                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
+                    'Accept': 'application/json'
                 },
                 success: function(response) {
                     if (response.success) {
                         $('#modalPago').modal('hide');
+                        $('#formPago')[0].reset();
                         tabla.ajax.reload();
                         Swal.fire('Éxito', response.message, 'success');
                     }
                 },
                 error: function(xhr) {
-                    const response = xhr.responseJSON;
-                    Swal.fire('Error', response.message || 'Error al registrar pago', 'error');
+                    const response = xhr.responseJSON || {};
+                    let msg = response.message || 'Error al registrar pago';
+                    if (response.errors) {
+                        msg = Object.values(response.errors).flat().join(' ');
+                    }
+                    Swal.fire('Error', msg, 'error');
                 }
             });
         }
 
         function verDetalle(id) {
-            // Implementar vista de detalle
-            alert('Ver detalle del movimiento ' + id);
+            $.get(`/admin/finanzas/movimientos/${id}`, function(m) {
+                const html = `
+                    <div class="text-left">
+                        <p><strong>Empresa:</strong> ${m.empresa || '-'}</p>
+                        <p><strong>Fecha:</strong> ${m.fecha || '-'}</p>
+                        <p><strong>Tipo:</strong> ${m.tipo}</p>
+                        <p><strong>Categoría:</strong> ${m.categoria || '-'}${m.subcategoria ? ' / ' + m.subcategoria : ''}</p>
+                        <p><strong>Concepto:</strong> ${m.concepto || '-'}</p>
+                        <p><strong>Entidad:</strong> ${m.entidad || '-'}</p>
+                        <p><strong>Monto:</strong> S/ ${Number(m.monto || 0).toFixed(2)}</p>
+                        <p><strong>Pagado:</strong> S/ ${Number(m.monto_pagado || 0).toFixed(2)} — <strong>Pendiente:</strong> S/ ${Number(m.monto_pendiente || 0).toFixed(2)}</p>
+                        <p><strong>Estado:</strong> ${m.estado_pago}</p>
+                        <p><strong>Vencimiento:</strong> ${m.fecha_vencimiento || '-'} — <strong>Fecha pago:</strong> ${m.fecha_pago || '-'}</p>
+                        <p><strong>Método:</strong> ${m.metodo_pago || '-'}</p>
+                        <p><strong>Documento:</strong> ${m.numero_documento || '-'}</p>
+                        <p><strong>Observaciones:</strong> ${m.observaciones || '-'}</p>
+                    </div>`;
+                Swal.fire({ title: 'Detalle del movimiento #' + m.id, html: html, width: 600, confirmButtonText: 'Cerrar' });
+            });
         }
 
         function editarMovimiento(id) {
-            // Implementar edición
-            alert('Editar movimiento ' + id);
+            $.get(`/admin/finanzas/movimientos/${id}`, function(m) {
+                if (!m.editable) {
+                    Swal.fire('Información', 'Los movimientos generados automáticamente por comprobantes no se editan desde aquí.', 'info');
+                    return;
+                }
+
+                movimientoEditandoId = id;
+                $('#modalMovimiento .modal-title').text('Editar Movimiento #' + id);
+                $('#formMovimiento')[0].reset();
+
+                $('#empresa_id').val(m.empresa_id).trigger('change');
+                $('#fecha').val(m.fecha);
+                $('#tipo').val(m.tipo);
+                cargarCategorias();
+                $('#categoria_id').val(m.categoria_id);
+                cargarSubcategorias(function() {
+                    $('#subcategoria_id').val(m.subcategoria_id || '');
+                });
+                cargarEntidades(function() {
+                    $('#entidad_id').val(m.entidad_id || '');
+                });
+
+                $('#concepto').val(m.concepto);
+                $('#monto').val(m.monto);
+                $('#estado_pago').val(m.estado_pago === 'pagado' ? 'pagado' : 'pendiente');
+                $('#metodo_pago').val(m.metodo_pago || '');
+                $('#fecha_vencimiento').val(m.fecha_vencimiento || '');
+                $('#numero_documento').val(m.numero_documento || '');
+                $('#observaciones').val(m.observaciones || '');
+                toggleCamposPago();
+
+                $('#modalMovimiento').modal('show');
+            });
         }
+
     </script>
 @stop

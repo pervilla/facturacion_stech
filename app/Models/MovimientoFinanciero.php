@@ -49,6 +49,11 @@ class MovimientoFinanciero extends Model
     /**
      * Relaciones
      */
+    public function empresa()
+    {
+        return $this->belongsTo(Empresa::class, 'empresa_id');
+    }
+
     public function categoria()
     {
         return $this->belongsTo(CategoriaFinanciera::class, 'categoria_id');
@@ -111,17 +116,17 @@ class MovimientoFinanciero extends Model
      */
     public function scopeIngresos($query)
     {
-        return $query->where('tipo', 'ingreso');
+        return $query->where('tipo', 'ingreso')->where('estado_pago', '!=', 'anulado');
     }
 
     public function scopeEgresos($query)
     {
-        return $query->where('tipo', 'egreso');
+        return $query->where('tipo', 'egreso')->where('estado_pago', '!=', 'anulado');
     }
 
     public function scopePendientes($query)
     {
-        return $query->where('estado_pago', 'pendiente');
+        return $query->whereIn('estado_pago', ['pendiente', 'parcial']);
     }
 
     public function scopePagados($query)
@@ -131,8 +136,9 @@ class MovimientoFinanciero extends Model
 
     public function scopeVencidos($query)
     {
-        return $query->where('estado_pago', 'pendiente')
-            ->where('fecha_vencimiento', '<', now());
+        return $query->whereIn('estado_pago', ['pendiente', 'parcial'])
+            ->whereNotNull('fecha_vencimiento')
+            ->whereDate('fecha_vencimiento', '<', now()->toDateString());
     }
 
     public function scopePorFecha($query, $fechaInicio, $fechaFin = null)
@@ -193,15 +199,25 @@ class MovimientoFinanciero extends Model
 
     public function registrarPagoParcial($monto, $fechaPago = null, $metodoPago = null)
     {
-        $nuevoMontoPagado = $this->monto_pagado + $monto;
-        $nuevoMontoPendiente = $this->monto - $nuevoMontoPagado;
-        
+        $monto = round((float) $monto, 2);
+        $pendienteActual = round((float) ($this->monto_pendiente ?? ((float) $this->monto - (float) $this->monto_pagado)), 2);
+
+        if ($monto <= 0) {
+            throw new \InvalidArgumentException('El monto del pago debe ser mayor a cero.');
+        }
+        if ($monto > $pendienteActual + 0.0001) {
+            throw new \InvalidArgumentException('El monto del pago supera el saldo pendiente (S/ '.number_format($pendienteActual, 2).').');
+        }
+
+        $nuevoMontoPagado = round((float) $this->monto_pagado + $monto, 2);
+        $nuevoMontoPendiente = max(0, round((float) $this->monto - $nuevoMontoPagado, 2));
+
         $this->update([
             'estado_pago' => $nuevoMontoPendiente > 0 ? 'parcial' : 'pagado',
             'fecha_pago' => $fechaPago ?? now(),
             'metodo_pago' => $metodoPago,
             'monto_pagado' => $nuevoMontoPagado,
-            'monto_pendiente' => $nuevoMontoPendiente
+            'monto_pendiente' => $nuevoMontoPendiente,
         ]);
     }
 

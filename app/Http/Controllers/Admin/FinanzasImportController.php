@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\CategoriaFinanciera;
 use App\Models\Comprobante;
 use App\Models\MovimientoFinanciero;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class FinanzasImportController extends Controller
 {
@@ -13,61 +15,93 @@ class FinanzasImportController extends Controller
     {
         $request->validate([
             'fecha_desde' => 'required|date',
-            'fecha_hasta' => 'required|date|after_or_equal:fecha_desde'
+            'fecha_hasta' => 'required|date|after_or_equal:fecha_desde',
+            'empresa_id' => 'nullable|integer|exists:empresas,id',
         ]);
+
+        $categoriaIngreso = CategoriaFinanciera::where('tipo', 'ingreso')
+            ->where('activo', 1)
+            ->orderByRaw("CASE WHEN nombre LIKE '%Venta%' THEN 0 ELSE 1 END")
+            ->orderBy('id')
+            ->first();
+        $categoriaEgreso = CategoriaFinanciera::where('tipo', 'egreso')
+            ->where('activo', 1)
+            ->orderByRaw("CASE WHEN nombre LIKE '%Compra%' THEN 0 ELSE 1 END")
+            ->orderBy('id')
+            ->first();
+
+        if (! $categoriaIngreso || ! $categoriaEgreso) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Faltan categorías financieras activas de ingreso/egreso. Créelas antes de importar.',
+            ], 422);
+        }
 
         $comprobantes = Comprobante::whereBetween('fecha_de_emision', [
             $request->fecha_desde,
-            $request->fecha_hasta
+            $request->fecha_hasta,
         ])
-        ->whereNotExists(function ($query) {
-            $query->select('id')
-                  ->from('movimientos_financieros')
-                  ->whereColumn('comprobante_id', 'comprobantes.id');
-        })
-        ->get();
+            ->when($request->filled('empresa_id'), fn ($q) => $q->where('empresa_id', $request->empresa_id))
+            ->whereIn('tipo_documento_id', [1, 3, 100, 102, 103, 104])
+            ->whereNotExists(function ($query) {
+                $query->select(DB::raw(1))
+                    ->from('movimientos_financieros')
+                    ->whereColumn('movimientos_financieros.comprobante_id', 'comprobantes.id');
+            })
+            ->orderBy('fecha_de_emision')
+            ->orderBy('id')
+            ->get();
 
         $importados = 0;
 
-        foreach ($comprobantes as $comprobante) {
-            $tipoDoc = $comprobante->tipo_documento_id;
-            
-            if ($tipoDoc >= 1 && $tipoDoc <= 100) {
-                // Venta
+        DB::beginTransaction();
+        try {
+            foreach ($comprobantes as $comprobante) {
+                $tipoDoc = (int) $comprobante->tipo_documento_id;
+                $esVenta = in_array($tipoDoc, [1, 3, 100], true);
+                $esCompra = in_array($tipoDoc, [102, 103, 104], true);
+
+                if (! $esVenta && ! $esCompra) {
+                    continue;
+                }
+
+                $anulado = (bool) $comprobante->anulado;
+                $numero = trim(($comprobante->serie ?? '').'-'.($comprobante->numero ?? ''));
+
                 MovimientoFinanciero::create([
+                    'empresa_id' => $comprobante->empresa_id,
                     'fecha' => $comprobante->fecha_de_emision,
-                    'tipo' => 'ingreso',
-                    'categoria_id' => 1,
-                    'subcategoria_id' => 1,
-                    'concepto' => "Venta {$comprobante->serie}-{$comprobante->numero}",
+                    'tipo' => $esVenta ? 'ingreso' : 'egreso',
+                    'categoria_id' => $esVenta ? $categoriaIngreso->id : $categoriaEgreso->id,
+                    'subcategoria_id' => null,
+                    'concepto' => ($esVenta ? 'Venta ' : 'Compra ').$numero,
                     'monto' => $comprobante->total_a_pagar,
-                    'cliente_id' => $comprobante->cliente_id,
+                    'numero_documento' => $numero,
+                    'cliente_id' => $esVenta ? $comprobante->cliente_id : null,
+                    'proveedor_id' => $esCompra ? $comprobante->cliente_id : null,
                     'comprobante_id' => $comprobante->id,
-                    'estado_pago' => $comprobante->anulado ? 'anulado' : 'pagado',
-                    'usuario_id' => auth()->id()
+                    'estado_pago' => $anulado ? 'anulado' : 'pagado',
+                    'fecha_pago' => $anulado ? null : $comprobante->fecha_de_emision,
+                    'usuario_id' => auth()->id(),
                 ]);
-                $importados++;
-            } elseif ($tipoDoc >= 102 && $tipoDoc <= 104) {
-                // Compra
-                MovimientoFinanciero::create([
-                    'fecha' => $comprobante->fecha_de_emision,
-                    'tipo' => 'egreso',
-                    'categoria_id' => 2,
-                    'subcategoria_id' => 3,
-                    'concepto' => "Compra {$comprobante->serie}-{$comprobante->numero}",
-                    'monto' => $comprobante->total_a_pagar,
-                    'proveedor_id' => $comprobante->cliente_id,
-                    'comprobante_id' => $comprobante->id,
-                    'estado_pago' => $comprobante->anulado ? 'anulado' : 'pagado',
-                    'usuario_id' => auth()->id()
-                ]);
+
                 $importados++;
             }
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al importar movimientos: '.$e->getMessage(),
+            ], 500);
         }
 
         return response()->json([
             'success' => true,
-            'message' => "Se importaron {$importados} movimientos financieros"
+            'importados' => $importados,
+            'message' => "Se importaron {$importados} movimientos financieros.",
         ]);
     }
 }

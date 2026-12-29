@@ -75,9 +75,6 @@
                     <i class="fas fa-list"></i> Lista de Cuentas por Cobrar
                 </h3>
                 <div class="card-tools">
-                    <button class="btn btn-primary btn-sm" onclick="enviarRecordatorios()">
-                        <i class="fas fa-envelope"></i> Enviar Recordatorios
-                    </button>
                     <button class="btn btn-success btn-sm" onclick="cobroMasivo()">
                         <i class="fas fa-check-double"></i> Cobro Masivo
                     </button>
@@ -402,9 +399,6 @@ $(document).ready(function() {
                         <button class="btn btn-success btn-sm" onclick="abrirModalCobro(${data}, '${row.entidad}', '${row.concepto}', ${row.monto_pendiente})" title="Cobrar">
                             <i class="fas fa-hand-holding-usd"></i>
                         </button>
-                        <button class="btn btn-warning btn-sm ml-1" onclick="abrirModalRecordatorio(${data}, '${row.entidad}', ${row.monto_pendiente}, '${row.fecha_vencimiento}')" title="Recordatorio">
-                            <i class="fas fa-envelope"></i>
-                        </button>
                         <button class="btn btn-info btn-sm ml-1" onclick="verDetalle(${data})" title="Ver detalle">
                             <i class="fas fa-eye"></i>
                         </button>
@@ -528,22 +522,71 @@ function cobroMasivo() {
         Swal.fire('Atención', 'Debe seleccionar al menos una cuenta para cobrar', 'warning');
         return;
     }
-    
-    Swal.fire('Información', 'Funcionalidad de cobro masivo en desarrollo', 'info');
+
+    const ids = [];
+    seleccionados.each(function() { ids.push($(this).val()); });
+
+    Swal.fire({
+        title: '¿Registrar cobro masivo?',
+        text: `Se marcarán ${ids.length} cuenta(s) como cobradas (efectivo, fecha de hoy).`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, cobrar',
+        cancelButtonText: 'Cancelar'
+    }).then(function(result) {
+        if (!result.isConfirmed) return;
+        const hoy = new Date().toISOString().split('T')[0];
+        $.ajax({
+            url: '/admin/finanzas/pago-masivo',
+            method: 'POST',
+            data: { movimiento_ids: ids, fecha_pago: hoy, metodo_pago: 'efectivo' },
+            headers: {
+                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
+                'Accept': 'application/json'
+            },
+            success: function(response) {
+                if (response.success) {
+                    tabla.ajax.reload();
+                    actualizarResumen();
+                    Swal.fire('Éxito', response.message, 'success');
+                }
+            },
+            error: function(xhr) {
+                const response = xhr.responseJSON || {};
+                let msg = response.message || 'Error al procesar cobros masivos';
+                if (response.errors) msg = Object.values(response.errors).flat().join(' ');
+                Swal.fire('Error', msg, 'error');
+            }
+        });
+    });
 }
 
 function actualizarResumen() {
-    // Aquí puedes hacer una llamada AJAX para obtener los totales actualizados
-    // Por ahora, usaremos valores de ejemplo
-    $('#totalPorCobrar').text('S/ 22,450.00');
-    $('#totalVencido').text('S/ 5,200.00');
-    $('#totalProximoVencer').text('S/ 8,100.00');
-    $('#totalCobradoMes').text('S/ 35,800.00');
+    $.get('/admin/finanzas/resumen-cuentas', { tipo: 'ingreso' }, function(r) {
+        const fmt = function(v) { return 'S/ ' + Number(v || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+        $('#totalPorCobrar').text(fmt(r.total_pendiente));
+        $('#totalVencido').text(fmt(r.total_vencido));
+        $('#totalProximoVencer').text(fmt(r.total_proximo));
+        $('#totalCobradoMes').text(fmt(r.total_pagado_mes));
+    });
 }
 
 function verDetalle(id) {
-    // Implementar vista de detalle
-    window.open(`/admin/finanzas/movimientos/${id}`, '_blank');
+    $.get(`/admin/finanzas/movimientos/${id}`, function(m) {
+        const html = `<div class="text-left">
+            <p><strong>Empresa:</strong> ${m.empresa || '-'}</p>
+            <p><strong>Fecha:</strong> ${m.fecha || '-'}</p>
+            <p><strong>Cliente:</strong> ${m.entidad || '-'}</p>
+            <p><strong>Concepto:</strong> ${m.concepto || '-'}</p>
+            <p><strong>Monto:</strong> S/ ${Number(m.monto || 0).toFixed(2)}</p>
+            <p><strong>Cobrado:</strong> S/ ${Number(m.monto_pagado || 0).toFixed(2)} — <strong>Pendiente:</strong> S/ ${Number(m.monto_pendiente || 0).toFixed(2)}</p>
+            <p><strong>Estado:</strong> ${m.estado_pago}</p>
+            <p><strong>Vencimiento:</strong> ${m.fecha_vencimiento || '-'}</p>
+            <p><strong>Documento:</strong> ${m.numero_documento || '-'}</p>
+            <p><strong>Observaciones:</strong> ${m.observaciones || '-'}</p>
+        </div>`;
+        Swal.fire({ title: 'Detalle #' + m.id, html: html, width: 600, confirmButtonText: 'Cerrar' });
+    });
 }
 </script>
 @stop
