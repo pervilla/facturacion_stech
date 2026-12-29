@@ -581,7 +581,8 @@ class ProductosController extends Controller
             ->addColumn('stock', function ($producto) {
                 // Mostrar el stock por almacén
                 $stock = $producto->productoAlmacen->map(function ($almacen) {
-                    $nombreCorto = substr($almacen->almacene->alm_nombre, 0, 3);
+                    $nombre = optional($almacen->almacene)->alm_nombre ?? 'Sin almacén';
+                    $nombreCorto = e(substr($nombre, 0, 3));
 
                     return "{$nombreCorto}: {$almacen->saldo}";
                 });
@@ -589,9 +590,11 @@ class ProductosController extends Controller
                 return $stock->implode('<br>');
             })
             ->addColumn('action', function ($producto) {
-                return "<button class='btn btn-primary btn-select' data-id='{$producto->prod_id}'><i class='fas fa-check'></i> Seleccionar</button>";
+                $id = (int) $producto->prod_id;
+
+                return "<button class='btn btn-primary btn-select' data-id='{$id}'><i class='fas fa-check'></i> Seleccionar</button>";
             })
-            ->rawColumns(['unidades', 'stock', 'action']) // Permitir HTML en las columnas
+            ->rawColumns(['stock', 'action']) // Permitir HTML en las columnas
             ->toJson(); // Para ver queries en dev   ->make(true);
     }
 

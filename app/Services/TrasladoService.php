@@ -78,13 +78,8 @@ class TrasladoService
         $factor = $unidad ? (float) $unidad->factor_conversion : 1;
         $cantidadBase = (float) $detalle['cantidad'] * $factor;
 
-        $stockOrigen = ProductoAlmacen::findOrCreateByCompositeKey($detalle['producto_id'], $traslado->almacen_origen_id);
-        $nuevoSaldoOrigen = (float) $stockOrigen->saldo - $cantidadBase;
-        ProductoAlmacen::actualizarSaldo($detalle['producto_id'], $traslado->almacen_origen_id, $nuevoSaldoOrigen);
-
-        $stockDestino = ProductoAlmacen::findOrCreateByCompositeKey($detalle['producto_id'], $traslado->almacen_destino_id);
-        $nuevoSaldoDestino = (float) $stockDestino->saldo + $cantidadBase;
-        ProductoAlmacen::actualizarSaldo($detalle['producto_id'], $traslado->almacen_destino_id, $nuevoSaldoDestino);
+        ProductoAlmacen::decrementarSaldo($detalle['producto_id'], $traslado->almacen_origen_id, $cantidadBase);
+        ProductoAlmacen::incrementarSaldo($detalle['producto_id'], $traslado->almacen_destino_id, $cantidadBase);
     }
 
     private function generarGuiaRemision(Traslado $traslado, Almacene $origen, Almacene $destino, bool $conCliente = true): Comprobante

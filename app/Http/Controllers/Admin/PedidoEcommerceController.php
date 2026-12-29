@@ -159,19 +159,13 @@ class PedidoEcommerceController extends Controller
             abort(404, 'No hay comprobante de pago');
         }
 
-        $path = ltrim(str_replace('/storage/', '', $pedido->comprobante_pago), '/');
+        $path = \App\Support\ArchivoPrivado::normalizar($pedido->comprobante_pago);
 
-        if ($path === '' || str_contains($path, '..')) {
+        if (! \App\Support\ArchivoPrivado::esRutaSegura($path)) {
             abort(404, 'Archivo no encontrado');
         }
 
-        foreach (['local', 'public'] as $disk) {
-            if (Storage::disk($disk)->exists($path)) {
-                return Storage::disk($disk)->response($path);
-            }
-        }
-
-        abort(404, 'Archivo no encontrado');
+        return \App\Support\ArchivoPrivado::respuesta($path);
     }
 
     /**

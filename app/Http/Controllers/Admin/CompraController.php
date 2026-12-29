@@ -388,19 +388,15 @@ class CompraController extends Controller
             abort(403, 'No tiene acceso al almacén de este comprobante.');
         }
 
-        $path = $tipo === 'soporte' ? $comprobante->soporte_compra : $comprobante->evidencia_compra;
+        $path = \App\Support\ArchivoPrivado::normalizar(
+            $tipo === 'soporte' ? $comprobante->soporte_compra : $comprobante->evidencia_compra
+        );
 
-        if (! $path || str_contains($path, '..') || ! str_starts_with($path, 'compras/')) {
+        if (! \App\Support\ArchivoPrivado::esRutaSegura($path) || ! str_starts_with($path, 'compras/')) {
             abort(404);
         }
 
-        foreach (['local', 'public'] as $disk) {
-            if (Storage::disk($disk)->exists($path)) {
-                return Storage::disk($disk)->response($path);
-            }
-        }
-
-        abort(404);
+        return \App\Support\ArchivoPrivado::respuesta($path);
     }
 
     public function show($id)

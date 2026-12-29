@@ -45,7 +45,7 @@ class PedidoConfirmado extends Notification implements ShouldQueue
                     ->line('Número de Pedido: #' . $this->pedido->numero_pedido)
                     ->line('Total: S/ ' . number_format($this->pedido->total, 2))
                     ->line('Método de Pago: ' . ucfirst($this->pedido->metodo_pago))
-                    ->line('Dirección de Envío: ' . $this->pedido->direccion_envio)
+                    ->line('Dirección de Envío: ' . $this->pedido->direccion_entrega)
                     ->action('Ver Detalles del Pedido', route('tienda.cuenta.pedido', $this->pedido->id))
                     ->line('Tu pedido será enviado en las próximas 24-48 horas.')
                     ->line('¡Gracias por confiar en nosotros!')

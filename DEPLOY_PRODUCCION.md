@@ -4,7 +4,7 @@
 
 ### Extensiones PHP Requeridas
 ```bash
-- php >= 8.1
+- php >= 8.2
 - soap
 - intl
 - mbstring
@@ -79,7 +79,15 @@ php artisan view:cache
 ### 6. Migrar Base de Datos
 ```bash
 php artisan migrate --force
+
+# Mover archivos privados legacy de storage/app/public a storage/app (disco local)
+php artisan archivos:migrar-privados --dry-run
+php artisan archivos:migrar-privados
 ```
+
+Los archivos privados nuevos (soportes/evidencias de compras, caja chica y
+comprobantes de pago de tienda) se guardan en `storage/app` y requieren que
+`storage` sea escribible por el usuario web.
 
 ### 7. Configurar Cron (Opcional - para limpieza automática)
 ```bash
@@ -92,10 +100,19 @@ crontab -e
 
 ## Configuración del Sistema de Colas
 
-### Opción 1: Procesamiento Web (Hosting Compartido)
-El sistema ya está configurado para procesar jobs automáticamente cada 30 segundos mientras haya usuarios en el panel admin.
+### Opción 1: Hosting Compartido (cron CLI)
+El antiguo endpoint web de procesamiento fue eliminado por seguridad. Configura
+un cron job que ejecute el worker por CLI (ver `CONFIGURAR_CRON_CPANEL.md`):
 
-**No requiere configuración adicional.**
+```bash
+*/5 * * * * /opt/alt/php82/usr/bin/php /home/USUARIO/public_html/cron-queue-worker.php > /dev/null 2>&1
+```
+
+O directamente:
+
+```bash
+*/5 * * * * cd /ruta/a/tu/proyecto && /opt/alt/php82/usr/bin/php artisan queue:work database --queue=sunat --stop-when-empty --max-time=240 --tries=5 > /dev/null 2>&1
+```
 
 ### Opción 2: Queue Worker (VPS/Servidor Dedicado)
 Si tienes acceso a terminal, puedes usar un worker dedicado:
@@ -133,21 +150,21 @@ sudo supervisorctl start laravel-worker:*
 
 ## Seguridad
 
-### 1. Cambiar Token de Queue
-```bash
-# En .env
-```
+### 1. Roles y APIs
+El panel `/admin` exige rol (`admin`, `fabrica` o `vendedor`) y permisos por
+módulo. Las APIs usan `auth:sanctum` y la voz externa usa `VOICE_API_TOKEN`.
+No existen endpoints web de procesamiento de cola ni de limpieza de caché.
 
 ### 2. Proteger Rutas Sensibles
-Las rutas de procesamiento ya están protegidas por token. Asegúrate de:
-- Usar HTTPS en producción
-- Mantener el token secreto
-- No exponer el token en código cliente
+- Usar HTTPS en producción (cookies de sesión con `SESSION_SECURE_COOKIE=true`).
+- No versionar `.env`, certificados, dumps ni `local-print-server/config.php`.
+- Rotar credenciales/certificados expuestos en el historial Git antes de publicar.
+- Los archivos privados se sirven solo por rutas autenticadas y autorizadas.
 
 ### 3. Configurar CORS (si es necesario)
 ```bash
 # config/cors.php
-'paths' => ['api/*', 'admin/queue/*'],
+'paths' => ['api/*'],
 'allowed_origins' => ['https://tudominio.com'],
 ```
 

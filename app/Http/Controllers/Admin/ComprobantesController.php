@@ -291,19 +291,12 @@ class ComprobantesController extends Controller
             $factorConversion = $unidadVendida ? $unidadVendida->factor_conversion : 1;
             $cantidadBase = $item->cantidad * $factorConversion;
 
-            // Obtener saldo actual
-            $saldoActual = DB::table('producto_almacen')
-                ->where('prod_id', $item->producto_id)
-                ->where('alm_id', $almacenId)
-                ->value('saldo') ?? 0;
-
-            // Calcular nuevo saldo
-            $nuevoSaldo = $tipoOperacion === 'venta'
-                ? $saldoActual - $cantidadBase
-                : $saldoActual + $cantidadBase;
-
-            // Actualizar usando el método seguro
-            ProductoAlmacen::actualizarSaldo($item->producto_id, $almacenId, $nuevoSaldo);
+            // Actualización atómica para evitar condiciones de carrera entre ventas
+            if ($tipoOperacion === 'venta') {
+                ProductoAlmacen::decrementarSaldo($item->producto_id, $almacenId, $cantidadBase);
+            } else {
+                ProductoAlmacen::incrementarSaldo($item->producto_id, $almacenId, $cantidadBase);
+            }
         }
     }
 

@@ -7,7 +7,6 @@ use App\Models\Pedido;
 use App\Models\DireccionCliente;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 
 class CuentaController extends Controller
@@ -56,19 +55,9 @@ class CuentaController extends Controller
         $cliente = auth('cliente')->user();
 
         $pedido = Pedido::where('cliente_id', $cliente->id)->findOrFail($pedidoId);
-        $path = ltrim(str_replace('/storage/', '', (string) $pedido->comprobante_pago), '/');
+        $path = \App\Support\ArchivoPrivado::normalizar($pedido->comprobante_pago);
 
-        if ($path === '' || str_contains($path, '..')) {
-            abort(404);
-        }
-
-        foreach (['local', 'public'] as $disk) {
-            if (Storage::disk($disk)->exists($path)) {
-                return Storage::disk($disk)->response($path);
-            }
-        }
-
-        abort(404);
+        return \App\Support\ArchivoPrivado::respuesta($path);
     }
 
     public function direcciones()

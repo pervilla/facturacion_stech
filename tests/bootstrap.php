@@ -3,8 +3,8 @@
 /**
  * Bootstrap de PHPUnit.
  *
- * La base del sistema es legacy: su esquema completo (79 tablas) vive en un dump
- * y las migraciones de Laravel solo agregan cambios incrementales. Para que la
+ * La base del sistema es legacy: su esquema completo vive en un dump y las
+ * migraciones de Laravel solo agregan cambios incrementales. Para que la
  * suite pueda usar DatabaseTransactions se carga una sola vez un esquema base
  * (sin datos, todo InnoDB) en la BD de pruebas configurada en phpunit.xml.
  */

@@ -7,6 +7,7 @@ use App\Models\CajaChica;
 use App\Models\CajaChicaMovimiento;
 use App\Models\Empresa;
 use App\Models\User;
+use App\Support\ArchivoPrivado;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -53,12 +54,51 @@ class CajaChicaController extends Controller
         return $query;
     }
 
+    private function esAdmin(): bool
+    {
+        $user = Auth::user();
+
+        return $user && method_exists($user, 'hasRole') && $user->hasRole('admin');
+    }
+
+    private function empresasPermitidas(): array
+    {
+        $user = Auth::user();
+        if (! $user) {
+            return [];
+        }
+
+        return $user->almacenes()->pluck('empresa_id')->filter()
+            ->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
+    private function usuarioPuedeCaja(CajaChica $caja): bool
+    {
+        $user = Auth::user();
+        if (! $user) {
+            return false;
+        }
+        if ($this->esAdmin()) {
+            return true;
+        }
+        if ((int) $caja->responsable_id === (int) $user->id) {
+            return true;
+        }
+
+        return in_array((int) $caja->empresa_id, $this->empresasPermitidas(), true);
+    }
+
     public function cerrar(Request $request, $id)
     {
         $request->validate([
             'saldo_fisico' => 'nullable|numeric|min:0',
             'observaciones' => 'nullable|string|max:500',
         ]);
+
+        $caja = CajaChica::findOrFail($id);
+        if (! $this->usuarioPuedeCaja($caja)) {
+            abort(403, 'No tiene acceso a esta caja chica.');
+        }
 
         try {
             DB::transaction(function () use ($request, $id) {
@@ -100,6 +140,9 @@ class CajaChicaController extends Controller
     public function reabrir($id)
     {
         $caja = CajaChica::findOrFail($id);
+        if (! $this->usuarioPuedeCaja($caja)) {
+            abort(403, 'No tiene acceso a esta caja chica.');
+        }
         if (strtoupper((string) $caja->estado) !== 'CERRADA') {
             return response()->json(['success' => false, 'message' => 'La caja chica no está cerrada.'], 422);
         }
@@ -145,6 +188,10 @@ class CajaChicaController extends Controller
             'saldo_inicial' => 'nullable|numeric|min:0',
         ]);
 
+        if (! $this->esAdmin() && ! in_array((int) $request->empresa_id, $this->empresasPermitidas(), true)) {
+            abort(403, 'No tiene acceso a la empresa seleccionada.');
+        }
+
         $caja = CajaChica::create([
             'empresa_id' => $request->empresa_id,
             'nombre' => trim($request->nombre),
@@ -169,6 +216,11 @@ class CajaChicaController extends Controller
             'concepto' => 'required|string|max:255',
             'evidencia' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
         ]);
+
+        $caja = CajaChica::findOrFail($request->caja_chica_id);
+        if (! $this->usuarioPuedeCaja($caja)) {
+            abort(403, 'No tiene acceso a esta caja chica.');
+        }
 
         $evidenciaPath = null;
 
@@ -220,6 +272,11 @@ class CajaChicaController extends Controller
 
     public function historial($id)
     {
+        $caja = CajaChica::findOrFail($id);
+        if (! $this->usuarioPuedeCaja($caja)) {
+            abort(403, 'No tiene acceso a esta caja chica.');
+        }
+
         $movimientos = CajaChicaMovimiento::where('caja_chica_id', $id)
             ->with(['usuario', 'compra', 'comprobante'])
             ->orderBy('created_at', 'desc')
@@ -243,19 +300,16 @@ class CajaChicaController extends Controller
 
     public function evidencia($id)
     {
-        $movimiento = CajaChicaMovimiento::findOrFail($id);
-        $path = $movimiento->evidencia;
+        $movimiento = CajaChicaMovimiento::with('caja')->findOrFail($id);
+        if (! $movimiento->caja || ! $this->usuarioPuedeCaja($movimiento->caja)) {
+            abort(403, 'No tiene acceso a esta caja chica.');
+        }
 
-        if (! $path || str_contains($path, '..') || ! str_starts_with($path, 'caja_chica/evidencias/')) {
+        $path = ArchivoPrivado::normalizar($movimiento->evidencia);
+        if (! ArchivoPrivado::esRutaSegura($path) || ! str_starts_with($path, 'caja_chica/evidencias/')) {
             abort(404);
         }
 
-        foreach (['local', 'public'] as $disk) {
-            if (Storage::disk($disk)->exists($path)) {
-                return Storage::disk($disk)->response($path);
-            }
-        }
-
-        abort(404);
+        return ArchivoPrivado::respuesta($path);
     }
 }

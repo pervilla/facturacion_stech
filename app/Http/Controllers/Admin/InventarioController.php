@@ -90,33 +90,35 @@ class InventarioController extends Controller
                         'cancelado' => 'danger',
                     ];
                     $clase = $badges[$inventario->estado] ?? 'secondary';
+                    $estado = e(ucfirst(str_replace('_', ' ', (string) $inventario->estado)));
 
-                    return "<span class='badge badge-{$clase}'>".ucfirst(str_replace('_', ' ', $inventario->estado)).'</span>';
+                    return "<span class='badge badge-{$clase}'>{$estado}</span>";
                 })
                 ->addColumn('acciones', function ($inventario) {
                     try {
+                        $id = (int) $inventario->id;
                         $botones = '';
 
                         if ($inventario->estado == 'en_proceso') {
-                            $botones .= "<a href='/admin/inventario/{$inventario->id}/contar' class='btn btn-sm btn-primary mr-1' title='Continuar conteo'>
+                            $botones .= "<a href='/admin/inventario/{$id}/contar' class='btn btn-sm btn-primary mr-1' title='Continuar conteo'>
                                 <i class='fas fa-clipboard-list'></i>
                             </a>";
 
-                            $botones .= "<button class='btn btn-sm btn-success mr-1' onclick='finalizarInventario({$inventario->id})' title='Finalizar'>
+                            $botones .= "<button class='btn btn-sm btn-success mr-1' onclick='finalizarInventario({$id})' title='Finalizar'>
                                 <i class='fas fa-check'></i>
                             </button>";
                         }
 
-                        $botones .= "<a href='/admin/inventario/{$inventario->id}' class='btn btn-sm btn-info mr-1' title='Ver detalles'>
+                        $botones .= "<a href='/admin/inventario/{$id}' class='btn btn-sm btn-info mr-1' title='Ver detalles'>
                             <i class='fas fa-eye'></i>
                         </a>";
 
                         if ($inventario->estado == 'finalizado') {
-                            $botones .= "<a href='/admin/inventario/{$inventario->id}/reporte' class='btn btn-sm btn-secondary mr-1' title='Imprimir reporte' target='_blank'>
+                            $botones .= "<a href='/admin/inventario/{$id}/reporte' class='btn btn-sm btn-secondary mr-1' title='Imprimir reporte' target='_blank'>
                                 <i class='fas fa-print'></i>
                             </a>";
 
-                            $botones .= "<button class='btn btn-sm btn-warning mr-1' onclick='generarMovimiento({$inventario->id})' title='Generar movimiento'>
+                            $botones .= "<button class='btn btn-sm btn-warning mr-1' onclick='generarMovimiento({$id})' title='Generar movimiento'>
                                 <i class='fas fa-exchange-alt'></i>
                             </button>";
                         }

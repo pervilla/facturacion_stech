@@ -113,12 +113,14 @@ CREATE TABLE `cajas` (
 
 DROP TABLE IF EXISTS `carrito`;
 CREATE TABLE `carrito` (
-  `id` bigint(20) unsigned NOT NULL,
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `cliente_id` bigint(20) unsigned NOT NULL,
   `producto_ecommerce_id` bigint(20) unsigned NOT NULL,
   `cantidad` int(11) NOT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `carrito_cliente_producto_unique` (`cliente_id`,`producto_ecommerce_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `categoria`;
@@ -166,7 +168,7 @@ CREATE TABLE `categorias_financieras` (
 
 DROP TABLE IF EXISTS `clientes_ecommerce`;
 CREATE TABLE `clientes_ecommerce` (
-  `id` bigint(20) unsigned NOT NULL,
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `nombre` varchar(255) NOT NULL,
   `apellidos` varchar(255) NOT NULL,
   `email` varchar(255) NOT NULL,
@@ -183,7 +185,7 @@ CREATE TABLE `clientes_ecommerce` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `clientes_ecommerce_email_unique` (`email`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `compra_detalles`;
 CREATE TABLE `compra_detalles` (
@@ -288,7 +290,26 @@ CREATE TABLE `comprobantes` (
   KEY `comprobantes_empresa_fecha_tipo_idx` (`empresa_id`,`fecha_de_emision`,`tipo_documento_id`),
   KEY `comprobantes_almacen_fecha_idx` (`alm_id`,`fecha_de_emision`),
   KEY `comprobantes_fecha_emision_idx` (`fecha_de_emision`)
-) ENGINE=InnoDB AUTO_INCREMENT=3232 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3234 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+DROP TABLE IF EXISTS `direcciones_clientes`;
+CREATE TABLE `direcciones_clientes` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `cliente_id` bigint(20) unsigned NOT NULL,
+  `alias` varchar(50) NOT NULL,
+  `direccion` varchar(255) NOT NULL,
+  `referencia` varchar(255) DEFAULT NULL,
+  `distrito` varchar(100) NOT NULL,
+  `provincia` varchar(100) NOT NULL DEFAULT 'Lima',
+  `departamento` varchar(100) NOT NULL DEFAULT 'Lima',
+  `codigo_postal` varchar(10) DEFAULT NULL,
+  `predeterminada` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `direcciones_clientes_cliente_id_foreign` (`cliente_id`),
+  CONSTRAINT `direcciones_clientes_cliente_id_foreign` FOREIGN KEY (`cliente_id`) REFERENCES `clientes_ecommerce` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `empleados`;
 CREATE TABLE `empleados` (
@@ -413,6 +434,20 @@ CREATE TABLE `failed_jobs` (
   `failed_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `failed_jobs_uuid_unique` (`uuid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `favoritos`;
+CREATE TABLE `favoritos` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `cliente_id` bigint(20) unsigned NOT NULL,
+  `producto_ecommerce_id` bigint(20) unsigned NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `favoritos_cliente_id_producto_ecommerce_id_unique` (`cliente_id`,`producto_ecommerce_id`),
+  KEY `favoritos_producto_ecommerce_id_foreign` (`producto_ecommerce_id`),
+  CONSTRAINT `favoritos_cliente_id_foreign` FOREIGN KEY (`cliente_id`) REFERENCES `clientes_ecommerce` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `favoritos_producto_ecommerce_id_foreign` FOREIGN KEY (`producto_ecommerce_id`) REFERENCES `productos_ecommerce` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `finanzas_pagos`;
@@ -629,7 +664,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) NOT NULL,
   `batch` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=75 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=76 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `model_has_permissions`;
 CREATE TABLE `model_has_permissions` (
@@ -799,7 +834,7 @@ CREATE TABLE `password_resets` (
 
 DROP TABLE IF EXISTS `pedido_detalles`;
 CREATE TABLE `pedido_detalles` (
-  `id` bigint(20) unsigned NOT NULL,
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `pedido_id` bigint(20) unsigned NOT NULL,
   `producto_id` int(10) unsigned NOT NULL,
   `producto_codigo` varchar(255) NOT NULL,
@@ -817,7 +852,7 @@ CREATE TABLE `pedido_detalles` (
 
 DROP TABLE IF EXISTS `pedidos`;
 CREATE TABLE `pedidos` (
-  `id` bigint(20) unsigned NOT NULL,
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `numero_pedido` varchar(20) NOT NULL,
   `cliente_id` bigint(20) unsigned NOT NULL,
   `estado` enum('pendiente','confirmado','preparando','enviado','entregado','cancelado') NOT NULL DEFAULT 'pendiente',
@@ -1234,5 +1269,5 @@ CREATE TABLE `users` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `users_email_unique` (`email`)
-) ENGINE=InnoDB AUTO_INCREMENT=22 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=25 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

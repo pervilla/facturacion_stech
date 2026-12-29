@@ -94,8 +94,9 @@ class RequerimientoProduccionController extends Controller
                         'ANULADO' => 'secondary',
                     ];
                     $color = $badges[$row->estado] ?? 'secondary';
+                    $estado = e((string) $row->estado);
 
-                    return "<span class='badge badge-$color'>{$row->estado}</span>";
+                    return "<span class='badge badge-$color'>{$estado}</span>";
                 })
                 ->addColumn('estado_codigo', function ($row) {
                     return $row->estado;

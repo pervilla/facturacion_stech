@@ -213,16 +213,17 @@ class PosController extends Controller
                 $options = "";
                 foreach ($medidas as $medida) {
                     $selected = $row->unidad_id == $medida->medida_id ? 'selected' : '';
-                    $options .= "<option value='{$medida->medida_id}' 
-                                data-precio='{$medida->precio}'
-                                data-factor='{$medida->factor_conversion}'
-                                data-costo='{$medida->costo}'
-                                {$selected}>
-                                {$medida->medida_nombre}
-                            </option>";
+                    $medidaId = (int) $medida->medida_id;
+                    $nombre = e($medida->medida_nombre ?? '');
+                    $precio = (float) $medida->precio;
+                    $factor = (float) $medida->factor_conversion;
+                    $costo = (float) $medida->costo;
+                    $options .= "<option value='{$medidaId}' data-precio='{$precio}' data-factor='{$factor}' data-costo='{$costo}' {$selected}>{$nombre}</option>";
                 }
 
-                return "<select class='form-control form-control-sm medida-select' data-item-id='{$row->id}'>$options</select>";
+                $itemId = (int) $row->id;
+
+                return "<select class='form-control form-control-sm medida-select' data-item-id='{$itemId}'>$options</select>";
             })
             ->rawColumns(['medida_select', 'action']) // Asegúrate de incluir todas las columnas que usan HTML
             ->toJson();

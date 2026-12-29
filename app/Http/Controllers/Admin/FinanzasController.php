@@ -421,6 +421,7 @@ class FinanzasController extends Controller
         ];
         $clase = $map[$estado] ?? 'secondary';
         $texto = $estado === 'parcial' ? 'Parcial' : ($estado === 'vencido' ? 'Vencido' : ucfirst((string) $estado));
+        $texto = e($texto);
 
         return "<span class='badge badge-{$clase}'>{$texto}</span>";
     }
