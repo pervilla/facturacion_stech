@@ -799,7 +799,7 @@
         // Configuración para POS
         const entidadesPosConfig = {
             routes: {
-                getdata: "{{ route('admin.entidades.getdata', '') }}",
+                getdata: "{{ url('admin/entidades/data') }}",
                 store: "{{ route('admin.entidades.store') }}",
                 getsunat: "{{ route('admin.entidades.getsunat') }}",
                 select2: "{{ route('admin.entidades.select2') }}"

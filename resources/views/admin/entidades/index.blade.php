@@ -82,10 +82,10 @@
         window.entidadesConfig = {
             routes: {
                 list: "{{ route('admin.entidades.list') }}",
-                getdata: "{{ route('admin.entidades.getdata', '') }}",
+                getdata: "{{ url('admin/entidades/data') }}",
                 store: "{{ route('admin.entidades.store') }}",
                 getsunat: "{{ route('admin.entidades.getsunat') }}",
-                destroy: "{{ route('admin.entidades.destroy', '') }}"
+                destroy: "{{ url('admin/entidades') }}"
             },
             can_delete: @can('entidades.eliminar')
                 true

@@ -288,7 +288,7 @@ function cargarDetalle() {
 
     Swal.fire({ title: 'Cargando detalle...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
 
-    $.post('{{ route("admin.compras.sunat.detalle", "") }}/' + idfact, {
+    $.post('{{ url("admin/compras-insumos/sunat/detalle") }}/' + idfact, {
         _token: '{{ csrf_token() }}',
         ruc: '',
         nro: '-',

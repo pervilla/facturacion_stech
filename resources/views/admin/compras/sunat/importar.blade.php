@@ -110,7 +110,7 @@
 var ROUTES = {
     importados: '{{ route("admin.compras.sunat.importados") }}',
     lista: '{{ route("admin.compras.sunat.lista") }}',
-    detalle: '{{ route("admin.compras.sunat.detalle", "") }}',
+    detalle: '{{ url("admin/compras-insumos/sunat/detalle") }}',
     visor: '{{ route("admin.compras.sunat.visor") }}',
     procesar: '{{ route("admin.compras.sunat.procesar") }}'
 };
