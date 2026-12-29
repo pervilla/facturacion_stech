@@ -307,39 +307,52 @@ return [
             'icon' => 'fas fa-fw fa-cash-register',
             'role' => ['admin', 'vendedor'],
             'submenu' => [
-                ['text' => 'Vender (POS)', 'url' => 'admin/vender', 'icon' => 'fas fa-fw fa-cash-register text-success', 'label' => '$', 'label_color' => 'success', 'can' => 'pos.vender'],
+                ['text' => 'Vender', 'url' => 'admin/vender', 'icon' => 'fas fa-fw fa-cash-register text-success', 'label' => 'POS', 'label_color' => 'success', 'can' => 'pos.vender'],
                 ['text' => 'Comprobantes / Ventas', 'url' => 'admin/comprobantes', 'icon' => 'fas fa-fw fa-file-invoice text-primary', 'can' => 'ventas.listar'],
-                ['text' => 'SIRE Ventas (RVIE)', 'url' => 'admin/comprobantes/sire', 'icon' => 'fas fa-fw fa-file-invoice-dollar text-info', 'can' => 'ventas.listar'],
+                ['text' => 'SIRE Ventas', 'url' => 'admin/comprobantes/sire', 'icon' => 'fas fa-fw fa-file-invoice-dollar text-info', 'label' => 'RVIE', 'label_color' => 'info', 'can' => 'ventas.listar'],
                 ['text' => 'Clientes y Proveedores', 'url' => 'admin/entidades', 'icon' => 'fas fa-fw fa-users', 'can' => 'entidades.ver'],
                 ['text' => 'Asistente de Voz', 'url' => 'admin/voz', 'icon' => 'fas fa-fw fa-microphone-alt text-info'],
             ],
         ],
 
-        // ==================== COMPRAS E INVENTARIO ====================
+        // ==================== COMPRAS ====================
         [
-            'text' => 'COMPRAS E INVENTARIO',
+            'text' => 'COMPRAS',
             'icon' => 'fas fa-fw fa-truck-loading',
+            'role' => ['admin'],
+            'submenu' => [
+                ['text' => 'Panel de Compras', 'url' => 'admin/compras-insumos', 'icon' => 'fas fa-fw fa-tachometer-alt text-primary', 'can' => 'compras.ver'],
+                ['text' => 'Compra Rápida', 'url' => 'admin/compras-insumos/rapida', 'icon' => 'fas fa-fw fa-shopping-basket text-success', 'label' => 'Mercado', 'label_color' => 'success', 'can' => 'compras.crear'],
+                ['text' => 'Nueva Compra Manual', 'url' => 'admin/compras-insumos/create', 'icon' => 'fas fa-fw fa-plus-circle text-success', 'can' => 'compras.crear'],
+                ['text' => 'Importar Compras', 'url' => 'admin/compras-insumos/sunat/importar', 'icon' => 'fas fa-fw fa-cloud-download-alt text-info', 'label' => 'SUNAT', 'label_color' => 'info', 'can' => 'compras.crear'],
+            ],
+        ],
+
+        // ==================== INVENTARIO ====================
+        [
+            'text' => 'INVENTARIO',
+            'icon' => 'fas fa-fw fa-boxes',
             'role' => ['admin', 'fabrica'],
             'submenu' => [
-                ['text' => 'Compras', 'icon' => 'fas fa-fw fa-shopping-cart text-primary', 'can' => 'compras.ver', 'submenu' => [
-                    ['text' => 'Panel de Compras', 'url' => 'admin/compras-insumos', 'icon' => 'fas fa-fw fa-tachometer-alt text-primary', 'can' => 'compras.ver'],
-                    ['text' => 'Compra Rápida (Mercado)', 'url' => 'admin/compras-insumos/rapida', 'icon' => 'fas fa-fw fa-basket-shopping text-success', 'can' => 'compras.crear'],
-                    ['text' => 'Nueva Compra Manual', 'url' => 'admin/compras-insumos/create', 'icon' => 'fas fa-fw fa-plus-circle text-success', 'can' => 'compras.crear'],
-                    ['text' => 'Importar Compras (SUNAT)', 'url' => 'admin/compras-insumos/sunat/importar', 'icon' => 'fas fa-fw fa-cloud-download-alt text-info', 'can' => 'compras.crear'],
-                ]],
-                ['text' => 'Inventario y Almacenes', 'icon' => 'fas fa-fw fa-boxes text-warning', 'submenu' => [
-                    ['text' => 'Stock Consolidado', 'url' => 'admin/inventario', 'icon' => 'fas fa-fw fa-boxes text-warning', 'can' => 'logistica.inventario'],
-                    ['text' => 'Traslados Internos', 'url' => 'admin/traslados', 'icon' => 'fas fa-fw fa-exchange-alt text-info', 'can' => 'logistica.traslados'],
-                    ['text' => 'Traslado entre Almacenes', 'url' => 'admin/compras-insumos/traslado/nuevo', 'icon' => 'fas fa-fw fa-truck-moving text-warning', 'can' => 'compras.crear'],
-                    ['text' => 'Almacenes / Sedes', 'url' => 'admin/almacenes', 'icon' => 'fas fa-fw fa-map-marker-alt', 'can' => 'logistica.almacenes'],
-                    ['text' => 'Unidades de Medida', 'url' => 'admin/medida', 'icon' => 'fas fa-fw fa-ruler-combined', 'can' => 'logistica.inventario'],
-                ]],
-                ['text' => 'Productos y Catálogo', 'icon' => 'fas fa-fw fa-tag text-purple', 'can' => 'logistica.productos', 'submenu' => [
-                    ['text' => 'Lista de Productos', 'url' => 'admin/productos', 'icon' => 'fas fa-fw fa-list'],
-                    ['text' => 'Categorías de Producto', 'url' => 'admin/categoria', 'icon' => 'fas fa-fw fa-tags'],
-                    ['text' => 'Lista de Precios (PDF)', 'url' => 'admin/productos/listaPreciosPdf?format=pdf', 'icon' => 'fas fa-fw fa-file-pdf text-danger'],
-                    ['text' => 'Lista de Precios (Excel)', 'url' => 'admin/productos/listaPreciosPdf?format=excel', 'icon' => 'fas fa-fw fa-file-excel text-success'],
-                ]],
+                ['text' => 'Stock Consolidado', 'url' => 'admin/reportes/stock-consolidado', 'icon' => 'fas fa-fw fa-chart-bar text-warning', 'can' => 'logistica.inventario'],
+                ['text' => 'Kardex / Movimientos', 'url' => 'admin/movimientos', 'icon' => 'fas fa-fw fa-dolly text-info', 'can' => 'logistica.inventario'],
+                ['text' => 'Registrar Movimiento', 'url' => 'admin/movimientos/nuevo', 'icon' => 'fas fa-fw fa-plus-circle text-success', 'can' => 'logistica.inventario'],
+                ['text' => 'Tomas de Inventario', 'url' => 'admin/inventario', 'icon' => 'fas fa-fw fa-clipboard-list text-primary', 'can' => 'logistica.inventario'],
+                ['text' => 'Traslados', 'url' => 'admin/traslados', 'icon' => 'fas fa-fw fa-exchange-alt text-info', 'label' => 'Almacenes', 'label_color' => 'info', 'can' => 'logistica.traslados'],
+            ],
+        ],
+
+        // ==================== PRODUCTOS Y CATÁLOGO ====================
+        [
+            'text' => 'PRODUCTOS Y CATÁLOGO',
+            'icon' => 'fas fa-fw fa-tag',
+            'role' => ['admin'],
+            'submenu' => [
+                ['text' => 'Lista de Productos', 'url' => 'admin/productos', 'icon' => 'fas fa-fw fa-list', 'can' => 'logistica.productos'],
+                ['text' => 'Categorías', 'url' => 'admin/categoria', 'icon' => 'fas fa-fw fa-tags', 'can' => 'logistica.productos'],
+                ['text' => 'Unidades de Medida', 'url' => 'admin/medida', 'icon' => 'fas fa-fw fa-ruler-combined', 'can' => 'logistica.inventario'],
+                ['text' => 'Lista de Precios', 'url' => 'admin/productos/listaPreciosPdf?format=pdf', 'icon' => 'fas fa-fw fa-file-pdf text-danger', 'label' => 'PDF', 'label_color' => 'danger', 'can' => 'logistica.productos'],
+                ['text' => 'Lista de Precios', 'url' => 'admin/productos/listaPreciosPdf?format=excel', 'icon' => 'fas fa-fw fa-file-excel text-success', 'label' => 'XLS', 'label_color' => 'success', 'can' => 'logistica.productos'],
             ],
         ],
 
@@ -362,11 +375,13 @@ return [
             'icon' => 'fas fa-fw fa-money-bill-wave',
             'role' => ['admin', 'vendedor'],
             'submenu' => [
-                ['text' => 'Cockpit Financiero (P&L)', 'url' => 'admin/finanzas', 'icon' => 'fas fa-fw fa-tachometer-alt text-danger', 'can' => 'finanzas.ver'],
+                ['text' => 'Cockpit Financiero', 'url' => 'admin/finanzas', 'icon' => 'fas fa-fw fa-tachometer-alt text-danger', 'label' => 'P&L', 'label_color' => 'secondary', 'can' => 'finanzas.ver'],
                 ['text' => 'Movimientos de Caja', 'url' => 'admin/finanzas/movimientos', 'icon' => 'fas fa-fw fa-exchange-alt text-success', 'can' => 'finanzas.ver'],
                 ['text' => 'Cuentas por Pagar', 'url' => 'admin/finanzas/cuentas-por-pagar', 'icon' => 'fas fa-fw fa-file-invoice-dollar text-danger', 'can' => 'finanzas.ver'],
                 ['text' => 'Cuentas por Cobrar', 'url' => 'admin/finanzas/cuentas-por-cobrar', 'icon' => 'fas fa-fw fa-hand-holding-usd text-info', 'can' => 'finanzas.ver'],
-                ['text' => 'Registrar Gasto Rápido', 'url' => 'admin/gastos/rapido', 'icon' => 'fas fa-fw fa-bolt text-warning', 'can' => 'finanzas.ver'],
+                ['text' => 'Reportes Financieros', 'url' => 'admin/finanzas/reportes', 'icon' => 'fas fa-fw fa-chart-bar text-info', 'can' => 'finanzas.ver'],
+                ['text' => 'Importar a Finanzas', 'url' => 'admin/finanzas/importar', 'icon' => 'fas fa-fw fa-file-import text-secondary', 'can' => 'finanzas.ver'],
+                ['text' => 'Gasto Rápido', 'url' => 'admin/gastos/rapido', 'icon' => 'fas fa-fw fa-bolt text-warning', 'can' => 'finanzas.ver'],
                 ['text' => 'Caja Chica', 'url' => 'admin/caja-chica', 'icon' => 'fas fa-fw fa-coins text-warning', 'can' => 'finanzas.ver'],
                 ['text' => 'Caja de Ventas', 'icon' => 'fas fa-fw fa-cash-register text-success', 'can' => 'caja.ver', 'submenu' => [
                     ['text' => 'Ingreso Caja', 'url' => 'admin/caja/ingreso', 'icon' => 'fas fa-fw fa-plus-circle text-success'],
@@ -403,6 +418,7 @@ return [
             'can' => 'sistema.configuracion',
             'submenu' => [
                 ['text' => 'Empresa y Sedes', 'url' => 'admin/empresa', 'icon' => 'fas fa-fw fa-building', 'role' => ['admin']],
+                ['text' => 'Almacenes / Sedes', 'url' => 'admin/almacenes', 'icon' => 'fas fa-fw fa-map-marker-alt', 'can' => 'logistica.almacenes'],
                 ['text' => 'Series de Facturación', 'url' => 'admin/series', 'icon' => 'fas fa-fw fa-barcode', 'role' => ['admin']],
                 ['text' => 'Seguridad y Acceso', 'icon' => 'fas fa-fw fa-shield-alt text-secondary', 'can' => 'sistema.roles', 'submenu' => [
                     ['text' => 'Usuarios', 'url' => 'admin/seguridad/usuarios', 'icon' => 'fas fa-fw fa-users text-info'],

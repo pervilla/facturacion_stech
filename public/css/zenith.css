@@ -1907,6 +1907,59 @@ body.sidebar-light .main-sidebar .nav-link:focus-visible {
     outline-offset: 2px;
 }
 
+/* ============ SIDEBAR: UNA LINEA Y BADGES COMPACTOS ============ */
+.main-sidebar .nav-sidebar .nav-link {
+    display: flex;
+    align-items: center;
+}
+
+.main-sidebar .nav-sidebar .nav-link > i:first-child {
+    flex: 0 0 auto;
+    width: 1.6rem;
+    margin-right: .25rem;
+    text-align: center;
+}
+
+.main-sidebar .nav-sidebar .nav-link > p {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding-right: 1.8rem;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.main-sidebar .nav-sidebar .nav-link > p > .nav-text {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.main-sidebar .nav-sidebar .nav-link > p > .badge.right {
+    position: absolute;
+    right: .55rem;
+    top: 50%;
+    transform: translateY(-50%);
+    margin: 0;
+    padding: .22em .45em;
+    font-size: .62rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: .01em;
+    white-space: nowrap;
+    border-radius: .35rem;
+}
+
+/* Sidebar colapsado: ocultar badges mientras no se expanda */
+@media (min-width: 992px) {
+    .sidebar-mini.sidebar-collapse .main-sidebar:not(:hover):not(.sidebar-focused) .nav-sidebar .nav-link > p > .badge.right {
+        display: none;
+    }
+}
+
 /* ============ MOVIMIENTO REDUCIDO ============ */
 @media (prefers-reduced-motion: reduce) {
     *,

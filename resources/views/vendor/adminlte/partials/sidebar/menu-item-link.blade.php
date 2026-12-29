@@ -9,7 +9,7 @@
         }}"></i>
 
         <p>
-            {{ $item['text'] }}
+            <span class="nav-text">{{ $item['text'] }}</span>
 
             @isset($item['label'])
                 <span class="badge badge-{{ $item['label_color'] ?? 'primary' }} right">

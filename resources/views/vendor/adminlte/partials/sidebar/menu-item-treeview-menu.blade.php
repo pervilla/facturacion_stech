@@ -9,7 +9,7 @@
         }}"></i>
 
         <p>
-            {{ $item['text'] }}
+            <span class="nav-text">{{ $item['text'] }}</span>
             <i class="fas fa-angle-left right"></i>
 
             @isset($item['label'])
